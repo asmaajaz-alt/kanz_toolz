@@ -1,0 +1,62 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnv } from './config/env.validation';
+import { DatabaseModule } from './database/database.module';
+import { HealthModule } from './health/health.module';
+import { RedisModule } from './redis/redis.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { AvailabilityModule } from './modules/availability/availability.module';
+import { CartModule } from './modules/cart/cart.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { ConditionReportsModule } from './modules/condition-reports/condition-reports.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
+import { EmployeesModule } from './modules/employees/employees.module';
+import { FinanceModule } from './modules/finance/finance.module';
+import { InsuranceModule } from './modules/insurance/insurance.module';
+import { MediaModule } from './modules/media/media.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PackagesModule } from './modules/packages/packages.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { ProductsModule } from './modules/products/products.module';
+import { ProvidersModule } from './modules/providers/providers.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { TechniciansModule } from './modules/technicians/technicians.module';
+import { UnitsModule } from './modules/units/units.module';
+import { UsersModule } from './modules/users/users.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+      validate: validateEnv,
+    }),
+    DatabaseModule,
+    RedisModule,
+    HealthModule,
+    AuthModule,
+    UsersModule,
+    CategoriesModule,
+    ProductsModule,
+    ProvidersModule,
+    UnitsModule,
+    MediaModule,
+    PackagesModule,
+    CartModule,
+    AvailabilityModule,
+    OrdersModule,
+    PaymentsModule,
+    InsuranceModule,
+    DeliveryModule,
+    ConditionReportsModule,
+    TechniciansModule,
+    ReviewsModule,
+    NotificationsModule,
+    EmployeesModule,
+    FinanceModule,
+    AdminModule,
+  ],
+})
+export class AppModule {}

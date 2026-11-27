@@ -1,0 +1,1100 @@
+Project KanzTools {
+  database_type: 'PostgreSQL'
+  Note: 'Kanz-Tools - Multi-Provider Equipment Rental Platform'
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+Enum user_status {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+Enum approval_status {
+  DRAFT
+  PENDING_REVIEW
+  PENDING_VERIFICATION
+  APPROVED
+  REJECTED
+}
+
+Enum condition_grade {
+  EXCELLENT
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+Enum operational_status {
+  ACTIVE
+  MAINTENANCE
+  UNAVAILABLE
+  RETIRED
+}
+
+Enum category_request_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+Enum package_type {
+  CURATED
+  CUSTOM
+}
+
+Enum cart_status {
+  ACTIVE
+  CHECKED_OUT
+  ABANDONED
+}
+
+Enum quote_status {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+
+Enum order_status {
+  PENDING
+  ASSIGNED
+  SENT
+  RECEIVED
+  IN_RENTAL
+  RETURNED
+  QUALITY_CHECKED
+  CLOSED
+  CANCELLED
+}
+
+Enum order_item_status {
+  PENDING
+  PICKUP_PENDING
+  IN_TRANSIT
+  DELIVERED
+  RENTED
+  RETURN_PENDING
+  RETURNED
+  CANCELLED
+}
+
+Enum task_type {
+  PICKUP_FROM_PROVIDER
+  DELIVERY_TO_CLIENT
+  RETURN_PICKUP
+  RETURN_TO_PROVIDER
+}
+
+Enum task_status {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+Enum inspection_stage {
+  CUSTOMER_RETURN
+}
+
+Enum insurance_decision {
+  GOOD
+  NOT_GOOD
+}
+
+Enum payment_type {
+  CHECKOUT
+  EXTENSION
+}
+
+Enum payment_method {
+  CASH
+  ONLINE_MOCK
+}
+
+Enum refund_method {
+  CASH
+  ONLINE_MOCK
+}
+
+Enum payout_method {
+  CASH
+  BANK_TRANSFER
+}
+
+Enum payment_status {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+Enum insurance_status {
+  PENDING
+  COLLECTED
+  REFUNDED
+  RETAINED
+}
+
+Enum payout_status {
+  PENDING
+  APPROVED
+  PROCESSING
+  PAID
+  FAILED
+}
+
+Enum ledger_entry_type {
+  RENTAL_REVENUE
+  PLATFORM_COMMISSION
+  PROVIDER_EARNING
+  DELIVERY_REVENUE
+  TECHNICIAN_REVENUE
+  INSURANCE_COLLECTED
+  INSURANCE_REFUNDED
+  INSURANCE_RETAINED
+  CHECKOUT_PAYMENT_COLLECTED
+  EXTENSION_PAYMENT_COLLECTED
+  PROVIDER_PAYOUT_PAID
+}
+
+Enum technician_reservation_status {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum extension_status {
+  PENDING
+  APPROVED
+  REJECTED
+  CONFIRMED
+  CONFLICT
+  CANCELLED
+}
+
+Enum address_type {
+  HOME
+  WORK
+  OTHER
+}
+
+// ==========================================
+// 1. USERS & ACCESS CONTROL
+// ==========================================
+
+Table users {
+  id uuid [pk]
+  full_name varchar(150) [not null]
+  email varchar(255) [unique]
+  phone varchar(30) [unique, not null]
+  password_hash varchar(255) [not null]
+  status user_status [default: 'ACTIVE']
+  email_verified_at timestamptz
+  phone_verified_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table providers {
+  id uuid [pk]
+  user_id uuid [not null, unique]
+  business_name varchar(200)
+  description text
+  is_verified boolean [default: false]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table employees {
+  id uuid [pk]
+  user_id uuid [not null, unique]
+  employee_code varchar(50) [unique]
+  job_title varchar(100)
+  is_active boolean [default: true]
+  created_at timestamptz
+}
+
+Table roles {
+  id uuid [pk]
+  name varchar(50) [unique, not null]
+  description text
+}
+
+Table permissions {
+  id uuid [pk]
+  name varchar(100) [unique, not null]
+  description text
+}
+
+Table user_roles {
+  user_id uuid [not null]
+  role_id uuid [not null]
+
+  indexes {
+    (user_id, role_id) [pk]
+  }
+}
+
+Table role_permissions {
+  role_id uuid [not null]
+  permission_id uuid [not null]
+
+  indexes {
+    (role_id, permission_id) [pk]
+  }
+}
+
+// ==========================================
+// 2. CATALOG
+// ==========================================
+
+Table categories {
+  id uuid [pk]
+  parent_id uuid
+  name varchar(150) [not null]
+  slug varchar(180) [unique, not null]
+  description text
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table category_requests {
+  id uuid [pk]
+  requested_by uuid [not null]
+  reviewed_by uuid
+  name varchar(150) [not null]
+  description text
+  status category_request_status [default: 'PENDING']
+  rejection_reason text
+  approved_category_id uuid
+  reviewed_at timestamptz
+  created_at timestamptz
+}
+
+Table products {
+  id uuid [pk]
+  category_id uuid [not null]
+  name varchar(200) [not null]
+  description text
+  brand varchar(100)
+  safety_instructions text
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table product_variants {
+  id uuid [pk]
+  product_id uuid [not null]
+  name varchar(200) [not null]
+  sku varchar(100) [unique]
+  specifications jsonb
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// ==========================================
+// 3. MEDIA
+// ==========================================
+
+Table media {
+  id uuid [pk]
+  uploaded_by uuid
+  file_url text [not null]
+  file_type varchar(30)
+  mime_type varchar(100)
+  file_size bigint
+  created_at timestamptz
+}
+
+Table product_media {
+  product_id uuid [not null]
+  media_id uuid [not null]
+  sort_order int [default: 0]
+
+  indexes {
+    (product_id, media_id) [pk]
+  }
+}
+
+Table variant_media {
+  variant_id uuid [not null]
+  media_id uuid [not null]
+  sort_order int [default: 0]
+
+  indexes {
+    (variant_id, media_id) [pk]
+  }
+}
+
+// ==========================================
+// 4. PROVIDER UNITS
+// ==========================================
+
+Table units {
+  id uuid [pk]
+  provider_id uuid [not null]
+  variant_id uuid [not null]
+
+  title varchar(200)
+  description text
+
+  rental_price decimal(12,2) [not null]
+
+  Note: 'Platform commission is fixed at 15% of rental price and is not configured per unit.'
+
+  approval_status approval_status [default: 'DRAFT']
+  condition_grade condition_grade
+  operational_status operational_status [default: 'ACTIVE']
+
+  rejection_reason text
+  reviewed_by uuid
+  reviewed_at timestamptz
+
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table unit_media {
+  unit_id uuid [not null]
+  media_id uuid [not null]
+  sort_order int [default: 0]
+
+  indexes {
+    (unit_id, media_id) [pk]
+  }
+}
+
+Table unit_price_history {
+  id uuid [pk]
+  unit_id uuid [not null]
+  old_price decimal(12,2)
+  new_price decimal(12,2) [not null]
+  changed_by uuid
+  effective_at timestamptz
+  created_at timestamptz
+}
+
+Table price_review_requests {
+  id uuid [pk]
+  unit_id uuid [not null]
+  requested_by uuid [not null]
+  reviewed_by uuid
+  current_price decimal(12,2)
+  requested_price decimal(12,2) [not null]
+  status approval_status [default: 'PENDING_REVIEW']
+  rejection_reason text
+  reviewed_at timestamptz
+  created_at timestamptz
+}
+
+// ==========================================
+// 5. PACKAGES
+// ==========================================
+
+Table packages {
+  id uuid [pk]
+  name varchar(200) [not null]
+  description text
+  package_type package_type [not null]
+  image_id uuid
+  technician_service_available boolean [default: false]
+  technician_fee decimal(12,2) [default: 0]
+  is_active boolean [default: true]
+  created_by uuid
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table package_items {
+  id uuid [pk]
+  package_id uuid [not null]
+  variant_id uuid [not null]
+  quantity int [not null, default: 1]
+  notes text
+}
+
+// ==========================================
+// 6. ADDRESSES & FAVORITES
+// ==========================================
+
+Table addresses {
+  id uuid [pk]
+  user_id uuid [not null]
+  address_type address_type [default: 'OTHER']
+  label varchar(100)
+  recipient_name varchar(150)
+  recipient_phone varchar(30)
+  country varchar(100)
+  city varchar(100)
+  area varchar(150)
+  street varchar(200)
+  building varchar(100)
+  floor varchar(30)
+  apartment varchar(30)
+  latitude decimal(10,7)
+  longitude decimal(10,7)
+  additional_directions text
+  is_default boolean [default: false]
+  created_at timestamptz
+}
+
+Table favorites {
+  id uuid [pk]
+  user_id uuid [not null]
+  unit_id uuid [not null]
+  created_at timestamptz
+
+  indexes {
+    (user_id, unit_id) [unique]
+  }
+}
+
+// ==========================================
+// 7. CART
+// ==========================================
+
+Table carts {
+  id uuid [pk]
+  user_id uuid [not null]
+  status cart_status [default: 'ACTIVE']
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table cart_lines {
+  id uuid [pk]
+  cart_id uuid [not null]
+  package_id uuid
+  line_name varchar(200)
+  rental_start timestamptz
+  rental_end timestamptz
+  delivery_address_id uuid
+  technician_requested boolean [default: false]
+  technician_start timestamptz
+  technician_end timestamptz
+  created_at timestamptz
+}
+
+Table cart_line_items {
+  id uuid [pk]
+  cart_line_id uuid [not null]
+  variant_id uuid [not null]
+  unit_id uuid
+  quantity int [not null, default: 1]
+  created_at timestamptz
+}
+
+// ==========================================
+// 8. CHECKOUT QUOTES
+// ==========================================
+
+Table checkout_quotes {
+  id uuid [pk]
+  user_id uuid [not null]
+  cart_id uuid [not null]
+  quote_token varchar(255) [unique, not null]
+  rental_total decimal(12,2) [not null]
+  insurance_total decimal(12,2) [not null]
+  delivery_zone_id uuid [not null]
+  delivery_fee decimal(12,2) [not null]
+  technician_fee decimal(12,2) [not null, default: 0]
+  total_amount decimal(12,2) [not null]
+  currency varchar(3) [default: 'SYP']
+  status quote_status [default: 'PENDING']
+  expires_at timestamptz
+  created_at timestamptz
+}
+
+Table quote_items {
+  id uuid [pk]
+  quote_id uuid [not null]
+  cart_line_id uuid [not null]
+  variant_id uuid [not null]
+  unit_id uuid [not null]
+  provider_id uuid [not null]
+  rental_price decimal(12,2) [not null]
+  insurance_amount decimal(12,2) [not null]
+  commission_rate decimal(5,2) [not null, default: 15.00]
+  provider_amount decimal(12,2) [not null]
+  platform_commission decimal(12,2) [not null]
+
+  Note: 'Commission snapshot is fixed at 15% of rental_price only; insurance is excluded.'
+}
+
+// ==========================================
+// 9. ORDERS
+// ==========================================
+
+Table orders {
+  id uuid [pk]
+  order_number varchar(50) [unique, not null]
+  user_id uuid [not null]
+  quote_id uuid [unique]
+
+  status order_status [default: 'PENDING']
+
+  rental_total decimal(12,2) [not null]
+  insurance_total decimal(12,2) [not null]
+  delivery_zone_id uuid [not null]
+  delivery_fee decimal(12,2) [not null]
+  technician_fee decimal(12,2) [not null, default: 0]
+  total_amount decimal(12,2) [not null]
+
+  currency varchar(3) [default: 'SYP']
+
+  confirmed_at timestamptz
+  completed_at timestamptz
+  cancelled_at timestamptz
+  cancellation_reason text
+
+  Note: 'Delivery fee and delivery_zone_id are checkout snapshots. Cancellation/refund policy remains to be defined.'
+
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table order_status_history {
+  id uuid [pk]
+  order_id uuid [not null]
+  from_status order_status
+  to_status order_status [not null]
+  changed_by uuid
+  reason text
+  created_at timestamptz [not null]
+
+  Note: 'Append-only audit trail for every order status transition.'
+}
+
+Table order_lines {
+  id uuid [pk]
+  order_id uuid [not null]
+  package_id uuid
+  line_name varchar(200)
+  package_type package_type [not null]
+  rental_start timestamptz [not null]
+  rental_end timestamptz [not null]
+  delivery_address_id uuid [not null]
+  technician_requested boolean [default: false]
+  created_at timestamptz
+}
+
+Table order_items {
+  id uuid [pk]
+  order_line_id uuid [not null]
+
+  unit_id uuid [not null]
+  provider_id uuid [not null]
+  variant_id uuid [not null]
+
+  status order_item_status [default: 'PENDING']
+
+  rental_start timestamptz [not null]
+  rental_end timestamptz [not null]
+
+  rental_price decimal(12,2) [not null]
+  commission_rate decimal(5,2) [not null, default: 15.00]
+  platform_commission decimal(12,2) [not null]
+  provider_amount decimal(12,2) [not null]
+
+  Note: 'Commission is 15% of rental_price only. Provider amount is the remaining 85%.'
+
+  insurance_amount decimal(12,2) [not null]
+  insurance_status insurance_status [default: 'PENDING']
+
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table unit_blocks {
+  id uuid [pk]
+  unit_id uuid [not null]
+  order_item_id uuid
+  blocked_period tstzrange [not null]
+  reason varchar(50)
+  created_at timestamptz
+
+  Note: 'Use PostgreSQL EXCLUDE USING gist to prevent overlapping periods for the same unit.'
+}
+
+// ==========================================
+// 10. INSURANCE POLICIES
+// ==========================================
+
+Table insurance_policies {
+  id uuid [pk]
+  variant_id uuid [not null, unique]
+  insurance_amount decimal(12,2) [not null]
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// ==========================================
+// 11. DELIVERY
+// ==========================================
+
+Table delivery_zones {
+  id uuid [pk]
+  name varchar(150) [not null]
+  city varchar(100)
+  delivery_fee decimal(12,2) [not null]
+  is_active boolean [default: true]
+  created_at timestamptz
+}
+
+Table order_tasks {
+  id uuid [pk]
+  order_item_id uuid [not null]
+  assigned_employee_id uuid
+
+  task_type task_type [not null]
+  status task_status [default: 'PENDING']
+
+  pickup_address_id uuid
+  destination_address_id uuid
+
+  scheduled_at timestamptz
+  started_at timestamptz
+  completed_at timestamptz
+
+  notes text
+  created_at timestamptz
+  updated_at timestamptz
+
+  indexes {
+    (order_item_id, task_type) [unique]
+  }
+
+  Note: 'Each order item has one task of each task_type; all four tasks are routed through the company.'
+}
+
+// ==========================================
+// 12. CONDITION REPORTS
+// ==========================================
+
+Table condition_reports {
+  id uuid [pk]
+  order_item_id uuid [not null]
+  employee_id uuid [not null]
+
+  stage inspection_stage [not null, default: 'CUSTOMER_RETURN']
+  condition_grade condition_grade [not null]
+  insurance_decision insurance_decision [not null]
+
+  notes text
+  inspected_at timestamptz
+  created_at timestamptz
+
+  indexes {
+    (order_item_id) [unique]
+  }
+
+  Note: 'Created only by the assigned delivery employee during RETURN_PICKUP. condition_grade and insurance_decision are separate judgments.'
+}
+
+Table condition_report_media {
+  report_id uuid [not null]
+  media_id uuid [not null]
+
+  indexes {
+    (report_id, media_id) [pk]
+  }
+}
+
+Table insurance_settlements {
+  id uuid [pk]
+  order_item_id uuid [not null, unique]
+  condition_report_id uuid [not null, unique]
+  employee_id uuid [not null]
+  decision insurance_decision [not null]
+  amount decimal(12,2) [not null]
+  refund_method refund_method
+  settled_at timestamptz [not null]
+  created_at timestamptz
+
+  Note: 'One final settlement per physical unit. GOOD means refund the full insurance amount using CASH or ONLINE_MOCK; NOT_GOOD means retain it and refund_method must be NULL. CASH refunds are paid from company funds, not the employee personal funds.'
+}
+
+// No customer/provider acknowledgement table: the assigned employee records handover and inspection actions.
+
+// ==========================================
+// 13. TECHNICIANS
+// ==========================================
+
+Table technicians {
+  id uuid [pk]
+  employee_id uuid [unique]
+  full_name varchar(150)
+  phone varchar(30)
+  is_active boolean [default: true]
+  created_at timestamptz
+}
+
+Table technician_reservations {
+  id uuid [pk]
+  order_line_id uuid [not null]
+  technician_id uuid
+  assigned_by uuid
+  assigned_at timestamptz
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  fee decimal(12,2) [not null]
+  status technician_reservation_status [default: 'PENDING']
+  notes text
+  created_at timestamptz
+
+  Note: 'technician_id remains NULL until an Admin assigns an active technician.'
+}
+
+// ==========================================
+// 14. EXTENSIONS
+// ==========================================
+
+Table order_extensions {
+  id uuid [pk]
+  order_item_id uuid [not null]
+  requested_by uuid [not null]
+
+  old_end_date timestamptz [not null]
+  new_end_date timestamptz [not null]
+
+  additional_amount decimal(12,2) [not null]
+  status extension_status [default: 'PENDING']
+
+  requested_at timestamptz
+  confirmed_at timestamptz
+  rejection_reason text
+}
+
+// ==========================================
+// 15. PAYMENTS
+// ==========================================
+
+Table payments {
+  id uuid [pk]
+  order_id uuid [not null]
+  user_id uuid [not null]
+
+  payment_type payment_type [not null, default: 'CHECKOUT']
+  amount decimal(12,2) [not null]
+  currency varchar(3) [default: 'SYP']
+
+  payment_method payment_method [not null]
+  transaction_reference varchar(255)
+  status payment_status [default: 'PENDING']
+
+  paid_at timestamptz
+  created_at timestamptz
+
+  indexes {
+    (order_id, payment_type)
+  }
+
+  Note: 'One CHECKOUT payment per order covers rental, per-unit insurance, delivery and any requested technician fee. EXTENSION payments are separate. CASH remains PENDING until the assigned employee confirms collection at DELIVERY_TO_CLIENT. ONLINE_MOCK is simulated; enforce one CHECKOUT payment per order with a partial unique index in PostgreSQL.'
+}
+
+Table cash_remittances {
+  id uuid [pk]
+  payment_id uuid [not null, unique]
+  employee_id uuid [not null]
+  order_task_id uuid [not null, unique]
+  amount decimal(12,2) [not null]
+  received_at timestamptz [not null]
+  notes text
+  created_at timestamptz
+
+  Note: 'Records actual full checkout cash collection at the DELIVERY_TO_CLIENT task; this confirmation changes the payment to PAID and creates the ledger entry.'
+}
+
+// ==========================================
+// 16. PROVIDER PAYOUTS
+// ==========================================
+
+Table payouts {
+  id uuid [pk]
+  provider_id uuid [not null]
+  amount decimal(12,2) [not null]
+  currency varchar(3) [default: 'SYP']
+  payout_method payout_method [not null]
+  status payout_status [default: 'PENDING']
+  payment_reference varchar(255)
+  approved_by uuid
+  approved_at timestamptz
+  processed_by uuid
+  paid_at timestamptz
+  created_at timestamptz
+
+  Note: 'Admin approval is separate from payment. PAID is recorded only after actual cash handover or verified bank transfer; bank transfers require payment_reference.'
+}
+
+Table payout_items {
+  id uuid [pk]
+  payout_id uuid [not null]
+  order_item_id uuid [not null, unique]
+  amount decimal(12,2) [not null]
+}
+
+Table payout_confirmations {
+  id uuid [pk]
+  payout_id uuid [not null]
+  order_task_id uuid [not null, unique]
+  employee_id uuid [not null]
+  tools_handed_over_at timestamptz [not null]
+  provider_payment_received_at timestamptz [not null]
+  amount_confirmed decimal(12,2) [not null]
+  notes text
+  created_at timestamptz
+
+  indexes {
+    (payout_id, order_task_id) [unique]
+  }
+
+  Note: 'Employee assigned to RETURN_TO_PROVIDER confirms physical tool handover and that Provider received the approved payout. No Provider app acknowledgement is required.'
+}
+
+// ==========================================
+// 17. FINANCIAL LEDGER
+// ==========================================
+
+Table ledger_entries {
+  id uuid [pk]
+
+  order_id uuid
+  order_item_id uuid
+  payment_id uuid
+  payout_id uuid
+  insurance_settlement_id uuid
+  provider_id uuid
+
+  entry_type ledger_entry_type [not null]
+
+  amount decimal(12,2) [not null]
+  currency varchar(3) [default: 'SYP']
+
+  description text
+  created_at timestamptz
+
+  Note: 'Append-only SYP ledger. Record actual checkout collection, insurance collection/refund/retention, provider payout only when paid, platform commission (15% of rental only), delivery and technician amounts. Never create a PAID payout ledger entry at approval time.'
+}
+
+// ==========================================
+// 18. NOTIFICATIONS
+// ==========================================
+
+Table notifications {
+  id uuid [pk]
+  user_id uuid [not null]
+  title varchar(200) [not null]
+  body text
+  notification_type varchar(100)
+  reference_type varchar(100)
+  reference_id uuid
+  is_read boolean [default: false]
+  read_at timestamptz
+  created_at timestamptz
+}
+
+// ==========================================
+// 19. REVIEWS
+// ==========================================
+
+Enum review_target_type {
+  PROVIDER
+  TOOL
+}
+
+Table reviews {
+  id uuid [pk]
+  order_id uuid [not null]
+  order_item_id uuid
+  user_id uuid [not null]
+  target_type review_target_type [not null]
+  provider_id uuid
+  unit_id uuid
+  rating int [not null]
+  comment text
+  created_at timestamptz
+
+  indexes {
+    (order_id, user_id, target_type, provider_id) [unique]
+    (order_item_id, user_id, target_type) [unique]
+  }
+
+  Note: 'One PROVIDER review per provider per order (provider_id required, order_item_id NULL); one TOOL review per order item (order_item_id and unit_id required, provider_id NULL). Enforce target-specific fields with PostgreSQL CHECK constraints.'
+}
+
+// ==========================================
+// RELATIONSHIPS
+// ==========================================
+
+// Users & Access
+Ref: providers.user_id - users.id
+Ref: employees.user_id - users.id
+Ref: user_roles.user_id > users.id
+Ref: user_roles.role_id > roles.id
+Ref: role_permissions.role_id > roles.id
+Ref: role_permissions.permission_id > permissions.id
+
+// Catalog
+Ref: categories.parent_id > categories.id
+Ref: category_requests.requested_by > users.id
+Ref: category_requests.reviewed_by > users.id
+Ref: category_requests.approved_category_id > categories.id
+Ref: products.category_id > categories.id
+Ref: product_variants.product_id > products.id
+
+// Media
+Ref: media.uploaded_by > users.id
+Ref: product_media.product_id > products.id
+Ref: product_media.media_id > media.id
+Ref: variant_media.variant_id > product_variants.id
+Ref: variant_media.media_id > media.id
+
+// Units
+Ref: units.provider_id > providers.id
+Ref: units.variant_id > product_variants.id
+Ref: units.reviewed_by > users.id
+Ref: unit_media.unit_id > units.id
+Ref: unit_media.media_id > media.id
+Ref: unit_price_history.unit_id > units.id
+Ref: unit_price_history.changed_by > users.id
+Ref: price_review_requests.unit_id > units.id
+Ref: price_review_requests.requested_by > users.id
+Ref: price_review_requests.reviewed_by > users.id
+
+// Packages
+Ref: packages.image_id > media.id
+Ref: packages.created_by > users.id
+Ref: package_items.package_id > packages.id
+Ref: package_items.variant_id > product_variants.id
+
+// Account
+Ref: addresses.user_id > users.id
+Ref: favorites.user_id > users.id
+Ref: favorites.unit_id > units.id
+
+// Cart
+Ref: carts.user_id > users.id
+Ref: cart_lines.cart_id > carts.id
+Ref: cart_lines.package_id > packages.id
+Ref: cart_lines.delivery_address_id > addresses.id
+Ref: cart_line_items.cart_line_id > cart_lines.id
+Ref: cart_line_items.variant_id > product_variants.id
+Ref: cart_line_items.unit_id > units.id
+
+// Checkout
+Ref: checkout_quotes.user_id > users.id
+Ref: checkout_quotes.cart_id > carts.id
+Ref: quote_items.quote_id > checkout_quotes.id
+Ref: quote_items.cart_line_id > cart_lines.id
+Ref: quote_items.variant_id > product_variants.id
+Ref: quote_items.unit_id > units.id
+Ref: quote_items.provider_id > providers.id
+
+// Orders
+Ref: orders.user_id > users.id
+Ref: orders.quote_id > checkout_quotes.id
+Ref: checkout_quotes.delivery_zone_id > delivery_zones.id
+Ref: orders.delivery_zone_id > delivery_zones.id
+Ref: order_status_history.order_id > orders.id
+Ref: order_status_history.changed_by > users.id
+Ref: order_lines.order_id > orders.id
+Ref: order_lines.package_id > packages.id
+Ref: order_lines.delivery_address_id > addresses.id
+
+Ref: order_items.order_line_id > order_lines.id
+Ref: order_items.unit_id > units.id
+Ref: order_items.provider_id > providers.id
+Ref: order_items.variant_id > product_variants.id
+
+Ref: unit_blocks.unit_id > units.id
+Ref: unit_blocks.order_item_id > order_items.id
+
+// Insurance
+Ref: insurance_policies.variant_id > product_variants.id
+
+// Delivery
+Ref: order_tasks.order_item_id > order_items.id
+Ref: order_tasks.assigned_employee_id > employees.id
+Ref: order_tasks.pickup_address_id > addresses.id
+Ref: order_tasks.destination_address_id > addresses.id
+
+// Inspection
+Ref: condition_reports.order_item_id > order_items.id
+Ref: condition_reports.employee_id > employees.id
+Ref: condition_report_media.report_id > condition_reports.id
+Ref: condition_report_media.media_id > media.id
+Ref: insurance_settlements.order_item_id > order_items.id
+Ref: insurance_settlements.condition_report_id > condition_reports.id
+Ref: insurance_settlements.employee_id > employees.id
+
+// Technicians
+Ref: technicians.employee_id - employees.id
+Ref: technician_reservations.order_line_id > order_lines.id
+Ref: technician_reservations.technician_id > technicians.id
+Ref: technician_reservations.assigned_by > users.id
+
+// Extensions
+Ref: order_extensions.order_item_id > order_items.id
+Ref: order_extensions.requested_by > users.id
+
+// Payments
+Ref: payments.order_id > orders.id
+Ref: payments.user_id > users.id
+Ref: cash_remittances.payment_id > payments.id
+Ref: cash_remittances.employee_id > employees.id
+Ref: cash_remittances.order_task_id > order_tasks.id
+
+// Payouts
+Ref: payouts.provider_id > providers.id
+Ref: payouts.processed_by > employees.id
+Ref: payouts.approved_by > users.id
+Ref: payout_items.payout_id > payouts.id
+Ref: payout_items.order_item_id > order_items.id
+Ref: payout_confirmations.payout_id > payouts.id
+Ref: payout_confirmations.order_task_id > order_tasks.id
+Ref: payout_confirmations.employee_id > employees.id
+
+// Ledger
+Ref: ledger_entries.order_id > orders.id
+Ref: ledger_entries.order_item_id > order_items.id
+Ref: ledger_entries.payment_id > payments.id
+Ref: ledger_entries.payout_id > payouts.id
+Ref: ledger_entries.insurance_settlement_id > insurance_settlements.id
+Ref: ledger_entries.provider_id > providers.id
+
+// Notifications
+Ref: notifications.user_id > users.id
+
+// Reviews
+Ref: reviews.order_id > orders.id
+Ref: reviews.user_id > users.id
+Ref: reviews.order_item_id > order_items.id
+Ref: reviews.provider_id > providers.id
+Ref: reviews.unit_id > units.id
+
+// ==========================================
+// IMPLEMENTATION CONSTRAINTS (POSTGRESQL)
+// ==========================================
+// 1. Enforce order status transitions in the application/service layer and write order_status_history in the same DB transaction.
+// 2. Every order item gets exactly four delivery tasks: PICKUP_FROM_PROVIDER, DELIVERY_TO_CLIENT, RETURN_PICKUP, RETURN_TO_PROVIDER.
+// 3. Create condition_reports only during RETURN_PICKUP; one report per order_item. insurance_decision is explicit and is not inferred from condition_grade.
+// 4. Create one insurance_settlements row per order_item after its return report: GOOD => full refund using CASH or ONLINE_MOCK; NOT_GOOD => retain the insurance. For NOT_GOOD refund_method must be NULL.
+// 5. Payment is a single order-level checkout amount. Cash payment is PAID only after cash_remittances is recorded by the employee assigned to DELIVERY_TO_CLIENT.
+// 6. Provider amount = rental_price * 85%; platform commission = rental_price * 15%. Insurance, delivery and technician fees are excluded from commission.
+// 7. Payout status becomes PAID only after payout confirmation. BANK_TRANSFER requires a verified payment_reference. Cash handover must be recorded by the employee assigned to RETURN_TO_PROVIDER.
+// 8. Delivery fee is one order-level fee determined by the delivery zone; all four logistics legs are covered by that fee.
+// 9. Add PostgreSQL CHECK constraints: reviews target-specific FK fields; positive amounts/rating bounds; valid rental range; and payout confirmation/task-type consistency.
+// 10. Add PostgreSQL EXCLUDE USING gist on unit_blocks (unit_id WITH =, blocked_period WITH &&), with btree_gist extension.
+// 11. Enforce append-only behavior on ledger_entries (no UPDATE/DELETE) with DB permissions or trigger.
+// 12. Cancellation/refund business rules are intentionally unspecified; do not infer them from status columns.
