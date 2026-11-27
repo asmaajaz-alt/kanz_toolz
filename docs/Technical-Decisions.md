@@ -149,3 +149,43 @@ Approved on 27 November 2026 and written into the sections below: two condition 
 3. Do not silently choose one conflicting source.
 4. Ask for approval on unresolved business decisions.
 5. Update the relevant requirements/API artifacts before implementation.
+
+## 18. Schema ownership
+The initial migration is the source of the physical schema. Business modules do not import each other. Cross-module links are UUID foreign keys defined in that migration.
+
+- Auth: roles, permissions, role links, OTP challenges, refresh tokens.
+- Users: users and addresses.
+- Employees: employees.
+- Categories: categories and category requests.
+- Products: products, variants, and their media links.
+- Media: uploaded files.
+- Providers: provider profiles, pickup location, and bank details.
+- Units: physical units, unit media, price history, and price-review requests.
+- Packages: curated and custom package definitions.
+- Cart: carts, lines, and line items. One active cart per user. At most one technician request per cart.
+- Orders: quotes, quote items, orders, lines, items, and order-status history.
+- Availability: unit booking blocks and the overlap exclusion constraint.
+- Delivery: zones, area-to-zone mapping, company locations, and the four tasks per order item.
+- Condition reports: `PRE_DELIVERY` and `RETURN` reports and their photos. Reports do not store the insurance decision.
+- Insurance: per-variant insurance amount, the explicit decision, decision evidence, and one settlement per unit.
+- Payments: the single checkout payment, the one cash remittance, and idempotency keys.
+- Finance: payouts, payout items, payout confirmations, and the append-only ledger.
+- Technicians: technician records, the single active fee, and one reservation per order.
+- Reviews: provider and tool reviews.
+- Notifications: in-app notifications.
+- Database: transactional outbox.
+- Admin owns no table.
+
+Cancellation and extension tables are not part of v1. Cursor pagination is an API rule and does not add offset columns.
+
+## 19. Schema integrity migration
+`1735776000000-schema-integrity.ts` adds the database rules below. It does not replace the initial migration.
+
+- A booking block uses `tstzrange(rental_start, rental_end, '[)')`. Adjacent bookings may meet at the end instant. The GiST exclusion remains the concurrency protection. An order-linked block cannot be deleted or have its unit, link, or interval changed. Unlinked blocks remain allowed. Carts and quotes do not create blocks.
+- An order has one delivery address on every line, one zone, and one fee snapshotted from the active zone. Quotes do not store an address.
+- Every `DELIVERY_TO_CLIENT` task on an order is assigned to the same employee. That employee records the one cash remittance for the full checkout amount.
+- `QUALITY_CHECKED` requires both inspection reports, an evidenced insurance decision, and one `PENDING` payout per provider that includes every unit of that provider.
+- A settlement matches the decision and the unit insurance amount. `GOOD` can only be refunded. `NOT_GOOD` can only be retained.
+- A payout total equals its items. Each item matches the unit provider, order, and provider amount. `PAID` is reached only from `APPROVED` or `PROCESSING`, and only with a confirmation and exactly one matching `PROVIDER_PAYOUT_PAID` ledger row. A bank confirmation requires the `ADMIN` role.
+- `CLOSED` requires every `RETURN_TO_PROVIDER` task to be completed and every provider payout to be paid, confirmed, and complete for its units.
+- A requested technician has one reservation whose fee matches the order. No request means a zero fee and no reservation.

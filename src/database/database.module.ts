@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-schema';
+import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
+import { OutboxEventEntity } from './entities/outbox-event.entity';
 
 @Module({
   imports: [
@@ -15,10 +18,16 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         database: config.getOrThrow<string>('DATABASE_NAME'),
         autoLoadEntities: true,
         synchronize: false,
+        migrations: [
+          InitialSchema1735689600000,
+          SchemaIntegrity1735776000000,
+        ],
+        migrationsRun: false,
         retryAttempts: 10,
         retryDelay: 3000,
       }),
     }),
+    TypeOrmModule.forFeature([OutboxEventEntity]),
   ],
 })
 export class DatabaseModule {}

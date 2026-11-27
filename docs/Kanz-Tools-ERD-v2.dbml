@@ -1,6 +1,6 @@
 Project KanzTools {
   database_type: 'PostgreSQL'
-  Note: 'Kanz-Tools - Multi-Provider Equipment Rental Platform'
+  Note: 'Tables come from 1735689600000-initial-schema.ts. Integrity rules come from 1735776000000-schema-integrity.ts. v1 excludes cancellation behavior, extensions, discounts, favorites, and direct provider handover. One order has one delivery address, one zone, and one delivery fee. Booking intervals are half-open.'
 }
 
 // ==========================================
@@ -16,7 +16,6 @@ Enum user_status {
 Enum approval_status {
   DRAFT
   PENDING_REVIEW
-  PENDING_VERIFICATION
   APPROVED
   REJECTED
 }
@@ -98,7 +97,8 @@ Enum task_status {
 }
 
 Enum inspection_stage {
-  CUSTOMER_RETURN
+  PRE_DELIVERY
+  RETURN
 }
 
 Enum insurance_decision {
@@ -106,17 +106,7 @@ Enum insurance_decision {
   NOT_GOOD
 }
 
-Enum payment_type {
-  CHECKOUT
-  EXTENSION
-}
-
 Enum payment_method {
-  CASH
-  ONLINE_MOCK
-}
-
-Enum refund_method {
   CASH
   ONLINE_MOCK
 }
@@ -130,8 +120,6 @@ Enum payment_status {
   PENDING
   PAID
   FAILED
-  REFUNDED
-  PARTIALLY_REFUNDED
 }
 
 Enum insurance_status {
@@ -159,7 +147,6 @@ Enum ledger_entry_type {
   INSURANCE_REFUNDED
   INSURANCE_RETAINED
   CHECKOUT_PAYMENT_COLLECTED
-  EXTENSION_PAYMENT_COLLECTED
   PROVIDER_PAYOUT_PAID
 }
 
@@ -167,15 +154,6 @@ Enum technician_reservation_status {
   PENDING
   CONFIRMED
   COMPLETED
-  CANCELLED
-}
-
-Enum extension_status {
-  PENDING
-  APPROVED
-  REJECTED
-  CONFIRMED
-  CONFLICT
   CANCELLED
 }
 
@@ -196,7 +174,6 @@ Table users {
   phone varchar(30) [unique, not null]
   password_hash varchar(255) [not null]
   status user_status [default: 'ACTIVE']
-  email_verified_at timestamptz
   phone_verified_at timestamptz
   created_at timestamptz
   updated_at timestamptz
@@ -205,11 +182,19 @@ Table users {
 Table providers {
   id uuid [pk]
   user_id uuid [not null, unique]
-  business_name varchar(200)
+  business_name varchar(200) [not null]
   description text
   is_verified boolean [default: false]
+  city varchar(100)
+  area varchar(150)
+  street varchar(200)
+  bank_name varchar(150)
+  bank_account_holder varchar(150)
+  bank_account_number varchar(64)
   created_at timestamptz
   updated_at timestamptz
+
+  Note: 'Pickup location and optional bank details belong to the provider profile.'
 }
 
 Table employees {
@@ -424,7 +409,7 @@ Table package_items {
 }
 
 // ==========================================
-// 6. ADDRESSES & FAVORITES
+// 6. ADDRESSES
 // ==========================================
 
 Table addresses {
@@ -435,8 +420,8 @@ Table addresses {
   recipient_name varchar(150)
   recipient_phone varchar(30)
   country varchar(100)
-  city varchar(100)
-  area varchar(150)
+  city varchar(100) [not null]
+  area varchar(150) [not null]
   street varchar(200)
   building varchar(100)
   floor varchar(30)
@@ -446,17 +431,6 @@ Table addresses {
   additional_directions text
   is_default boolean [default: false]
   created_at timestamptz
-}
-
-Table favorites {
-  id uuid [pk]
-  user_id uuid [not null]
-  unit_id uuid [not null]
-  created_at timestamptz
-
-  indexes {
-    (user_id, unit_id) [unique]
-  }
 }
 
 // ==========================================
@@ -547,6 +521,7 @@ Table orders {
   insurance_total decimal(12,2) [not null]
   delivery_zone_id uuid [not null]
   delivery_fee decimal(12,2) [not null]
+  technician_requested boolean [not null, default: false]
   technician_fee decimal(12,2) [not null, default: 0]
   total_amount decimal(12,2) [not null]
 
@@ -557,7 +532,7 @@ Table orders {
   cancelled_at timestamptz
   cancellation_reason text
 
-  Note: 'Delivery fee and delivery_zone_id are checkout snapshots. Cancellation/refund policy remains to be defined.'
+  Note: 'One delivery address, zone, and fee are snapshotted for the whole order. Checkout amounts and the technician choice are fixed after insert. Cancellation behavior is excluded from v1.'
 
   created_at timestamptz
   updated_at timestamptz
@@ -584,8 +559,9 @@ Table order_lines {
   rental_start timestamptz [not null]
   rental_end timestamptz [not null]
   delivery_address_id uuid [not null]
-  technician_requested boolean [default: false]
   created_at timestamptz
+
+  Note: 'Every line of an order stores the same delivery address. The address is fixed after insert.'
 }
 
 Table order_items {
@@ -623,7 +599,7 @@ Table unit_blocks {
   reason varchar(50)
   created_at timestamptz
 
-  Note: 'Use PostgreSQL EXCLUDE USING gist to prevent overlapping periods for the same unit.'
+  Note: 'An order item has one block for tstzrange(rental_start, rental_end, [)). The GiST exclusion is the concurrency backstop. An order-linked block cannot be deleted or shortened. Unlinked blocks remain allowed. Quotes and carts do not create blocks.'
 }
 
 // ==========================================
@@ -652,21 +628,52 @@ Table delivery_zones {
   created_at timestamptz
 }
 
+Table delivery_zone_areas {
+  id uuid [pk]
+  delivery_zone_id uuid [not null]
+  city varchar(100) [not null]
+  area varchar(150) [not null]
+  created_at timestamptz
+
+  indexes {
+    (city, area) [unique]
+  }
+
+  Note: 'City and area resolve the zone. Addresses do not store a zone id.'
+}
+
+Table company_locations {
+  id uuid [pk]
+  name varchar(150) [not null]
+  city varchar(100) [not null]
+  area varchar(150) [not null]
+  street varchar(200) [not null]
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
 Table order_tasks {
   id uuid [pk]
   order_item_id uuid [not null]
   assigned_employee_id uuid
-
+  assigned_by uuid
+  assigned_at timestamptz
   task_type task_type [not null]
   status task_status [default: 'PENDING']
-
-  pickup_address_id uuid
-  destination_address_id uuid
-
+  company_location_id uuid
+  client_address_id uuid
+  origin_label varchar(200)
+  origin_city varchar(100)
+  origin_area varchar(150)
+  origin_line text
+  destination_label varchar(200)
+  destination_city varchar(100)
+  destination_area varchar(150)
+  destination_line text
   scheduled_at timestamptz
   started_at timestamptz
   completed_at timestamptz
-
   notes text
   created_at timestamptz
   updated_at timestamptz
@@ -675,7 +682,7 @@ Table order_tasks {
     (order_item_id, task_type) [unique]
   }
 
-  Note: 'Each order item has one task of each task_type; all four tasks are routed through the company.'
+  Note: 'Exactly four tasks per order item. A deferred constraint trigger rejects a commit that does not contain all four task types.'
 }
 
 // ==========================================
@@ -686,20 +693,17 @@ Table condition_reports {
   id uuid [pk]
   order_item_id uuid [not null]
   employee_id uuid [not null]
-
-  stage inspection_stage [not null, default: 'CUSTOMER_RETURN']
+  stage inspection_stage [not null]
   condition_grade condition_grade [not null]
-  insurance_decision insurance_decision [not null]
-
   notes text
-  inspected_at timestamptz
+  inspected_at timestamptz [not null]
   created_at timestamptz
 
   indexes {
-    (order_item_id) [unique]
+    (order_item_id, stage) [unique]
   }
 
-  Note: 'Created only by the assigned delivery employee during RETURN_PICKUP. condition_grade and insurance_decision are separate judgments.'
+  Note: 'Two reports per physical unit: PRE_DELIVERY and RETURN. Grade does not decide insurance.'
 }
 
 Table condition_report_media {
@@ -711,18 +715,41 @@ Table condition_report_media {
   }
 }
 
+Table insurance_decisions {
+  id uuid [pk]
+  order_item_id uuid [not null, unique]
+  pre_delivery_report_id uuid [not null, unique]
+  return_report_id uuid [not null, unique]
+  employee_id uuid [not null]
+  decision insurance_decision [not null]
+  decision_reason text [not null]
+  decided_at timestamptz [not null]
+  created_at timestamptz
+
+  Note: 'Separate from the reports. decision_reason is mandatory. The two report ids must differ and match PRE_DELIVERY and RETURN for the same order item.'
+}
+
+Table insurance_decision_media {
+  decision_id uuid [not null]
+  media_id uuid [not null]
+
+  indexes {
+    (decision_id, media_id) [pk]
+  }
+}
+
 Table insurance_settlements {
   id uuid [pk]
   order_item_id uuid [not null, unique]
-  condition_report_id uuid [not null, unique]
+  insurance_decision_id uuid [not null, unique]
   employee_id uuid [not null]
   decision insurance_decision [not null]
   amount decimal(12,2) [not null]
-  refund_method refund_method
+  refund_method payment_method
   settled_at timestamptz [not null]
   created_at timestamptz
 
-  Note: 'One final settlement per physical unit. GOOD means refund the full insurance amount using CASH or ONLINE_MOCK; NOT_GOOD means retain it and refund_method must be NULL. CASH refunds are paid from company funds, not the employee personal funds.'
+  Note: 'One settlement per unit. The decision and amount match the insurance decision and the unit insurance amount. GOOD requires a refund method. NOT_GOOD requires refund_method NULL.'
 }
 
 // No customer/provider acknowledgement table: the assigned employee records handover and inspection actions.
@@ -740,9 +767,19 @@ Table technicians {
   created_at timestamptz
 }
 
+Table technician_fee_settings {
+  id uuid [pk]
+  fee decimal(12,2) [not null]
+  is_active boolean [default: true]
+  created_at timestamptz
+  updated_at timestamptz
+
+  Note: 'Partial unique index allows only one active fee row.'
+}
+
 Table technician_reservations {
   id uuid [pk]
-  order_line_id uuid [not null]
+  order_id uuid [not null, unique]
   technician_id uuid
   assigned_by uuid
   assigned_at timestamptz
@@ -752,28 +789,9 @@ Table technician_reservations {
   status technician_reservation_status [default: 'PENDING']
   notes text
   created_at timestamptz
+  updated_at timestamptz
 
-  Note: 'technician_id remains NULL until an Admin assigns an active technician.'
-}
-
-// ==========================================
-// 14. EXTENSIONS
-// ==========================================
-
-Table order_extensions {
-  id uuid [pk]
-  order_item_id uuid [not null]
-  requested_by uuid [not null]
-
-  old_end_date timestamptz [not null]
-  new_end_date timestamptz [not null]
-
-  additional_amount decimal(12,2) [not null]
-  status extension_status [default: 'PENDING']
-
-  requested_at timestamptz
-  confirmed_at timestamptz
-  rejection_reason text
+  Note: 'At most one technician request per order, included at checkout. technician_id stays null until Admin assigns one. No extensions table in v1.'
 }
 
 // ==========================================
@@ -785,7 +803,6 @@ Table payments {
   order_id uuid [not null]
   user_id uuid [not null]
 
-  payment_type payment_type [not null, default: 'CHECKOUT']
   amount decimal(12,2) [not null]
   currency varchar(3) [default: 'SYP']
 
@@ -797,10 +814,24 @@ Table payments {
   created_at timestamptz
 
   indexes {
-    (order_id, payment_type)
+    (order_id) [unique]
   }
 
-  Note: 'One CHECKOUT payment per order covers rental, per-unit insurance, delivery and any requested technician fee. EXTENSION payments are separate. CASH remains PENDING until the assigned employee confirms collection at DELIVERY_TO_CLIENT. ONLINE_MOCK is simulated; enforce one CHECKOUT payment per order with a partial unique index in PostgreSQL.'
+  Note: 'Exactly one payment per order for the full checkout amount. CASH stays PENDING until the assigned DELIVERY_TO_CLIENT employee records one cash remittance. ONLINE_MOCK is simulated. No extension payments.'
+}
+
+Table idempotency_keys {
+  id uuid [pk]
+  actor_user_id uuid [not null]
+  idempotency_key varchar(255) [not null]
+  request_hash varchar(128) [not null]
+  response_status int
+  response_body jsonb
+  created_at timestamptz
+
+  indexes {
+    (actor_user_id, idempotency_key) [unique]
+  }
 }
 
 Table cash_remittances {
@@ -823,6 +854,7 @@ Table cash_remittances {
 Table payouts {
   id uuid [pk]
   provider_id uuid [not null]
+  order_id uuid [not null]
   amount decimal(12,2) [not null]
   currency varchar(3) [default: 'SYP']
   payout_method payout_method [not null]
@@ -830,11 +862,15 @@ Table payouts {
   payment_reference varchar(255)
   approved_by uuid
   approved_at timestamptz
-  processed_by uuid
   paid_at timestamptz
   created_at timestamptz
+  updated_at timestamptz
 
-  Note: 'Admin approval is separate from payment. PAID is recorded only after actual cash handover or verified bank transfer; bank transfers require payment_reference.'
+  indexes {
+    (provider_id, order_id) [unique]
+  }
+
+  Note: 'Created PENDING at QUALITY_CHECKED. APPROVED is not payment. PROCESSING is not PAID. PAID requires a confirmation and then a ledger entry.'
 }
 
 Table payout_items {
@@ -846,20 +882,19 @@ Table payout_items {
 
 Table payout_confirmations {
   id uuid [pk]
-  payout_id uuid [not null]
-  order_task_id uuid [not null, unique]
-  employee_id uuid [not null]
-  tools_handed_over_at timestamptz [not null]
-  provider_payment_received_at timestamptz [not null]
-  amount_confirmed decimal(12,2) [not null]
+  payout_id uuid [not null, unique]
+  method payout_method [not null]
+  amount decimal(12,2) [not null]
+  confirmed_at timestamptz [not null]
+  confirmed_by uuid [not null]
+  employee_id uuid
+  order_task_id uuid [unique]
+  payment_reference varchar(255)
+  provider_payment_received_at timestamptz
   notes text
   created_at timestamptz
 
-  indexes {
-    (payout_id, order_task_id) [unique]
-  }
-
-  Note: 'Employee assigned to RETURN_TO_PROVIDER confirms physical tool handover and that Provider received the approved payout. No Provider app acknowledgement is required.'
+  Note: 'One confirmation per payout. CASH requires the employee assigned to RETURN_TO_PROVIDER and provider receipt. BANK_TRANSFER requires a reference and no employee or task.'
 }
 
 // ==========================================
@@ -882,6 +917,7 @@ Table ledger_entries {
   currency varchar(3) [default: 'SYP']
 
   description text
+  created_by uuid
   created_at timestamptz
 
   Note: 'Append-only SYP ledger. Record actual checkout collection, insurance collection/refund/retention, provider payout only when paid, platform commission (15% of rental only), delivery and technician amounts. Never create a PAID payout ledger entry at approval time.'
@@ -902,6 +938,18 @@ Table notifications {
   is_read boolean [default: false]
   read_at timestamptz
   created_at timestamptz
+}
+
+Table outbox_events {
+  id uuid [pk]
+  aggregate_type varchar(100) [not null]
+  aggregate_id uuid [not null]
+  event_type varchar(150) [not null]
+  payload jsonb [not null]
+  created_at timestamptz
+  published_at timestamptz
+
+  Note: 'Transactional outbox owned by the database module. Unpublished rows are indexed for later delivery.'
 }
 
 // ==========================================
@@ -980,8 +1028,6 @@ Ref: package_items.variant_id > product_variants.id
 
 // Account
 Ref: addresses.user_id > users.id
-Ref: favorites.user_id > users.id
-Ref: favorites.unit_id > units.id
 
 // Cart
 Ref: carts.user_id > users.id
@@ -1024,29 +1070,33 @@ Ref: unit_blocks.order_item_id > order_items.id
 Ref: insurance_policies.variant_id > product_variants.id
 
 // Delivery
+Ref: delivery_zone_areas.delivery_zone_id > delivery_zones.id
 Ref: order_tasks.order_item_id > order_items.id
 Ref: order_tasks.assigned_employee_id > employees.id
-Ref: order_tasks.pickup_address_id > addresses.id
-Ref: order_tasks.destination_address_id > addresses.id
+Ref: order_tasks.assigned_by > users.id
+Ref: order_tasks.company_location_id > company_locations.id
+Ref: order_tasks.client_address_id > addresses.id
 
 // Inspection
 Ref: condition_reports.order_item_id > order_items.id
 Ref: condition_reports.employee_id > employees.id
 Ref: condition_report_media.report_id > condition_reports.id
 Ref: condition_report_media.media_id > media.id
+Ref: insurance_decisions.order_item_id > order_items.id
+Ref: insurance_decisions.pre_delivery_report_id > condition_reports.id
+Ref: insurance_decisions.return_report_id > condition_reports.id
+Ref: insurance_decisions.employee_id > employees.id
+Ref: insurance_decision_media.decision_id > insurance_decisions.id
+Ref: insurance_decision_media.media_id > media.id
 Ref: insurance_settlements.order_item_id > order_items.id
-Ref: insurance_settlements.condition_report_id > condition_reports.id
+Ref: insurance_settlements.insurance_decision_id > insurance_decisions.id
 Ref: insurance_settlements.employee_id > employees.id
 
 // Technicians
 Ref: technicians.employee_id - employees.id
-Ref: technician_reservations.order_line_id > order_lines.id
+Ref: technician_reservations.order_id > orders.id
 Ref: technician_reservations.technician_id > technicians.id
 Ref: technician_reservations.assigned_by > users.id
-
-// Extensions
-Ref: order_extensions.order_item_id > order_items.id
-Ref: order_extensions.requested_by > users.id
 
 // Payments
 Ref: payments.order_id > orders.id
@@ -1054,14 +1104,16 @@ Ref: payments.user_id > users.id
 Ref: cash_remittances.payment_id > payments.id
 Ref: cash_remittances.employee_id > employees.id
 Ref: cash_remittances.order_task_id > order_tasks.id
+Ref: idempotency_keys.actor_user_id > users.id
 
 // Payouts
 Ref: payouts.provider_id > providers.id
-Ref: payouts.processed_by > employees.id
+Ref: payouts.order_id > orders.id
 Ref: payouts.approved_by > users.id
 Ref: payout_items.payout_id > payouts.id
 Ref: payout_items.order_item_id > order_items.id
 Ref: payout_confirmations.payout_id > payouts.id
+Ref: payout_confirmations.confirmed_by > users.id
 Ref: payout_confirmations.order_task_id > order_tasks.id
 Ref: payout_confirmations.employee_id > employees.id
 
@@ -1087,13 +1139,13 @@ Ref: reviews.unit_id > units.id
 // IMPLEMENTATION CONSTRAINTS (POSTGRESQL)
 // ==========================================
 // 1. Enforce order status transitions in the application/service layer and write order_status_history in the same DB transaction.
-// 2. Every order item gets exactly four delivery tasks: PICKUP_FROM_PROVIDER, DELIVERY_TO_CLIENT, RETURN_PICKUP, RETURN_TO_PROVIDER.
-// 3. Create condition_reports only during RETURN_PICKUP; one report per order_item. insurance_decision is explicit and is not inferred from condition_grade.
-// 4. Create one insurance_settlements row per order_item after its return report: GOOD => full refund using CASH or ONLINE_MOCK; NOT_GOOD => retain the insurance. For NOT_GOOD refund_method must be NULL.
-// 5. Payment is a single order-level checkout amount. Cash payment is PAID only after cash_remittances is recorded by the employee assigned to DELIVERY_TO_CLIENT.
+// 2. Every order item gets exactly four delivery tasks. Moving a task checks both the old and new item. All DELIVERY_TO_CLIENT tasks of one order share one employee.
+// 3. QUALITY_CHECKED requires PRE_DELIVERY, RETURN, and an insurance decision with evidence for every unit. A report used by a decision is frozen. The grade does not decide insurance.
+// 4. A settlement matches the decision and the unit insurance amount. GOOD refunds that amount. NOT_GOOD retains it and has a null refund method.
+// 5. One payment equals the order total. Cash becomes PAID only after one remittance for that amount, recorded by the employee assigned to every DELIVERY_TO_CLIENT task of that order.
 // 6. Provider amount = rental_price * 85%; platform commission = rental_price * 15%. Insurance, delivery and technician fees are excluded from commission.
-// 7. Payout status becomes PAID only after payout confirmation. BANK_TRANSFER requires a verified payment_reference. Cash handover must be recorded by the employee assigned to RETURN_TO_PROVIDER.
-// 8. Delivery fee is one order-level fee determined by the delivery zone; all four logistics legs are covered by that fee.
+// 7. One payout per provider per order. Item amounts match provider_amount and the payout total. PAID requires a confirmation and exactly one PROVIDER_PAYOUT_PAID ledger row. Bank confirmation requires an ADMIN. CLOSED requires completed return tasks and every provider payout paid and confirmed.
+// 8. One order has one delivery address. The zone and fee are snapshotted from that address when the order is created. Quotes do not store an address.
 // 9. Add PostgreSQL CHECK constraints: reviews target-specific FK fields; positive amounts/rating bounds; valid rental range; and payout confirmation/task-type consistency.
 // 10. Add PostgreSQL EXCLUDE USING gist on unit_blocks (unit_id WITH =, blocked_period WITH &&), with btree_gist extension.
 // 11. Enforce append-only behavior on ledger_entries (no UPDATE/DELETE) with DB permissions or trigger.

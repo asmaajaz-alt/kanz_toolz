@@ -1,0 +1,14 @@
+import { DataSource } from 'typeorm';
+import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-schema';
+import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
+
+export const AppDataSource = new DataSource({
+  type: 'postgres',
+  host: process.env.DATABASE_HOST,
+  port: Number(process.env.DATABASE_PORT ?? 5432),
+  username: process.env.DATABASE_USER,
+  password: process.env.DATABASE_PASSWORD,
+  database: process.env.DATABASE_NAME,
+  synchronize: false,
+  migrations: [InitialSchema1735689600000, SchemaIntegrity1735776000000],
+});
