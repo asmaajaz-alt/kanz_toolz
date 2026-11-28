@@ -175,7 +175,7 @@ paths:
                   phone: '+963912345678'
                   otp: '123456'
       responses:
-        '200':
+        '201':
           description: Phone verified and authenticated
           content:
             application/json:
@@ -266,7 +266,7 @@ paths:
                   phone: '+963912345678'
                   purpose: REGISTER
       responses:
-        '200':
+        '201':
           description: OTP sent when the request is eligible
           content:
             application/json:
@@ -317,7 +317,7 @@ paths:
                   phone: '+963912345678'
                   password: S3cure!pass
       responses:
-        '200':
+        '201':
           description: Authenticated
           content:
             application/json:
@@ -368,7 +368,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ForgotPasswordRequest'
       responses:
-        '200':
+        '201':
           description: Generic response that does not disclose whether the phone exists
           content:
             application/json:
@@ -406,7 +406,7 @@ paths:
             schema:
               $ref: '#/components/schemas/VerifyOtpRequest'
       responses:
-        '200':
+        '201':
           description: OTP verified; password reset token issued
           content:
             application/json:
@@ -492,8 +492,23 @@ paths:
             schema:
               $ref: '#/components/schemas/ResetPasswordRequest'
       responses:
-        '200':
-          $ref: '#/components/responses/MessageResponse'
+        '201':
+          description: Password reset successfully; existing refresh sessions revoked
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - revokedSessions
+                      properties:
+                        revokedSessions:
+                          type: integer
+                          minimum: 0
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -542,7 +557,7 @@ paths:
             schema:
               $ref: '#/components/schemas/RefreshTokenRequest'
       responses:
-        '200':
+        '201':
           description: Refresh token rotated; the previous refresh token is no longer valid
           content:
             application/json:
@@ -594,7 +609,7 @@ paths:
             schema:
               $ref: '#/components/schemas/LogoutRequest'
       responses:
-        '200':
+        '201':
           $ref: '#/components/responses/MessageResponse'
         '400':
           $ref: '#/components/responses/BadRequestError'
@@ -2255,6 +2270,48 @@ paths:
 
 
         **الغرض:** تعديل باقة منسقة موجودة.'
+  /providers/profile:
+    post:
+      tags:
+      - Provider
+      summary: Activate a Provider profile for the authenticated CLIENT account
+      operationId: activateProviderProfile
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - businessName
+              properties:
+                businessName:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+              additionalProperties: false
+      responses:
+        '201':
+          description: Provider profile created or existing profile returned
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ProviderProfile'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
   /packages:
     get:
       tags:
@@ -4860,7 +4917,7 @@ components:
         password:
           type: string
           format: password
-          minLength: 8
+          minLength: 12
           maxLength: 72
         passwordConfirmation:
           type: string
@@ -4937,17 +4994,17 @@ components:
       type: object
       required:
       - resetToken
-      - newPassword
+      - password
       - passwordConfirmation
       properties:
         resetToken:
           type: string
           description: Short-lived token restricted to password reset only.
           maxLength: 2048
-        newPassword:
+        password:
           type: string
           format: password
-          minLength: 8
+          minLength: 12
           maxLength: 72
         passwordConfirmation:
           type: string
@@ -4956,8 +5013,6 @@ components:
       additionalProperties: false
     LogoutRequest:
       type: object
-      required:
-      - refreshToken
       properties:
         refreshToken:
           type: string
@@ -4979,7 +5034,7 @@ components:
           description: May be omitted for generic password-reset responses.
         expiresIn:
           type: integer
-          description: OTP lifetime in seconds; proposed value is 300.
+          description: OTP lifetime in seconds.
           examples:
           - 300
         resendAvailableIn:
@@ -4987,6 +5042,10 @@ components:
           description: Resend cooldown in seconds; proposed value is 60.
           examples:
           - 60
+        devOtp:
+          type: string
+          pattern: '^\d{6}$'
+          description: 'Development-only mock OTP. Returned only when NODE_ENV=development and OTP_DELIVERY_MODE=mock. Never returned in production.'
     PasswordResetTokenResponse:
       type: object
       required:

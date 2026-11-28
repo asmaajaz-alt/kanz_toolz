@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   OtpChallengeEntity,
@@ -8,9 +10,26 @@ import {
   RolePermissionEntity,
   UserRoleEntity,
 } from './entities/auth.entities';
+import { UserEntity, AddressEntity } from '../users/entities/users.entities';
+import { ProviderEntity } from '../providers/entities/provider.entity';
+import { EmployeeEntity } from '../employees/entities/employee.entity';
+import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
+import { AccountController, AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtStrategy } from './auth.strategy';
+import {
+  AssignedTaskGuard,
+  JwtAuthGuard,
+  PermissionsGuard,
+  ProviderCapabilityGuard,
+  ResourceOwnershipGuard,
+  RolesGuard,
+} from './auth.guards';
 
 @Module({
   imports: [
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.register({}),
     TypeOrmModule.forFeature([
       RoleEntity,
       PermissionEntity,
@@ -18,7 +37,32 @@ import {
       RolePermissionEntity,
       OtpChallengeEntity,
       RefreshTokenEntity,
+      UserEntity,
+      AddressEntity,
+      ProviderEntity,
+      EmployeeEntity,
+      OrderTaskEntity,
     ]),
+  ],
+  controllers: [AuthController, AccountController],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+    ResourceOwnershipGuard,
+    ProviderCapabilityGuard,
+    AssignedTaskGuard,
+  ],
+  exports: [
+    AuthService,
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+    ResourceOwnershipGuard,
+    ProviderCapabilityGuard,
+    AssignedTaskGuard,
   ],
 })
 export class AuthModule {}

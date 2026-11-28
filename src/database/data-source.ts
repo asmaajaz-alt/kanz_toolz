@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-schema';
 import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
+import { Phase2AuthIntegrity1790000000000 } from './migrations/1790000000000-phase2-auth-integrity';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -10,5 +11,9 @@ export const AppDataSource = new DataSource({
   password: process.env.DATABASE_PASSWORD,
   database: process.env.DATABASE_NAME,
   synchronize: false,
-  migrations: [InitialSchema1735689600000, SchemaIntegrity1735776000000],
+  migrations: [
+    InitialSchema1735689600000,
+    SchemaIntegrity1735776000000,
+    Phase2AuthIntegrity1790000000000,
+  ],
 });

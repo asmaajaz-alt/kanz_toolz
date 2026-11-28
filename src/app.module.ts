@@ -25,6 +25,8 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { TechniciansModule } from './modules/technicians/technicians.module';
 import { UnitsModule } from './modules/units/units.module';
 import { UsersModule } from './modules/users/users.module';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard, PermissionsGuard, RolesGuard } from './modules/auth/auth.guards';
 
 @Module({
   imports: [
@@ -57,6 +59,11 @@ import { UsersModule } from './modules/users/users.module';
     EmployeesModule,
     FinanceModule,
     AdminModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AppModule {}

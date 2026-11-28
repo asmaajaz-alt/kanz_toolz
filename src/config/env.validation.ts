@@ -54,6 +54,49 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(65535)
   REDIS_PORT!: number;
+
+  @IsString()
+  @MinLength(32)
+  JWT_ACCESS_SECRET!: string;
+
+  @IsString()
+  @MinLength(32)
+  JWT_REFRESH_SECRET!: string;
+
+  @IsEnum(['mock', 'provider'])
+  OTP_DELIVERY_MODE: 'mock' | 'provider' = 'provider';
+
+  @IsInt()
+  @Min(60)
+  OTP_EXPIRATION_SECONDS: number = 300;
+
+  @IsInt()
+  @Min(1)
+  OTP_RESEND_COOLDOWN_SECONDS: number = 60;
+
+  @IsInt()
+  @Min(1)
+  OTP_MAX_ATTEMPTS: number = 5;
+
+  @IsInt()
+  @Min(60)
+  PASSWORD_RESET_EXPIRATION_SECONDS: number = 300;
+
+  @IsInt()
+  @Min(1)
+  PASSWORD_RESET_MAX_ATTEMPTS: number = 5;
+
+  @IsInt()
+  @Min(1)
+  PASSWORD_RESET_RESEND_COOLDOWN_SECONDS: number = 60;
+
+  @IsInt()
+  @Min(60)
+  ACCESS_TOKEN_EXPIRATION_SECONDS: number = 900;
+
+  @IsInt()
+  @Min(60)
+  REFRESH_TOKEN_EXPIRATION_SECONDS: number = 604800;
 }
 
 export function validateEnv(
@@ -73,6 +116,14 @@ export function validateEnv(
       .flatMap((error) => Object.values(error.constraints ?? {}))
       .join('; ');
     throw new Error(`Invalid environment configuration: ${messages}`);
+  }
+  if (
+    validated.NODE_ENV === NodeEnv.Production &&
+    validated.OTP_DELIVERY_MODE === 'mock'
+  ) {
+    throw new Error(
+      'Invalid environment configuration: OTP_DELIVERY_MODE=mock is prohibited in production',
+    );
   }
 
   return validated;

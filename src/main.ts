@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -31,6 +32,15 @@ async function bootstrap(): Promise<void> {
     new LoggingInterceptor(),
     new ResponseEnvelopeInterceptor(),
   );
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Kanz-Tools API')
+    .setDescription('Kanz-Tools rental marketplace API')
+    .setVersion('1.1.0')
+    .addBearerAuth()
+    .build();
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, swaggerDocument);
 
   const port = app.get(ConfigService).getOrThrow<number>('PORT');
   await app.listen(port);

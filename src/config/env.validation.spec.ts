@@ -11,6 +11,9 @@ describe('validateEnv', () => {
     DATABASE_NAME: 'kanz_tools',
     REDIS_HOST: 'localhost',
     REDIS_PORT: '6379',
+    JWT_ACCESS_SECRET: 'test-access-secret-that-is-at-least-32-chars',
+    JWT_REFRESH_SECRET: 'test-refresh-secret-that-is-at-least-32-chars',
+    OTP_DELIVERY_MODE: 'mock',
   };
 
   it('accepts a complete environment', () => {
@@ -20,5 +23,13 @@ describe('validateEnv', () => {
   it('rejects a missing database name', () => {
     const config = { ...valid, DATABASE_NAME: '' };
     expect(() => validateEnv(config)).toThrow(/Invalid environment configuration/);
+  });
+
+  it('rejects mock OTP delivery in production', () => {
+    expect(() => validateEnv({
+      ...valid,
+      NODE_ENV: 'production',
+      OTP_DELIVERY_MODE: 'mock',
+    })).toThrow(/prohibited in production/);
   });
 });

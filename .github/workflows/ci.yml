@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kanz
+          POSTGRES_PASSWORD: kanz_test_password
+          POSTGRES_DB: kanz_tools_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U kanz -d kanz_tools_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: 5432
+      DATABASE_USER: kanz
+      DATABASE_PASSWORD: kanz_test_password
+      DATABASE_NAME: kanz_tools_test
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ci-test-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-at-least-32-characters
+      OTP_DELIVERY_MODE: mock
+      OTP_EXPIRATION_SECONDS: 300
+      OTP_RESEND_COOLDOWN_SECONDS: 60
+      OTP_MAX_ATTEMPTS: 5
+      PASSWORD_RESET_EXPIRATION_SECONDS: 300
+      PASSWORD_RESET_RESEND_COOLDOWN_SECONDS: 60
+      PASSWORD_RESET_MAX_ATTEMPTS: 5
+      ACCESS_TOKEN_EXPIRATION_SECONDS: 900
+      REFRESH_TOKEN_EXPIRATION_SECONDS: 604800
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --runInBand
+      - run: npm run test:e2e
+      - run: npm run build
+      - run: npm run migration:run:test
+      - run: npm run swagger:validate
