@@ -1,9 +1,11 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import {
+  Equals,
   IsEnum,
   IsInt,
   IsString,
+  IsUrl,
   Max,
   Min,
   MinLength,
@@ -63,11 +65,19 @@ export class EnvironmentVariables {
   @MinLength(32)
   JWT_REFRESH_SECRET!: string;
 
-  @IsEnum(['mock', 'provider'])
-  OTP_DELIVERY_MODE: 'mock' | 'provider' = 'provider';
+  @IsUrl({ require_protocol: true, protocols: ['https'] })
+  GREEN_API_URL!: string;
+
+  @IsString()
+  @MinLength(1)
+  GREEN_API_ID!: string;
+
+  @IsString()
+  @MinLength(1)
+  GREEN_API_TOKEN!: string;
 
   @IsInt()
-  @Min(60)
+  @Equals(300)
   OTP_EXPIRATION_SECONDS: number = 300;
 
   @IsInt()
@@ -75,15 +85,15 @@ export class EnvironmentVariables {
   OTP_RESEND_COOLDOWN_SECONDS: number = 60;
 
   @IsInt()
-  @Min(1)
+  @Equals(5)
   OTP_MAX_ATTEMPTS: number = 5;
 
   @IsInt()
-  @Min(60)
+  @Equals(300)
   PASSWORD_RESET_EXPIRATION_SECONDS: number = 300;
 
   @IsInt()
-  @Min(1)
+  @Equals(5)
   PASSWORD_RESET_MAX_ATTEMPTS: number = 5;
 
   @IsInt()
@@ -117,12 +127,17 @@ export function validateEnv(
       .join('; ');
     throw new Error(`Invalid environment configuration: ${messages}`);
   }
+  const greenApiUrl = new URL(validated.GREEN_API_URL);
   if (
-    validated.NODE_ENV === NodeEnv.Production &&
-    validated.OTP_DELIVERY_MODE === 'mock'
+    greenApiUrl.protocol !== 'https:' ||
+    greenApiUrl.pathname !== '/' ||
+    greenApiUrl.search.length > 0 ||
+    greenApiUrl.hash.length > 0 ||
+    greenApiUrl.username.length > 0 ||
+    greenApiUrl.password.length > 0
   ) {
     throw new Error(
-      'Invalid environment configuration: OTP_DELIVERY_MODE=mock is prohibited in production',
+      'Invalid environment configuration: GREEN_API_URL must be an HTTPS API base URL without credentials, path, query, or fragment',
     );
   }
 

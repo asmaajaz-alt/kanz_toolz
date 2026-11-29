@@ -13,11 +13,18 @@ describe('validateEnv', () => {
     REDIS_PORT: '6379',
     JWT_ACCESS_SECRET: 'test-access-secret-that-is-at-least-32-chars',
     JWT_REFRESH_SECRET: 'test-refresh-secret-that-is-at-least-32-chars',
-    OTP_DELIVERY_MODE: 'mock',
+    GREEN_API_URL: 'https://api.green-api.com',
+    GREEN_API_ID: 'test-instance-id',
+    GREEN_API_TOKEN: 'test-instance-token',
   };
 
   it('accepts a complete environment', () => {
-    expect(validateEnv(valid).DATABASE_NAME).toBe('kanz_tools');
+    const config = validateEnv(valid);
+    expect(config.DATABASE_NAME).toBe('kanz_tools');
+    expect(config.OTP_EXPIRATION_SECONDS).toBe(300);
+    expect(config.OTP_MAX_ATTEMPTS).toBe(5);
+    expect(config.PASSWORD_RESET_EXPIRATION_SECONDS).toBe(300);
+    expect(config.PASSWORD_RESET_MAX_ATTEMPTS).toBe(5);
   });
 
   it('rejects a missing database name', () => {
@@ -25,11 +32,36 @@ describe('validateEnv', () => {
     expect(() => validateEnv(config)).toThrow(/Invalid environment configuration/);
   });
 
-  it('rejects mock OTP delivery in production', () => {
+  it('requires GREEN-API credentials', () => {
     expect(() => validateEnv({
       ...valid,
-      NODE_ENV: 'production',
-      OTP_DELIVERY_MODE: 'mock',
-    })).toThrow(/prohibited in production/);
+      GREEN_API_TOKEN: '',
+    })).toThrow(/Invalid environment configuration/);
+  });
+
+  it('requires an HTTPS GREEN-API base URL', () => {
+    expect(() => validateEnv({
+      ...valid,
+      GREEN_API_URL: 'http://api.green-api.com',
+    })).toThrow(/Invalid environment configuration/);
+  });
+
+  it('keeps OTP expiry and incorrect-attempt limits at five minutes and five attempts', () => {
+    expect(() => validateEnv({
+      ...valid,
+      OTP_EXPIRATION_SECONDS: '600',
+    })).toThrow(/Invalid environment configuration/);
+    expect(() => validateEnv({
+      ...valid,
+      OTP_MAX_ATTEMPTS: '6',
+    })).toThrow(/Invalid environment configuration/);
+    expect(() => validateEnv({
+      ...valid,
+      PASSWORD_RESET_EXPIRATION_SECONDS: '600',
+    })).toThrow(/Invalid environment configuration/);
+    expect(() => validateEnv({
+      ...valid,
+      PASSWORD_RESET_MAX_ATTEMPTS: '6',
+    })).toThrow(/Invalid environment configuration/);
   });
 });

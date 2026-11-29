@@ -27,11 +27,18 @@ import { UsersModule } from '../users/users.module';
 import { ProvidersModule } from '../providers/providers.module';
 import { EmployeesModule } from '../employees/employees.module';
 import { DeliveryModule } from '../delivery/delivery.module';
+import { WhatsAppOtpSender } from './whatsapp-otp.sender';
 
 describe('Phase 2 database-backed authentication (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let testDatabase: string;
+  const sentOtps = new Map<string, string>();
+  const getOtp = (phone: string): string => {
+    const otp = sentOtps.get(phone);
+    if (!otp) throw new Error(`No OTP was sent for ${phone}`);
+    return otp;
+  };
 
   const dbHost = process.env.DATABASE_HOST ?? 'localhost';
   const dbPort = Number(process.env.DATABASE_PORT ?? 5432);
@@ -51,7 +58,9 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     process.env.REDIS_PORT = process.env.REDIS_PORT ?? '6379';
     process.env.JWT_ACCESS_SECRET = 'e2e-access-secret-at-least-32-characters';
     process.env.JWT_REFRESH_SECRET = 'e2e-refresh-secret-at-least-32-characters';
-    process.env.OTP_DELIVERY_MODE = 'mock';
+    process.env.GREEN_API_URL = 'https://api.green-api.com';
+    process.env.GREEN_API_ID = 'e2e-instance';
+    process.env.GREEN_API_TOKEN = 'e2e-token';
     process.env.OTP_EXPIRATION_SECONDS = '300';
     process.env.OTP_RESEND_COOLDOWN_SECONDS = '60';
     process.env.OTP_MAX_ATTEMPTS = '5';
@@ -114,7 +123,14 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],
-    }).compile();
+    })
+      .overrideProvider(WhatsAppOtpSender)
+      .useValue({
+        sendOtp: jest.fn(async (phone: string, otp: string): Promise<void> => {
+          sentOtps.set(phone, otp);
+        }),
+      })
+      .compile();
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
@@ -149,7 +165,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     const phone = `+9639${String(Date.now()).slice(-8)}`;
     const password = 'DatabasePass!123';
 
-    const register = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Database E2E User',
@@ -158,8 +174,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
         passwordConfirmation: password,
       })
       .expect(201);
-    expect(register.body.data.devOtp).toMatch(/^\d{6}$/);
-    const devOtp = register.body.data.devOtp as string;
+    const otp = getOtp(phone);
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/resend-otp')
@@ -175,13 +190,13 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
 
     const verify = await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone, otp: devOtp })
+      .send({ phone, otp })
       .expect(201);
     expect(verify.body.data.accessToken).toEqual(expect.any(String));
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone, otp: devOtp })
+      .send({ phone, otp })
       .expect(422);
 
     await request(app.getHttpServer())
@@ -231,7 +246,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     const oldPassword = 'OldDatabase!123';
     const newPassword = 'NewDatabase!123';
 
-    const register = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Reset E2E User',
@@ -243,7 +258,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone, otp: register.body.data.devOtp })
+      .send({ phone, otp: getOtp(phone) })
       .expect(201);
 
     const login = await request(app.getHttpServer())
@@ -252,15 +267,13 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
     const oldRefresh = login.body.data.refreshToken as string;
 
-    const forgot = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password')
       .send({ phone })
       .expect(201);
-    expect(forgot.body.data.devOtp).toMatch(/^\d{6}$/);
-
     const resetOtp = await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password/verify-otp')
-      .send({ phone, otp: forgot.body.data.devOtp })
+      .send({ phone, otp: getOtp(phone) })
       .expect(201);
     const resetToken = resetOtp.body.data.resetToken as string;
 
@@ -290,14 +303,14 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password/verify-otp')
-      .send({ phone, otp: forgot.body.data.devOtp })
+      .send({ phone, otp: getOtp(phone) })
       .expect(422);
   }, 120000);
 
   it('rejects expired OTP and protects another user address', async () => {
     const expiredPhone = `+9637${String(Date.now()).slice(-8)}`;
     const password = 'ExpiredPass!123';
-    const register = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Expired OTP User',
@@ -313,12 +326,12 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     );
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone: expiredPhone, otp: register.body.data.devOtp })
+      .send({ phone: expiredPhone, otp: getOtp(expiredPhone) })
       .expect(422)
       .expect(({ body }) => expect(body.error.code).toBe('OTP_EXPIRED'));
 
     const ownerPhone = `+9636${String(Date.now()).slice(-8)}`;
-    const ownerRegister = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Address Owner',
@@ -329,7 +342,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone: ownerPhone, otp: ownerRegister.body.data.devOtp })
+      .send({ phone: ownerPhone, otp: getOtp(ownerPhone) })
       .expect(201);
     const ownerLogin = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -342,7 +355,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
 
     const otherPhone = `+9635${String(Date.now()).slice(-8)}`;
-    const otherRegister = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Other Address User',
@@ -353,7 +366,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone: otherPhone, otp: otherRegister.body.data.devOtp })
+      .send({ phone: otherPhone, otp: getOtp(otherPhone) })
       .expect(201);
     const otherLogin = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -399,7 +412,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     }
 
     const resetPhone = `+9633${String(Date.now()).slice(-8)}`;
-    const resetRegister = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         fullName: 'Expired Reset OTP User',
@@ -410,10 +423,10 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/auth/verify-otp')
-      .send({ phone: resetPhone, otp: resetRegister.body.data.devOtp })
+      .send({ phone: resetPhone, otp: getOtp(resetPhone) })
       .expect(201);
 
-    const forgot = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password')
       .send({ phone: resetPhone })
       .expect(201);
@@ -424,7 +437,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
     );
     await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password/verify-otp')
-      .send({ phone: resetPhone, otp: forgot.body.data.devOtp })
+      .send({ phone: resetPhone, otp: getOtp(resetPhone) })
       .expect(422)
       .expect(({ body }) => expect(body.error.code).toBe('OTP_EXPIRED'));
 

@@ -16,6 +16,7 @@ import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
 import { AccountController, AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { WhatsAppOtpSender } from './whatsapp-otp.sender';
 import { JwtStrategy } from './auth.strategy';
 import {
   AssignedTaskGuard,
@@ -47,6 +48,7 @@ import {
   controllers: [AuthController, AccountController],
   providers: [
     AuthService,
+    WhatsAppOtpSender,
     JwtStrategy,
     JwtAuthGuard,
     RolesGuard,

@@ -29,6 +29,7 @@ import { AddressEntity, UserEntity } from '../users/entities/users.entities';
 import { ProviderEntity } from '../providers/entities/provider.entity';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { AccessTokenPayload } from './interfaces';
+import { WhatsAppOtpSender } from './whatsapp-otp.sender';
 
 export interface AuthSession {
   accessToken: string;
@@ -41,7 +42,6 @@ export interface OtpIssuanceResult {
   message: string;
   expiresIn: number;
   resendAvailableIn: number;
-  devOtp?: string;
 }
 
 @Injectable()
@@ -60,6 +60,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly whatsappOtpSender: WhatsAppOtpSender,
   ) {}
 
   async register(input: { fullName: string; phone: string; password: string; passwordConfirmation: string }): Promise<OtpIssuanceResult> {
@@ -96,14 +97,14 @@ export class AuthService {
     const user = await this.users.findOne({ where: { phone } });
     if (normalizedPurpose === 'PASSWORD_RESET' && !user) {
       return {
-        message: 'OTP sent successfully',
+        message: 'If this phone number is eligible, an OTP will be sent.',
         expiresIn: this.config.getOrThrow<number>('PASSWORD_RESET_EXPIRATION_SECONDS'),
         resendAvailableIn: 0,
       };
     }
     if (normalizedPurpose === 'REGISTRATION' && !user) {
       return {
-        message: 'OTP sent successfully',
+        message: 'If this phone number is eligible, an OTP will be sent.',
         expiresIn: this.config.getOrThrow<number>('OTP_EXPIRATION_SECONDS'),
         resendAvailableIn: 0,
       };
@@ -126,7 +127,7 @@ export class AuthService {
     const user = await this.users.findOne({ where: { phone } });
     if (!user) {
       return {
-        message: 'OTP sent successfully',
+        message: 'If this phone number is eligible, an OTP will be sent.',
         expiresIn: this.config.getOrThrow<number>('PASSWORD_RESET_EXPIRATION_SECONDS'),
         resendAvailableIn: 0,
       };
@@ -301,6 +302,7 @@ export class AuthService {
       };
     }
     const otp = randomInt(100000, 1000000).toString();
+    await this.whatsappOtpSender.sendOtp(phone, otp, purpose);
     await this.otp.update(
       { phone, purpose, consumedAt: IsNull() },
       { consumedAt: new Date() },
@@ -316,17 +318,10 @@ export class AuthService {
       createdAt: new Date(),
     }));
     await this.redis.set(cooldownKey, '1', 'EX', cooldown);
-    // Delivery is intentionally provider-integration-neutral in this phase.
-    const devOtp =
-      this.config.getOrThrow<string>('OTP_DELIVERY_MODE') === 'mock' &&
-      this.config.getOrThrow<string>('NODE_ENV') !== 'production'
-        ? otp
-        : undefined;
     return {
       message: 'OTP sent successfully',
       expiresIn: ttl,
       resendAvailableIn: cooldown,
-      ...(devOtp ? { devOtp } : {}),
     };
   }
 

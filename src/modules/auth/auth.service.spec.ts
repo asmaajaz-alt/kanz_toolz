@@ -29,7 +29,6 @@ function repo(initial: Record<string, unknown> = {}): any {
 describe('AuthService', () => {
   const configValues: Record<string, unknown> = {
     NODE_ENV: 'development',
-    OTP_DELIVERY_MODE: 'mock',
     OTP_EXPIRATION_SECONDS: 300,
     OTP_RESEND_COOLDOWN_SECONDS: 60,
     OTP_MAX_ATTEMPTS: 5,
@@ -72,6 +71,9 @@ describe('AuthService', () => {
     const config = {
       getOrThrow: jest.fn((key: string) => configValues[key]),
     };
+    const whatsappOtpSender = overrides.whatsappOtpSender ?? {
+      sendOtp: jest.fn().mockResolvedValue(undefined),
+    };
 
     return new AuthService(
       users,
@@ -87,6 +89,7 @@ describe('AuthService', () => {
       jwt,
       config as any,
       redis,
+      whatsappOtpSender,
     );
   }
 
@@ -175,7 +178,7 @@ describe('AuthService', () => {
       .rejects.toMatchObject({ response: { code: 'REFRESH_TOKEN_REUSE' } });
   });
 
-  it('returns devOtp for mock registration OTP issuance', async () => {
+  it('sends registration OTP through WhatsApp without returning it', async () => {
     redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
@@ -183,13 +186,19 @@ describe('AuthService', () => {
       id: 'user-1',
       phone: '+963912345678',
     });
-    const service = createService({ otp, users });
+    const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
+    const service = createService({ otp, users, whatsappOtpSender });
     const result = await service.resendOtp('+963912345678', 'REGISTER');
     expect(result.resendAvailableIn).toBe(60);
-    expect(result.devOtp).toMatch(/^\d{6}$/);
+    expect(result).not.toHaveProperty('devOtp');
+    expect(whatsappOtpSender.sendOtp).toHaveBeenCalledWith(
+      '+963912345678',
+      expect.stringMatching(/^\d{6}$/),
+      'REGISTRATION',
+    );
   });
 
-  it('returns devOtp for mock password-reset OTP issuance', async () => {
+  it('sends password-reset OTP through WhatsApp', async () => {
     redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
@@ -197,10 +206,32 @@ describe('AuthService', () => {
       id: 'user-1',
       phone: '+963912345678',
     });
-    const service = createService({ otp, users });
+    const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
+    const service = createService({ otp, users, whatsappOtpSender });
     const result = await service.resendOtp('+963912345678', 'PASSWORD_RESET');
     expect(result.resendAvailableIn).toBe(60);
-    expect(result.devOtp).toMatch(/^\d{6}$/);
+    expect(result).not.toHaveProperty('devOtp');
+    expect(whatsappOtpSender.sendOtp).toHaveBeenCalledWith(
+      '+963912345678',
+      expect.stringMatching(/^\d{6}$/),
+      'PASSWORD_RESET',
+    );
+  });
+
+  it('does not persist or report an OTP when WhatsApp delivery fails', async () => {
+    redis.ttl.mockResolvedValue(-1);
+    const otp = repo();
+    const users = repo();
+    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678' });
+    const whatsappOtpSender = {
+      sendOtp: jest.fn().mockRejectedValue(new Error('provider unavailable')),
+    };
+    const service = createService({ otp, users, whatsappOtpSender });
+
+    await expect(service.resendOtp('+963912345678', 'REGISTER')).rejects.toThrow();
+    expect(otp.save).not.toHaveBeenCalled();
+    expect(otp.update).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
   });
 
   it('enforces resend cooldown', async () => {
@@ -249,7 +280,7 @@ describe('AuthService', () => {
     }));
   });
 
-  it('hashes issued mock OTPs and allows normal verification', async () => {
+  it('hashes the sent OTP and allows normal verification', async () => {
     redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
@@ -260,12 +291,14 @@ describe('AuthService', () => {
       passwordHash: 'hash',
     });
     otp.save.mockImplementation(async (challenge: any) => challenge);
-    const service = createService({ otp, users });
-    const issued = await service.resendOtp('+963912345678', 'REGISTER');
-    expect(issued.devOtp).toMatch(/^\d{6}$/);
+    const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
+    const service = createService({ otp, users, whatsappOtpSender });
+    await service.resendOtp('+963912345678', 'REGISTER');
+    const sentOtp = whatsappOtpSender.sendOtp.mock.calls[0][1] as string;
+    expect(sentOtp).toMatch(/^\d{6}$/);
     const storedChallenge = otp.save.mock.calls[0][0];
-    expect(storedChallenge.codeHash).not.toBe(issued.devOtp);
-    expect(storedChallenge.codeHash).toBe(createHash('sha256').update(issued.devOtp as string).digest('hex'));
+    expect(storedChallenge.codeHash).not.toBe(sentOtp);
+    expect(storedChallenge.codeHash).toBe(createHash('sha256').update(sentOtp).digest('hex'));
 
     otp.findOne.mockResolvedValue({
       ...storedChallenge,
@@ -273,21 +306,8 @@ describe('AuthService', () => {
       consumedAt: null,
       attemptCount: 0,
     });
-    await expect(service.verifyRegistrationOtp('+963912345678', issued.devOtp as string))
+    await expect(service.verifyRegistrationOtp('+963912345678', sentOtp))
       .resolves.toBeDefined();
-  });
-
-  it('never exposes devOtp in production mock-free mode', async () => {
-    redis.ttl.mockResolvedValue(-1);
-    const otp = repo();
-    const users = repo();
-    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678' });
-    const service = createService({ otp, users });
-    const originalGet = configValues.NODE_ENV;
-    configValues.NODE_ENV = 'production';
-    const result = await service.resendOtp('+963912345678', 'REGISTER');
-    configValues.NODE_ENV = originalGet;
-    expect(result.devOtp).toBeUndefined();
   });
 
   it('rotates refresh tokens successfully', async () => {

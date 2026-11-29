@@ -5042,10 +5042,6 @@ components:
           description: Resend cooldown in seconds; proposed value is 60.
           examples:
           - 60
-        devOtp:
-          type: string
-          pattern: '^\d{6}$'
-          description: 'Development-only mock OTP. Returned only when NODE_ENV=development and OTP_DELIVERY_MODE=mock. Never returned in production.'
     PasswordResetTokenResponse:
       type: object
       required:
