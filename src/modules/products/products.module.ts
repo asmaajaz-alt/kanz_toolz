@@ -8,7 +8,12 @@ import {
 } from './entities/products.entities';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { ProductRequestEntity } from './entities/product-request.entity';
-import { ProductsController, AdminProductRequestsController } from './products.controller';
+import {
+  ProductsController,
+  AdminProductRequestsController,
+  AdminProductsController,
+  AdminVariantsController,
+} from './products.controller';
 import { ProductsService } from './products.service';
 
 @Module({
@@ -20,7 +25,12 @@ import { ProductsService } from './products.service';
       ProductRequestEntity,
       CategoryEntity,
     ])],
-  controllers: [ProductsController, AdminProductRequestsController],
+  controllers: [
+    ProductsController,
+    AdminProductRequestsController,
+    AdminProductsController,
+    AdminVariantsController,
+  ],
   providers: [ProductsService],
   exports: [ProductsService],
 })

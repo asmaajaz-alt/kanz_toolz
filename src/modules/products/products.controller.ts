@@ -1,10 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../auth/auth.decorators';
+import { Public, Roles } from '../auth/auth.decorators';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AccessTokenPayload } from '../auth/interfaces';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
-import { CreateProductRequestDto, ReviewProductRequestDto } from './dto/product.dto';
+import {
+  CreateProductDto,
+  CreateProductRequestDto,
+  CreateVariantDto,
+  ReviewProductRequestDto,
+  UpdateProductDto,
+  UpdateVariantDto,
+} from './dto/product.dto';
 import { ProductsService } from './products.service';
 
 @ApiTags('Products')
@@ -13,8 +20,12 @@ import { ProductsService } from './products.service';
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
+  @Public()
   @Get()
-  list(@Query() query: CursorQueryDto, @Query('categoryId') categoryId?: string) {
+  list(
+    @Query() query: CursorQueryDto,
+    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
+  ) {
     return this.products.listProducts(query, categoryId);
   }
 
@@ -36,8 +47,9 @@ export class ProductsController {
     return this.products.getOwnRequest(user.sub, requestId);
   }
 
+  @Public()
   @Get(':productId')
-  getProduct(@Param('productId') productId: string) {
+  getProduct(@Param('productId', ParseUUIDPipe) productId: string) {
     return this.products.getProduct(productId);
   }
 }
@@ -45,7 +57,7 @@ export class ProductsController {
 @ApiTags('Admin / Products')
 @ApiBearerAuth()
 @Controller({ path: 'admin/products/requests', version: '1' })
-@Roles('ADMIN')
+@Roles('ADMIN', 'SUPER_ADMIN')
 export class AdminProductRequestsController {
   constructor(private readonly products: ProductsService) {}
 
@@ -61,5 +73,66 @@ export class AdminProductRequestsController {
     @Body() input: ReviewProductRequestDto,
   ) {
     return this.products.reviewRequest(user.sub, requestId, input);
+  }
+}
+
+@ApiTags('Admin / Products')
+@ApiBearerAuth()
+@Controller({ path: 'admin/products', version: '1' })
+@Roles('ADMIN', 'SUPER_ADMIN')
+export class AdminProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  list(
+    @Query() query: CursorQueryDto,
+    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
+  ) {
+    return this.products.listAllProducts(query, categoryId);
+  }
+
+  @Post()
+  create(@Body() input: CreateProductDto) {
+    return this.products.createProduct(input);
+  }
+
+  @Get(':productId/variants')
+  listVariants(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Query() query: CursorQueryDto,
+  ) {
+    return this.products.listAllVariants(productId, query);
+  }
+
+  @Post(':productId/variants')
+  createVariant(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() input: CreateVariantDto,
+  ) {
+    return this.products.createVariant(productId, input);
+  }
+
+  @Patch(':productId')
+  update(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() input: UpdateProductDto,
+  ) {
+    return this.products.updateProduct(productId, input);
+  }
+}
+
+@ApiTags('Admin / Products')
+@ApiBearerAuth()
+@Controller({ path: 'admin/variants', version: '1' })
+@Roles('ADMIN', 'SUPER_ADMIN')
+export class AdminVariantsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Patch(':variantId')
+  update(
+    @Param('variantId', ParseUUIDPipe) variantId: string,
+    @Body() input: UpdateVariantDto,
+  ) {
+    return this.products.updateVariant(variantId, input);
   }
 }
