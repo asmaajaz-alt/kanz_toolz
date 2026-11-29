@@ -1,0 +1,129 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
+import { Roles } from '../auth/auth.decorators';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { AccessTokenPayload } from '../auth/interfaces';
+import {
+  CreateUnitDto,
+  CreateCompanyUnitDto,
+  RequestUnitPriceDto,
+  ReviewUnitDto,
+  ReviewUnitPriceDto,
+  UpdateUnitDto,
+} from './dto/unit.dto';
+import { UnitsService } from './units.service';
+
+@ApiTags('Units')
+@ApiBearerAuth()
+@Controller({ path: 'units', version: '1' })
+@Roles('CLIENT')
+export class UnitsController {
+  constructor(private readonly units: UnitsService) {}
+
+  @Get()
+  listAvailable(@Query() query: CursorQueryDto) {
+    return this.units.listAvailable(query);
+  }
+
+  @Get('mine')
+  listMine(@CurrentUser() user: AccessTokenPayload, @Query() query: CursorQueryDto) {
+    return this.units.listMine(user.sub, query);
+  }
+
+  @Post()
+  create(@CurrentUser() user: AccessTokenPayload, @Body() input: CreateUnitDto) {
+    return this.units.create(user.sub, input);
+  }
+
+  @Get(':unitId')
+  getById(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+  ) {
+    return this.units.getById(user.sub, unitId);
+  }
+
+  @Patch(':unitId')
+  update(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+    @Body() input: UpdateUnitDto,
+  ) {
+    return this.units.update(user.sub, unitId, input);
+  }
+
+  @Delete(':unitId')
+  retire(@CurrentUser() user: AccessTokenPayload, @Param('unitId') unitId: string) {
+    return this.units.retire(user.sub, unitId);
+  }
+
+  @Post(':unitId/price-reviews')
+  requestPriceChange(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+    @Body() input: RequestUnitPriceDto,
+  ) {
+    return this.units.requestPriceChange(user.sub, unitId, input);
+  }
+}
+
+@ApiTags('Admin / Units')
+@ApiBearerAuth()
+@Controller({ path: 'admin', version: '1' })
+@Roles('ADMIN')
+export class AdminUnitsController {
+  constructor(private readonly units: UnitsService) {}
+
+  @Get('units/pending')
+  listPending(@Query() query: CursorQueryDto) {
+    return this.units.listPending(query);
+  }
+
+  @Patch('units/:unitId/review')
+  reviewListing(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+    @Body() input: ReviewUnitDto,
+  ) {
+    return this.units.reviewListing(user.sub, unitId, input);
+  }
+
+  @Post('units/company')
+  createCompanyUnit(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() input: CreateCompanyUnitDto,
+  ) {
+    return this.units.createCompanyUnit(user.sub, input);
+  }
+
+  @Patch('units/:unitId/shipment/in-transit')
+  markInTransit(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+  ) {
+    return this.units.markInTransit(user.sub, unitId);
+  }
+
+  @Patch('units/:unitId/receive')
+  receiveUnit(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId') unitId: string,
+  ) {
+    return this.units.receiveUnit(user.sub, unitId);
+  }
+
+  @Get('unit-price-reviews')
+  listPendingPriceRequests(@Query() query: CursorQueryDto) {
+    return this.units.listPendingPriceRequests(query);
+  }
+
+  @Patch('unit-price-reviews/:requestId')
+  reviewPriceRequest(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('requestId') requestId: string,
+    @Body() input: ReviewUnitPriceDto,
+  ) {
+    return this.units.reviewPriceRequest(user.sub, requestId, input);
+  }
+}

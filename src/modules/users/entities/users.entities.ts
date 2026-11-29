@@ -24,6 +24,36 @@ export class UserEntity {
   @Column({ name: 'phone_verified_at', type: 'timestamptz', nullable: true })
   phoneVerifiedAt!: Date | null;
 
+  @Column({ name: 'business_name', type: 'varchar', length: 200, nullable: true })
+  businessName!: string | null;
+
+  @Column({ name: 'business_description', type: 'text', nullable: true })
+  businessDescription!: string | null;
+
+  @Column({ name: 'business_city', type: 'varchar', length: 100, nullable: true })
+  businessCity!: string | null;
+
+  @Column({ name: 'business_area', type: 'varchar', length: 150, nullable: true })
+  businessArea!: string | null;
+
+  @Column({ name: 'business_street', type: 'varchar', length: 200, nullable: true })
+  businessStreet!: string | null;
+
+  @Column({ name: 'bank_name', type: 'varchar', length: 150, nullable: true })
+  bankName!: string | null;
+
+  @Column({ name: 'bank_account_holder', type: 'varchar', length: 150, nullable: true })
+  bankAccountHolder!: string | null;
+
+  @Column({ name: 'bank_account_number', type: 'varchar', length: 64, nullable: true })
+  bankAccountNumber!: string | null;
+
+  @Column({ name: 'owner_verified', type: 'boolean', default: false })
+  ownerVerified!: boolean;
+
+  @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt!: Date | null;
+
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 

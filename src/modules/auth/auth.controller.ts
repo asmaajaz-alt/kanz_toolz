@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
@@ -11,7 +11,7 @@ import {
   ResetPasswordRequest,
   VerifyOtpRequest,
 } from './dto/auth.dto';
-import { AddressInput, UpdateProfileRequest } from './dto/account.dto';
+import { AddressInput, UpdateOwnerDetailsRequest, UpdateProfileRequest } from './dto/account.dto';
 import { CurrentUser } from './current-user.decorator';
 import { Public } from './auth.decorators';
 import { AccessTokenPayload } from './interfaces';
@@ -24,6 +24,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @HttpCode(HttpStatus.ACCEPTED)
   register(@Body() input: RegisterRequest) {
     return this.auth.register(input);
   }
@@ -36,6 +37,7 @@ export class AuthController {
 
   @Public()
   @Post('resend-otp')
+  @HttpCode(HttpStatus.ACCEPTED)
   resendOtp(@Body() input: ResendOtpRequest) {
     return this.auth.resendOtp(input.phone, input.purpose);
   }
@@ -48,6 +50,7 @@ export class AuthController {
 
   @Public()
   @Post('forgot-password')
+  @HttpCode(HttpStatus.ACCEPTED)
   forgotPassword(@Body() input: ForgotPasswordRequest) {
     return this.auth.forgotPassword(input.phone);
   }
@@ -72,8 +75,8 @@ export class AuthController {
 
   @Post('logout')
   @ApiBearerAuth()
-  logout(@Body() input: LogoutRequest) {
-    return this.auth.logout(input.refreshToken);
+  logout(@CurrentUser() user: AccessTokenPayload, @Body() input: LogoutRequest) {
+    return this.auth.logout(user.sub, user, input.refreshToken);
   }
 }
 
@@ -92,6 +95,21 @@ export class AccountController {
   @Patch('me')
   updateProfile(@CurrentUser() user: AccessTokenPayload, @Body() input: UpdateProfileRequest) {
     return this.auth.updateProfile(user.sub, input.fullName);
+  }
+
+  @ApiBearerAuth()
+  @Get('owner-details')
+  ownerDetails(@CurrentUser() user: AccessTokenPayload) {
+    return this.auth.ownerDetails(user.sub);
+  }
+
+  @ApiBearerAuth()
+  @Patch('owner-details')
+  updateOwnerDetails(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() input: UpdateOwnerDetailsRequest,
+  ) {
+    return this.auth.updateOwnerDetails(user.sub, input);
   }
 
   @ApiBearerAuth()

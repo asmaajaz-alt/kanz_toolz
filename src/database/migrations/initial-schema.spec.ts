@@ -72,8 +72,9 @@ describe('initial schema', () => {
     );
     const source = entitySource();
     expect(tables.length).toBeGreaterThan(40);
-    for (const table of tables) {
+    for (const table of tables.filter((name) => name !== 'providers')) {
       expect(source).toContain(`name: '${table}'`);
     }
+    expect(source).not.toContain("name: 'providers'");
   });
 });

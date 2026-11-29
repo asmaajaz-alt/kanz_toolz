@@ -8,6 +8,35 @@ export class UpdateProfileRequest {
   fullName?: string;
 }
 
+export class UpdateOwnerDetailsRequest {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  businessName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  businessDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  businessCity?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  businessArea?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  businessStreet?: string;
+
+}
+
 export class AddressInput {
   @IsOptional()
   @IsEnum(['HOME', 'WORK', 'OTHER'])

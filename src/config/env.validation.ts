@@ -6,6 +6,7 @@ import {
   IsInt,
   IsString,
   IsUrl,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -75,6 +76,10 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(1)
   GREEN_API_TOKEN!: string;
+
+  @IsString()
+  @Matches(/^[0-9a-fA-F]{64}$/)
+  OTP_OUTBOX_ENCRYPTION_KEY!: string;
 
   @IsInt()
   @Equals(300)

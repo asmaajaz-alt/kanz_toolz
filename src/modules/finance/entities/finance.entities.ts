@@ -6,8 +6,8 @@ export class PayoutEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'provider_id', type: 'uuid' })
-  providerId!: string;
+  @Column({ name: 'owner_user_id', type: 'uuid' })
+  ownerUserId!: string;
 
   @Column({ name: 'order_id', type: 'uuid' })
   orderId!: string;
@@ -92,8 +92,8 @@ export class PayoutConfirmationEntity {
   @Column({ name: 'payment_reference', type: 'varchar', length: 255, nullable: true })
   paymentReference!: string | null;
 
-  @Column({ name: 'provider_payment_received_at', type: 'timestamptz', nullable: true })
-  providerPaymentReceivedAt!: Date | null;
+  @Column({ name: 'owner_payment_received_at', type: 'timestamptz', nullable: true })
+  ownerPaymentReceivedAt!: Date | null;
 
   @Column({ type: 'text', nullable: true })
   notes!: string | null;
@@ -122,8 +122,8 @@ export class LedgerEntryEntity {
   @Column({ name: 'insurance_settlement_id', type: 'uuid', nullable: true })
   insuranceSettlementId!: string | null;
 
-  @Column({ name: 'provider_id', type: 'uuid', nullable: true })
-  providerId!: string | null;
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
 
   @Column({
     name: 'entry_type',

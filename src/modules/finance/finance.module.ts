@@ -6,6 +6,8 @@ import {
   PayoutEntity,
   PayoutItemEntity,
 } from './entities/finance.entities';
+import { FinanceController } from './finance.controller';
+import { FinanceService } from './finance.service';
 
 @Module({
   imports: [
@@ -16,5 +18,7 @@ import {
       LedgerEntryEntity,
     ]),
   ],
+  controllers: [FinanceController],
+  providers: [FinanceService],
 })
 export class FinanceModule {}

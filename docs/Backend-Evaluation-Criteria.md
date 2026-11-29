@@ -36,7 +36,7 @@
 - Keep business rules out of controllers and avoid relying on frontend enforcement.
 
 ### Kanz-Tools verification
-- Review module boundaries for Auth, Users, Catalog, Providers, Packages, Cart, Availability, Orders, Delivery, Payments, Insurance, Payouts/Finance, Technicians, Reviews, Notifications, and Admin/Employees.
+- Review module boundaries for Auth, Users/Owner capability, Catalog, Units, Packages, Cart, Availability, Orders, Delivery, Payments, Insurance, Payouts/Finance, Technicians, Reviews, Notifications, and Admin/Employees.
 - Verify ownership and assigned-employee checks are enforced in backend services/guards.
 - Verify Order, Payment, Insurance, Delivery Task, and Payout have separate state machines.
 - Verify state transitions are explicit and audited.
@@ -54,7 +54,7 @@
 
 ### Kanz-Tools verification
 - Review catalog/product/provider/order query plans and indexes.
-- Verify catalog cache-aside behavior and invalidation after Admin/Provider catalog changes.
+- Verify catalog cache-aside behavior and invalidation after Admin catalog changes.
 - Verify cursor pagination is stable and does not duplicate/skip records under normal concurrent inserts.
 - Verify availability checks remain correct under concurrent booking attempts.
 - Use k6 or an equivalent repeatable load test for selected critical endpoints; record the scenario and results.
@@ -112,8 +112,11 @@
 ### Kanz-Tools verification
 - Test phone + OTP registration/verification, resend cooldown, expiry, attempt limits, and password-reset flows.
 - Test access-token expiry and refresh-token rotation/reuse rejection.
-- Test CLIENT, ADMIN, and EMPLOYEE access boundaries.
-- Test Provider profile ownership and employee assigned-task-only access.
+- Test CLIENT, ADMIN, SUPER_ADMIN, and EMPLOYEE access boundaries, including Super Admin Admin-account creation/soft deletion and Admin-only employee management.
+- Test Provider profile ownership, read-only equipment-status/revenue access, and employee assigned-task-only access.
+- Verify approved Provider equipment cannot be rented until Admin records Company receipt and acceptance; after acceptance the Provider cannot modify listings or access individual orders.
+- Verify rental logistics use DELIVERY_TO_CLIENT and RETURN_PICKUP, with returned Provider-owned equipment remaining in Company custody between rentals.
+- Verify only Damascus (50,000 SYP) and Rural Damascus (25,000 SYP) are configured and one fixed fee is snapshotted per rental order.
 - Test that changing IDs in requests cannot access another user's order, unit, payout, report, or address.
 - Verify rate limits for OTP/auth endpoints and safe error messages for account discovery-sensitive flows.
 
@@ -130,15 +133,18 @@
 
 ### Kanz-Tools minimum critical scenarios
 - Auth: register, verify OTP, login, refresh, logout, resend OTP, forgot/reset password.
-- Catalog: browse/search/filter and Admin category approval.
-- Provider: create/update own units and cannot edit another Provider's units.
+- Catalog: browse/search/filter, Admin category approval, and company-receipt gating for Provider equipment.
+- Provider: submit equipment before handover, view own equipment status, aggregate earnings, and payout history, and cannot edit accepted equipment or access rental orders.
+- Provider payout view includes aggregate amounts and payout history/status without individual order identifiers or renter data.
 - Packages/cart: curated and custom packages, multi-provider package lines, price snapshots.
 - Availability: reject overlapping unit reservations, including concurrent attempts.
 - Checkout: correct single payment total, idempotency, and no duplicate order/payment on retry.
-- Delivery: exactly four required tasks per order item and only assigned Employee can execute them.
+- Delivery: required DELIVERY_TO_CLIENT and RETURN_PICKUP tasks per rental order item; initial Provider-to-Company shipment/acceptance is a separate inventory workflow; only the assigned Employee can execute rental tasks.
 - Cash collection: payment remains pending until actual collection is recorded by the assigned delivery Employee.
 - Return/insurance: report only at RETURN_PICKUP; GOOD refunds full insurance; NOT_GOOD retains it; duplicate refund is prevented.
-- Payout: Admin approval required; payout remains unpaid until actual confirmation; bank transfer requires verified reference; cash confirmation requires assigned RETURN_TO_PROVIDER task.
+- Payout: Admin approval required; cash confirmation is Admin-only; ONLINE_MOCK is a server-side simulation with no external service or payout destination; confirmation is idempotent. Historical BANK_TRANSFER rows remain readable but new bank-transfer payouts are rejected.
+- Accounts: only SUPER_ADMIN manages Admin accounts; Admin manages Employee CRUD and soft deletion; deleted or suspended accounts cannot use existing access or refresh tokens.
+- Delivery zones: only the two approved zones and fees are active; Admin can manage normalized area mappings but cannot create, deactivate, rename, or reprice a zone without a new approved decision.
 - Order lifecycle: invalid transitions are rejected and valid transitions create history records.
 - Reviews: Provider and Unit reviews are separate and only allowed after completion.
 

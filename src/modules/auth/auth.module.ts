@@ -11,18 +11,18 @@ import {
   UserRoleEntity,
 } from './entities/auth.entities';
 import { UserEntity, AddressEntity } from '../users/entities/users.entities';
-import { ProviderEntity } from '../providers/entities/provider.entity';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
+import { OutboxEventEntity } from '../../database/entities/outbox-event.entity';
 import { AccountController, AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { WhatsAppOtpSender } from './whatsapp-otp.sender';
+import { OtpOutboxService } from './otp-outbox.service';
 import { JwtStrategy } from './auth.strategy';
 import {
   AssignedTaskGuard,
   JwtAuthGuard,
   PermissionsGuard,
-  ProviderCapabilityGuard,
   ResourceOwnershipGuard,
   RolesGuard,
 } from './auth.guards';
@@ -40,21 +40,21 @@ import {
       RefreshTokenEntity,
       UserEntity,
       AddressEntity,
-      ProviderEntity,
       EmployeeEntity,
       OrderTaskEntity,
+      OutboxEventEntity,
     ]),
   ],
   controllers: [AuthController, AccountController],
   providers: [
     AuthService,
     WhatsAppOtpSender,
+    OtpOutboxService,
     JwtStrategy,
     JwtAuthGuard,
     RolesGuard,
     PermissionsGuard,
     ResourceOwnershipGuard,
-    ProviderCapabilityGuard,
     AssignedTaskGuard,
   ],
   exports: [
@@ -63,7 +63,6 @@ import {
     RolesGuard,
     PermissionsGuard,
     ResourceOwnershipGuard,
-    ProviderCapabilityGuard,
     AssignedTaskGuard,
   ],
 })

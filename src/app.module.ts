@@ -20,7 +20,6 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PackagesModule } from './modules/packages/packages.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProductsModule } from './modules/products/products.module';
-import { ProvidersModule } from './modules/providers/providers.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { TechniciansModule } from './modules/technicians/technicians.module';
 import { UnitsModule } from './modules/units/units.module';
@@ -42,7 +41,6 @@ import { JwtAuthGuard, PermissionsGuard, RolesGuard } from './modules/auth/auth.
     UsersModule,
     CategoriesModule,
     ProductsModule,
-    ProvidersModule,
     UnitsModule,
     MediaModule,
     PackagesModule,

@@ -43,10 +43,8 @@ export const orderItemStatuses = [
   'CANCELLED',
 ] as const;
 export const taskTypes = [
-  'PICKUP_FROM_PROVIDER',
   'DELIVERY_TO_CLIENT',
   'RETURN_PICKUP',
-  'RETURN_TO_PROVIDER',
 ] as const;
 export const taskStatuses = [
   'PENDING',
@@ -65,7 +63,8 @@ export const insuranceStatuses = [
 ] as const;
 export const paymentMethods = ['CASH', 'ONLINE_MOCK'] as const;
 export const paymentStatuses = ['PENDING', 'PAID', 'FAILED'] as const;
-export const payoutMethods = ['CASH', 'BANK_TRANSFER'] as const;
+export const payoutMethods = ['CASH', 'BANK_TRANSFER', 'ONLINE_MOCK'] as const;
+export const newPayoutMethods = ['CASH', 'ONLINE_MOCK'] as const;
 export const payoutStatuses = [
   'PENDING',
   'APPROVED',
@@ -76,14 +75,14 @@ export const payoutStatuses = [
 export const ledgerEntryTypes = [
   'RENTAL_REVENUE',
   'PLATFORM_COMMISSION',
-  'PROVIDER_EARNING',
+  'OWNER_EARNING',
   'DELIVERY_REVENUE',
   'TECHNICIAN_REVENUE',
   'INSURANCE_COLLECTED',
   'INSURANCE_REFUNDED',
   'INSURANCE_RETAINED',
   'CHECKOUT_PAYMENT_COLLECTED',
-  'PROVIDER_PAYOUT_PAID',
+  'OWNER_PAYOUT_PAID',
 ] as const;
 export const technicianReservationStatuses = [
   'PENDING',
@@ -93,4 +92,4 @@ export const technicianReservationStatuses = [
 ] as const;
 export const addressTypes = ['HOME', 'WORK', 'OTHER'] as const;
 export const otpPurposes = ['REGISTRATION', 'PASSWORD_RESET'] as const;
-export const reviewTargetTypes = ['PROVIDER', 'TOOL'] as const;
+export const reviewTargetTypes = ['OWNER', 'TOOL'] as const;

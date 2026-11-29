@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: Kanz-Tools API
-  version: 1.1.0
+  version: 1.2.0
   description: 'OpenAPI contract for Kanz-Tools rental marketplace — frontend handoff v1.1.
 
 
-    This version aligns the API with the latest confirmed workflow: one Client/Provider account, company-mediated
-    logistics, one Checkout payment for rental + per-unit insurance + one area-based delivery fee, employee-managed
-    handovers, initial return inspection by the assigned delivery employee, and insurance refund/retention decided
-    immediately from that inspection.
+    This contract describes the current API routes. The database migrations are authoritative for schema changes.
+    A Provider/Owner is a capability on a User account, not a separate table or login role. Company-owned units
+    and Provider-owned units use the same company-managed rental flow; Provider-owned units are not rentable until
+    an Admin records company receipt.
 
 
     No discounts, late fees, penalties, damage claims, compensation workflow, direct provider-to-client handover,
@@ -37,8 +37,9 @@ info:
     - Bearer JWT is required unless `security: []` is shown. `x-roles` is the role gate; ownership and task-assignment
     checks are additionally enforced by the server.
 
-    - Provider is a capability/profile on a CLIENT account, not a separate login role. Provider endpoints require
-    CLIENT plus an active Provider Profile.
+    - Provider/Owner is a user capability, not a separate login role. Current owner APIs are `/units/mine` and
+    `/owner/earnings`; there is no individual owner-order API.
+    - `SUPER_ADMIN` manages Admin accounts; `ADMIN` manages Employee accounts and company operations.
 
     - Request schemas reject unknown fields (`additionalProperties: false`).
 
@@ -49,24 +50,30 @@ info:
     area, plus technician fee only when that optional service is requested and its fee is included in the quote.
 
     - Payment methods are CASH and ONLINE_MOCK only. CASH becomes PAID only after the assigned delivery employee
-    confirms actual receipt of the full amount at client handover. ONLINE_MOCK simulates success/failure; it is
-    not a real gateway.
+    confirms actual receipt of the full amount at client handover. ONLINE_MOCK simulates successful confirmation
+    only; it is not a real gateway.
 
     - Insurance is charged at Checkout, not at handover. At client return pickup, the employee inspects each unit
     and records a Condition Report. If GOOD, the employee immediately refunds the full item insurance using the
     refund method the customer requests (CASH or ONLINE_MOCK); if NOT_GOOD, insurance is retained. The company’s
     later internal inspection does not alter this decision.
 
-    - Platform commission = 15% of Rental Amount only. Provider entitlement = 85% of Rental Amount. Insurance, delivery
+    - Platform commission = 15% of Rental Amount only. Owner entitlement = 85% of Rental Amount. Insurance, delivery
     and technician fee are excluded from commission.
 
-    - Delivery fee is charged once per order/area and covers all four company-mediated legs.
+    - Delivery fee is charged once per order/address area. Initial supplier-to-company receiving is inventory handling,
+    not a rental task. New rental items have DELIVERY_TO_CLIENT and RETURN_PICKUP tasks only.
+
+    - New owner payout methods are CASH and ONLINE_MOCK. Cash payout confirmation is Admin-only after actual receipt.
+    ONLINE_MOCK is an idempotent internal simulation and stores no payout destination details. Historical
+    BANK_TRANSFER rows remain readable but new bank-transfer payouts and confirmations are rejected.
 
 
     ## Logistics
 
-    - All four legs pass through the company: PICKUP_FROM_PROVIDER, DELIVERY_TO_CLIENT, RETURN_PICKUP, RETURN_TO_PROVIDER.
-    No direct provider-to-client handover.
+    - Supplier-to-company shipment/receipt is managed as a unit inventory workflow, not a per-order task.
+    - New rental orders use DELIVERY_TO_CLIENT and RETURN_PICKUP. Historical task rows may retain legacy owner pickup
+    and return task types.
 
     - The delivery employee records task completion and any required cash/insurance action. Client and Provider
     do not submit separate handover acknowledgements.
@@ -89,8 +96,7 @@ tags:
   description: 'واجهات العميل: تصفح الكتالوج والباقات، السلة، الحجز، الطلبات، الدفع، الحساب والإشعارات. حساب Provider
     هو حساب Client نفسه مع Provider Profile إضافي.'
 - name: Provider
-  description: 'قسم المزوّد داخل حساب المستخدم: اقتراح التصنيفات، إدارة الوحدات الفعلية، متابعة الطلبات، والبيانات
-    المالية.'
+  description: 'Owner capability: manage eligible units and view aggregate earnings and payout status/history. No individual rental-order access.'
 - name: Admin
   description: 'واجهات إدارة المنصة: الكتالوج، المراجعات، الباقات، المستخدمون، الموظفون، التوصيل والمالية.'
 - name: Employee
@@ -892,10 +898,7 @@ paths:
                       items:
                         $ref: '#/components/schemas/CatalogUnit'
                     meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
+                      $ref: '#/components/schemas/CursorMeta'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '429':
@@ -903,8 +906,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
       x-audience: Client
       x-roles:
       - CLIENT
@@ -1226,9 +1229,6 @@ paths:
           $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
       x-roles:
       - CLIENT
       x-audience: Provider
@@ -1480,59 +1480,6 @@ paths:
       x-roles:
       - CLIENT
       x-audience: Provider
-  /provider/orders:
-    get:
-      tags:
-      - Provider
-      summary: List orders containing my units
-      operationId: listProviderOrders
-      parameters:
-      - name: status
-        in: query
-        schema:
-          $ref: '#/components/schemas/OrderStatus'
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
-      responses:
-        '200':
-          description: Related orders
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/ProviderOrderSummary'
-                    meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-roles:
-      - CLIENT
-      x-audience: Provider
-      description: '**الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** عرض الطلبات التي تحتوي على وحدات يملكها هذا المزوّد لمتابعة دورة التأجير.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.'
   /admin/categories:
     post:
       tags:
@@ -1995,109 +1942,6 @@ paths:
 
 
         **الغرض:** اتخاذ قرار قبول أو رفض اقتراح تصنيف.'
-  /admin/units:
-    get:
-      tags:
-      - Admin
-      summary: List units for review and management
-      operationId: adminListUnits
-      parameters:
-      - name: approvalStatus
-        in: query
-        schema:
-          $ref: '#/components/schemas/ApprovalStatus'
-      - name: providerId
-        in: query
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
-      responses:
-        '200':
-          description: Units
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/ProviderUnit'
-                    meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-roles:
-      - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** عرض الوحدات الفعلية لمراجعتها أو إدارتها.'
-  /admin/units/{unitId}/decision:
-    post:
-      tags:
-      - Admin
-      summary: Approve or reject a physical unit
-      operationId: decideUnitReview
-      parameters:
-      - $ref: '#/components/parameters/UnitId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UnitReviewDecision'
-      responses:
-        '200':
-          description: Review decision recorded
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/ProviderUnit'
-        '400':
-          $ref: '#/components/responses/BadRequestError'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '404':
-          $ref: '#/components/responses/NotFoundError'
-        '409':
-          $ref: '#/components/responses/ConflictError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-roles:
-      - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** قبول أو رفض وحدة فعلية بعد مراجعتها.'
   /admin/packages:
     get:
       tags:
@@ -2270,48 +2114,6 @@ paths:
 
 
         **الغرض:** تعديل باقة منسقة موجودة.'
-  /providers/profile:
-    post:
-      tags:
-      - Provider
-      summary: Activate a Provider profile for the authenticated CLIENT account
-      operationId: activateProviderProfile
-      security:
-      - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - businessName
-              properties:
-                businessName:
-                  type: string
-                  minLength: 2
-                  maxLength: 200
-              additionalProperties: false
-      responses:
-        '201':
-          description: Provider profile created or existing profile returned
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/ProviderProfile'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-      x-roles:
-      - CLIENT
   /packages:
     get:
       tags:
@@ -2963,86 +2765,41 @@ paths:
 
 
         **الغرض:** تأكيد تمديد الإيجار باستخدام عرض التمديد.'
-  /payments:
-    get:
+  /payments/{paymentId}/online-mock/confirm:
+    post:
       tags:
       - Client
-      summary: List my payment transactions
-      operationId: listMyPayments
-      responses:
-        '200':
-          description: Payment transactions
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/Payment'
-                    meta:
-                      $ref: '#/components/schemas/CursorMeta'
-                  required:
-                  - data
-                  - meta
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      parameters:
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      x-audience: Client
-      x-roles:
-      - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** عرض معاملات الدفع الخاصة بالحساب الحالي أو تفاصيل معاملة محددة.'
-  /payments/{paymentId}:
-    get:
-      tags:
-      - Client
-      summary: Get payment details
-      operationId: getPayment
+      summary: Confirm a simulated online payment
+      operationId: confirmOnlineMockPayment
       parameters:
       - $ref: '#/components/parameters/PaymentId'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          maxLength: 255
       responses:
         '200':
-          description: Payment details
+          description: Simulated payment confirmation
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Payment'
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
       x-audience: Client
       x-roles:
       - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** عرض معاملات الدفع الخاصة بالحساب الحالي أو تفاصيل معاملة محددة.'
+      description: 'The client must own a PENDING payment using ONLINE_MOCK. This endpoint simulates success only, requires Idempotency-Key, and does not contact an external payment gateway.'
   /delivery/tasks:
     get:
       tags:
@@ -3199,7 +2956,7 @@ paths:
 
         - The employee can update only a task assigned to them.
 
-        - Complete tasks in the allowed order: PICKUP_FROM_PROVIDER → DELIVERY_TO_CLIENT → RETURN_PICKUP → RETURN_TO_PROVIDER.
+        - New rental items use DELIVERY_TO_CLIENT and RETURN_PICKUP only. Initial owner-to-company shipment is an inventory receipt, not a per-order task.
 
         - For DELIVERY_TO_CLIENT on CASH orders, cashPaymentReceived must be true only after the full Checkout amount
         is physically received. Payment stays PENDING until this confirmation.
@@ -3691,99 +3448,29 @@ paths:
         - Admin assigns an available Technician through the Admin assignment workflow.
 
         - The technician service and its fee are separate from delivery fee and platform commission.'
-  /provider/finance/summary:
+  /owner/earnings:
     get:
       tags:
       - Provider
-      summary: Get provider financial summary
-      operationId: getProviderFinanceSummary
-      responses:
-        '200':
-          description: Financial summary
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/ProviderFinanceSummary'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-roles:
-      - CLIENT
-      x-audience: Provider
-      description: '**الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** عرض ملخص المستحقات والحركة المالية الخاصة بالمزوّد.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.'
-  /provider/finance/ledger:
-    get:
-      tags:
-      - Provider
-      summary: List provider ledger entries
-      operationId: listProviderLedger
-      responses:
-        '200':
-          description: Ledger entries
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/LedgerEntry'
-                    meta:
-                      $ref: '#/components/schemas/CursorMeta'
-                  required:
-                  - data
-                  - meta
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+      summary: Get aggregate owner earnings and payout history
+      operationId: getOwnerEarnings
       parameters:
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      x-roles:
-      - CLIENT
-      x-audience: Provider
-      description: '**الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** عرض سجل الحركات المالية الخاصة بالمزوّد.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.'
-  /provider/finance/payouts:
-    get:
-      tags:
-      - Provider
-      summary: List provider payouts
-      operationId: listProviderPayouts
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
       responses:
         '200':
-          description: Payouts
+          description: Earnings totals and cursor-paginated payout history without order details
           content:
             application/json:
               schema:
@@ -3792,14 +3479,56 @@ paths:
                 - type: object
                   properties:
                     data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/Payout'
-                    meta:
-                      $ref: '#/components/schemas/CursorMeta'
-                  required:
-                  - data
-                  - meta
+                      type: object
+                      required:
+                      - totals
+                      - payouts
+                      - nextCursor
+                      properties:
+                        totals:
+                          type: object
+                          properties:
+                            pending:
+                              type: string
+                            approved:
+                              type: string
+                            processing:
+                              type: string
+                            paid:
+                              type: string
+                            failed:
+                              type: string
+                        payouts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              amount:
+                                type: string
+                              currency:
+                                type: string
+                              payoutMethod:
+                                type: string
+                                enum:
+                                - CASH
+                                - BANK_TRANSFER
+                                - ONLINE_MOCK
+                              status:
+                                $ref: '#/components/schemas/PayoutStatus'
+                              paymentReference:
+                                type:
+                                - string
+                                - 'null'
+                              createdAt:
+                                type: string
+                                format: date-time
+                        nextCursor:
+                          type:
+                          - string
+                          - 'null'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -3808,25 +3537,10 @@ paths:
           $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
-      parameters:
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
       x-roles:
       - CLIENT
       x-audience: Provider
-      description: '**الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** عرض دفعات ومستحقات المزوّد.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.
-
-
-        **Finance rule:** Provider entitlement is 85% of rental amount; platform commission is 15% of rental amount
-        only. Insurance, delivery and technician fees are excluded. A payout is PAID only after actual Cash/Bank
-        Transfer execution and recorded confirmation; an approval/status change alone must not fabricate payment.'
+      description: 'Returns only aggregate amounts and the owner''s payout status/history. It does not expose rental orders or renter information.'
   /admin/employees:
     get:
       tags:
@@ -3848,10 +3562,7 @@ paths:
                       items:
                         $ref: '#/components/schemas/Employee'
                     meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
+                      $ref: '#/components/schemas/CursorMeta'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -3861,8 +3572,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
       x-roles:
       - ADMIN
       x-audience: Admin
@@ -3908,9 +3619,6 @@ paths:
           $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
       x-roles:
       - ADMIN
       x-audience: Admin
@@ -3919,6 +3627,28 @@ paths:
 
         **الغرض:** إنشاء حساب موظف جديد.'
   /admin/employees/{employeeId}:
+    get:
+      tags:
+      - Admin
+      summary: Get an Employee account
+      operationId: adminGetEmployee
+      parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: Employee account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - ADMIN
     patch:
       tags:
       - Admin
@@ -3931,7 +3661,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmployeeInput'
+              $ref: '#/components/schemas/EmployeeUpdate'
       responses:
         '200':
           description: Employee updated
@@ -3965,108 +3695,75 @@ paths:
 
 
         **الغرض:** تعديل بيانات موظف.'
-  /admin/users:
-    get:
+    delete:
       tags:
       - Admin
-      summary: List platform users
-      operationId: adminListUsers
+      summary: Soft-delete an Employee account
+      operationId: adminDeleteEmployee
       parameters:
-      - name: search
-        in: query
-        schema:
-          type: string
-          maxLength: 120
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
+      - $ref: '#/components/parameters/EmployeeId'
       responses:
         '200':
-          description: Users
+          description: Employee soft-deleted and sessions revoked
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/User'
-                    meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-roles:
-      - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** عرض حسابات مستخدمي المنصة في لوحة الإدارة.'
-  /admin/users/{userId}:
-    patch:
-      tags:
-      - Admin
-      summary: Update user account status or role assignment
-      operationId: adminUpdateUser
-      parameters:
-      - $ref: '#/components/parameters/UserId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminUserUpdate'
-      responses:
-        '200':
-          description: User updated
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/User'
-        '400':
-          $ref: '#/components/responses/BadRequestError'
+                $ref: '#/components/schemas/SuccessEnvelope'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
       x-roles:
       - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** تعديل حالة حساب مستخدم أو تعيين صلاحياته.'
-  /admin/finance/payouts:
+  /admin/employees/{employeeId}/status:
+    patch:
+      tags:
+      - Admin
+      summary: Activate or suspend an Employee account
+      operationId: adminSetEmployeeStatus
+      parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - ACTIVE
+                  - SUSPENDED
+              additionalProperties: false
+      responses:
+        '200':
+          description: Employee status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - ADMIN
+  /admin/payouts:
     get:
       tags:
       - Admin
-      summary: List provider payouts for administration
+      summary: List owner payouts for administration
       operationId: adminListPayouts
       responses:
         '200':
@@ -4083,10 +3780,7 @@ paths:
                       items:
                         $ref: '#/components/schemas/Payout'
                     meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
+                      $ref: '#/components/schemas/CursorMeta'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -4096,45 +3790,20 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
       x-roles:
       - ADMIN
       x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** عرض دفعات المزوّدين لأغراض الإدارة والمراجعة المالية.
-
-
-        **Finance rule:** Provider entitlement is 85% of rental amount; platform commission is 15% of rental amount
-        only. Insurance, delivery and technician fees are excluded. A payout is PAID only after actual Cash/Bank
-        Transfer execution and recorded confirmation; an approval/status change alone must not fabricate payment.'
-  /admin/finance/payouts/{payoutId}/status:
+      description: 'Cursor-paginated owner payouts. New bank-transfer payouts are not supported.'
+  /admin/payouts/{payoutId}/approve:
     patch:
       tags:
       - Admin
-      summary: Update payout processing status
-      operationId: adminUpdatePayoutStatus
+      summary: Approve a pending owner payout
+      operationId: adminApprovePayout
       parameters:
       - $ref: '#/components/parameters/PayoutId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - status
-              properties:
-                status:
-                  type: string
-                  enum:
-                  - APPROVED
-                  - FAILED
-                  description: Admin can approve or mark failed. Admin cannot mark PAID; only the assigned employee
-                    records actual payment and Provider receipt.
-              additionalProperties: false
       responses:
         '200':
           description: Payout status updated
@@ -4164,19 +3833,859 @@ paths:
       x-roles:
       - ADMIN
       x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** تحديث حالة معالجة دفعة مزوّد.
-
-
-        **Finance rule:** Provider entitlement is 85% of rental amount; platform commission is 15% of rental amount
-        only. Insurance, delivery and technician fees are excluded. A payout is PAID only after actual Cash/Bank
-        Transfer execution and recorded confirmation; an approval/status change alone must not fabricate payment.
-
-
-        **Approval rule:** Admin may set APPROVED or FAILED only. Admin must not set PAID directly. PAID is recorded
-        only by the employee after actual payout and Provider receipt.'
+      description: 'Approval does not mark the payout as paid. Legacy BANK_TRANSFER payouts cannot be approved.'
+  /admin/payouts/{payoutId}/confirm:
+    post:
+      tags:
+      - Admin
+      summary: Confirm a cash or simulated owner payout
+      operationId: adminConfirmPayout
+      parameters:
+      - $ref: '#/components/parameters/PayoutId'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - method
+              properties:
+                method:
+                  type: string
+                  enum:
+                  - CASH
+                  - ONLINE_MOCK
+              additionalProperties: false
+      responses:
+        '200':
+          description: Payout confirmed; repeated identical idempotency keys replay the stored result
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - payoutId
+                      - status
+                      - method
+                      - amount
+                      - currency
+                      - paymentReference
+                      - paidAt
+                      properties:
+                        payoutId:
+                          type: string
+                          format: uuid
+                        status:
+                          type: string
+                          enum:
+                          - PAID
+                        method:
+                          type: string
+                          enum:
+                          - CASH
+                          - ONLINE_MOCK
+                        amount:
+                          type: string
+                        currency:
+                          type: string
+                        paymentReference:
+                          type:
+                          - string
+                          - 'null'
+                        paidAt:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - ADMIN
+      x-audience: Admin
+      description: 'CASH requires actual owner receipt. ONLINE_MOCK is an internal simulation without external payout calls or destination details. BANK_TRANSFER is rejected.'
+  /account/owner-details:
+    get:
+      tags:
+      - Authenticated user
+      summary: Get the current user's owner capability details
+      operationId: getOwnerDetails
+      responses:
+        '200':
+          description: Owner details and verification state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      x-roles:
+      - CLIENT
+    patch:
+      tags:
+      - Authenticated user
+      summary: Update the current user's owner capability details
+      operationId: updateOwnerDetails
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessName:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                businessDescription:
+                  type: string
+                  maxLength: 5000
+                businessCity:
+                  type: string
+                  maxLength: 100
+                businessArea:
+                  type: string
+                  maxLength: 150
+                businessStreet:
+                  type: string
+                  maxLength: 200
+              additionalProperties: false
+      responses:
+        '200':
+          description: Updated owner capability details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+      description: This endpoint updates profile details only; there is no separate provider activation or approval endpoint.
+  /units:
+    get:
+      tags:
+      - Client
+      summary: List approved, received, available units
+      operationId: listAvailableUnits
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Cursor-paginated public units
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+      x-roles:
+      - CLIENT
+    post:
+      tags:
+      - Provider
+      summary: Submit a provider-owned unit for review
+      operationId: createOwnerUnit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - variantId
+              - title
+              - rentalPrice
+              properties:
+                variantId:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                description:
+                  type: string
+                  maxLength: 5000
+                rentalPrice:
+                  type: number
+                  exclusiveMinimum: 0
+                  maximum: 9999999999.99
+                conditionGrade:
+                  $ref: '#/components/schemas/ConditionGrade'
+              additionalProperties: false
+      responses:
+        '201':
+          description: Unit submitted for Admin review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+  /units/mine:
+    get:
+      tags:
+      - Provider
+      summary: List units owned by the current user
+      operationId: listMyUnits
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Cursor-paginated owned units
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      x-roles:
+      - CLIENT
+  /units/{unitId}:
+    parameters:
+    - $ref: '#/components/parameters/UnitId'
+    get:
+      tags:
+      - Client
+      summary: Get a public or owned unit
+      operationId: getUnit
+      responses:
+        '200':
+          description: Unit details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - CLIENT
+    patch:
+      tags:
+      - Provider
+      summary: Update an owner unit before company receipt
+      operationId: updateMyUnit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                description:
+                  type: string
+                  maxLength: 5000
+                conditionGrade:
+                  $ref: '#/components/schemas/ConditionGrade'
+              additionalProperties: false
+      responses:
+        '200':
+          description: Unit updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - CLIENT
+    delete:
+      tags:
+      - Provider
+      summary: Retire an owner unit before company receipt
+      operationId: retireMyUnit
+      responses:
+        '200':
+          description: Unit retired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - CLIENT
+  /units/{unitId}/price-reviews:
+    post:
+      tags:
+      - Provider
+      summary: Request an owner unit price change
+      operationId: requestUnitPriceChange
+      parameters:
+      - $ref: '#/components/parameters/UnitId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - requestedPrice
+              properties:
+                requestedPrice:
+                  type: number
+                  exclusiveMinimum: 0
+                  maximum: 9999999999.99
+              additionalProperties: false
+      responses:
+        '201':
+          description: Price review request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+  /admin/units/pending:
+    get:
+      tags:
+      - Admin
+      summary: List units pending review
+      operationId: listPendingUnits
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Cursor-paginated review queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+      x-roles:
+      - ADMIN
+  /admin/units/{unitId}/review:
+    patch:
+      tags:
+      - Admin
+      summary: Approve or reject a submitted unit
+      operationId: reviewOwnerUnit
+      parameters:
+      - $ref: '#/components/parameters/UnitId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - APPROVED
+                  - REJECTED
+                rejectionReason:
+                  type: string
+                  maxLength: 2000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Review decision saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - ADMIN
+  /admin/units/company:
+    post:
+      tags:
+      - Admin
+      summary: Create a company-owned unit already received into inventory
+      operationId: createCompanyUnit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - variantId
+              - title
+              - rentalPrice
+              properties:
+                variantId:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                description:
+                  type: string
+                  maxLength: 5000
+                rentalPrice:
+                  type: number
+                  exclusiveMinimum: 0
+                  maximum: 9999999999.99
+                conditionGrade:
+                  $ref: '#/components/schemas/ConditionGrade'
+              additionalProperties: false
+      responses:
+        '201':
+          description: Company-owned unit created as approved and received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - ADMIN
+  /admin/units/{unitId}/shipment/in-transit:
+    patch:
+      tags:
+      - Admin
+      summary: Mark an approved owner unit in transit to the company
+      operationId: markUnitInTransit
+      parameters:
+      - $ref: '#/components/parameters/UnitId'
+      responses:
+        '200':
+          description: Shipment status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - ADMIN
+  /admin/units/{unitId}/receive:
+    patch:
+      tags:
+      - Admin
+      summary: Record physical receipt and acceptance of a unit
+      operationId: receiveUnit
+      parameters:
+      - $ref: '#/components/parameters/UnitId'
+      responses:
+        '200':
+          description: Unit recorded as received by the company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - ADMIN
+  /admin/delivery-zones:
+    get:
+      tags:
+      - Admin
+      summary: List the two fixed delivery zones and their area mappings
+      operationId: listDeliveryZones
+      responses:
+        '200':
+          description: Damascus and Rural Damascus zones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+      x-roles:
+      - ADMIN
+  /admin/delivery-zones/{zoneId}/areas:
+    post:
+      tags:
+      - Admin
+      summary: Map a city and area to a fixed delivery zone
+      operationId: addDeliveryZoneArea
+      parameters:
+      - name: zoneId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - city
+              - area
+              properties:
+                city:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                area:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+              additionalProperties: false
+      responses:
+        '201':
+          description: Address area mapping created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - ADMIN
+  /admin/delivery-zones/areas/{areaId}:
+    delete:
+      tags:
+      - Admin
+      summary: Remove an area-to-zone mapping
+      operationId: removeDeliveryZoneArea
+      parameters:
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Mapping deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - ADMIN
+  /super-admin/admins:
+    get:
+      tags:
+      - Super Admin / Admin accounts
+      summary: List Admin accounts
+      operationId: listAdminAccounts
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Cursor-paginated Admin accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+      x-roles:
+      - SUPER_ADMIN
+    post:
+      tags:
+      - Super Admin / Admin accounts
+      summary: Create an Admin account
+      operationId: createAdminAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - fullName
+              - phone
+              - initialPassword
+              properties:
+                fullName:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                phone:
+                  type: string
+                  pattern: '^\\+[1-9][0-9]{7,14}$'
+                initialPassword:
+                  type: string
+                  minLength: 12
+                  maxLength: 72
+              additionalProperties: false
+      responses:
+        '201':
+          description: Admin account created and verification OTP requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - SUPER_ADMIN
+  /super-admin/admins/{adminId}:
+    parameters:
+    - name: adminId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Super Admin / Admin accounts
+      summary: Get an Admin account
+      operationId: getAdminAccount
+      responses:
+        '200':
+          description: Admin account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - SUPER_ADMIN
+    patch:
+      tags:
+      - Super Admin / Admin accounts
+      summary: Update Admin account name
+      operationId: updateAdminAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - fullName
+              properties:
+                fullName:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+              additionalProperties: false
+      responses:
+        '200':
+          description: Admin account updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - SUPER_ADMIN
+    delete:
+      tags:
+      - Super Admin / Admin accounts
+      summary: Soft-delete an Admin account
+      operationId: deleteAdminAccount
+      responses:
+        '200':
+          description: Admin account soft-deleted and sessions revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - SUPER_ADMIN
+  /super-admin/admins/{adminId}/status:
+    patch:
+      tags:
+      - Super Admin / Admin accounts
+      summary: Set Admin account status
+      operationId: setAdminAccountStatus
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - ACTIVE
+                  - SUSPENDED
+              additionalProperties: false
+      responses:
+        '200':
+          description: Admin status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+      x-roles:
+      - SUPER_ADMIN
   /notifications:
     get:
       tags:
@@ -4306,7 +4815,7 @@ paths:
 
         **قواعد التنفيذ:**
 
-        - Use targetType=PROVIDER with providerId to review a Provider.
+        - Use targetType=OWNER with ownerUserId to review an equipment owner.
 
         - Use targetType=TOOL with orderItemId to review one physical tool.
 
@@ -4456,82 +4965,6 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-  /delivery/tasks/{taskId}/payout-confirmations:
-    post:
-      tags:
-      - Employee
-      operationId: confirmProviderPayoutHandover
-      summary: Record actual Provider payout and handover confirmation
-      x-roles:
-      - EMPLOYEE
-      x-audience: Employee
-      description: 'Record the actual payment of an Admin-approved Provider payout during the RETURN_TO_PROVIDER
-        task.
-
-
-        **الجهة المستخدمة:** موظف التوصيل المعيّن لمهمة RETURN_TO_PROVIDER (EMPLOYEE).
-
-
-        **متى يُستخدم:** بعد تسليم الأدوات للـProvider وتسليمه حصته المعتمدة فعلياً.
-
-
-        **قواعد التنفيذ:**
-
-        - The employee must be assigned to this RETURN_TO_PROVIDER task.
-
-        - The payout must already be APPROVED by Admin and its amount must match exactly.
-
-        - CASH: employee hands over company cash; never use personal funds.
-
-        - BANK_TRANSFER: a completed and verified transfer reference is required.
-
-        - Employee records that Provider received both the tools and the full payout; Provider does not submit a
-        separate app acknowledgement.
-
-        - The server records the authenticated employee and timestamp and changes payout to PAID only after all
-        checks pass.'
-      parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PayoutHandoverInput'
-      responses:
-        '200':
-          description: Provider payout and handover recorded
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Payout'
-                  required:
-                  - data
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '404':
-          $ref: '#/components/responses/NotFoundError'
-        '409':
-          $ref: '#/components/responses/ConflictError'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
@@ -4704,13 +5137,13 @@ components:
         type: string
         maxLength: 512
     Limit:
-      name: limit
+      name: pageSize
       in: query
       schema:
         type: integer
         minimum: 1
         maximum: 100
-        default: 20
+        default: 25
   responses:
     RateLimitError:
       description: Too many requests; retry after the indicated cooldown.
@@ -5096,8 +5529,7 @@ components:
       - id
       - fullName
       - phone
-      - isPhoneVerified
-      - accountStatus
+      - status
       properties:
         id:
           type: string
@@ -5106,42 +5538,14 @@ components:
           type: string
         phone:
           type: string
-        isPhoneVerified:
-          type: boolean
-        accountStatus:
-          type: string
-          enum:
-          - ACTIVE
-          - SUSPENDED
-        roles:
-          type: array
-          items:
-            type: string
-            enum:
-            - CLIENT
-            - PROVIDER
-            - ADMIN
-            - EMPLOYEE
-        providerProfile:
-          oneOf:
-          - $ref: '#/components/schemas/ProviderProfile'
-          - type: 'null'
-        createdAt:
-          type: string
-          format: date-time
-    ProviderProfile:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        displayName:
-          type: string
         status:
           type: string
           enum:
           - ACTIVE
-          - INACTIVE
+          - SUSPENDED
+        phoneVerifiedAt:
+          type: string
+          format: date-time
     UpdateProfileRequest:
       type: object
       properties:
@@ -5434,62 +5838,37 @@ components:
       required:
       - variantId
       - title
-      - description
-      - conditionGrade
-      - rentalPrices
+      - rentalPrice
       properties:
         variantId:
           type: string
           format: uuid
         title:
           type: string
-          maxLength: 255
+          minLength: 2
+          maxLength: 200
         description:
           type: string
-          maxLength: 2000
+          maxLength: 5000
+        rentalPrice:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 9999999999.99
         conditionGrade:
           $ref: '#/components/schemas/ConditionGrade'
-        rentalPrices:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/RentalPriceInput'
-            unevaluatedProperties: false
-          maxItems: 10
-        mediaIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 20
-          uniqueItems: true
       additionalProperties: false
     ProviderUnitUpdate:
       type: object
       properties:
         title:
           type: string
-          maxLength: 255
+          minLength: 2
+          maxLength: 200
         description:
           type: string
-          maxLength: 2000
+          maxLength: 5000
         conditionGrade:
           $ref: '#/components/schemas/ConditionGrade'
-        rentalPrices:
-          type: array
-          items:
-            $ref: '#/components/schemas/RentalPriceInput'
-            unevaluatedProperties: false
-          maxItems: 10
-        mediaIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 20
-          uniqueItems: true
-        operationalStatus:
-          $ref: '#/components/schemas/OperationalStatus'
       additionalProperties: false
     ProviderUnit:
       type: object
@@ -5497,9 +5876,14 @@ components:
         id:
           type: string
           format: uuid
-        providerId:
+        ownerUserId:
           type: string
           format: uuid
+        ownershipType:
+          type: string
+          enum:
+          - COMPANY_OWNED
+          - PROVIDER_OWNED
         variant:
           $ref: '#/components/schemas/ProductVariant'
         title:
@@ -5512,6 +5896,18 @@ components:
           $ref: '#/components/schemas/ConditionGrade'
         operationalStatus:
           $ref: '#/components/schemas/OperationalStatus'
+        shipmentStatus:
+          type: string
+          enum:
+          - NOT_APPROVED
+          - PENDING_SHIPMENT
+          - IN_TRANSIT
+          - RECEIVED
+        companyReceivedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
         rejectionReason:
           type:
           - string
@@ -5527,10 +5923,6 @@ components:
     CatalogUnit:
       allOf:
       - $ref: '#/components/schemas/ProviderUnit'
-      - type: object
-        properties:
-          providerDisplayName:
-            type: string
     RentalPeriodUnit:
       type: string
       enum:
@@ -5557,20 +5949,16 @@ components:
     UnitReviewDecision:
       type: object
       required:
-      - decision
+      - status
       properties:
-        decision:
+        status:
           type: string
           enum:
-          - APPROVE
-          - REJECT
-          - REQUIRE_VERIFICATION
+          - APPROVED
+          - REJECTED
         rejectionReason:
           type: string
-          maxLength: 255
-        notes:
-          type: string
-          maxLength: 1000
+          maxLength: 2000
       additionalProperties: false
     Media:
       type: object
@@ -6106,10 +6494,10 @@ components:
     DeliveryTaskType:
       type: string
       enum:
-      - PICKUP_FROM_PROVIDER
       - DELIVERY_TO_CLIENT
       - RETURN_PICKUP
-      - RETURN_TO_PROVIDER
+      - PICKUP_FROM_OWNER
+      - RETURN_TO_OWNER
     DeliveryTaskStatus:
       type: string
       enum:
@@ -6396,23 +6784,46 @@ components:
       - PROCESSING
       - PAID
       - FAILED
-      description: 'PENDING: awaiting Admin approval. APPROVED: Admin approved the amount. PROCESSING: payout execution
-        started but not verified complete. PAID: actual payment and Provider receipt have been recorded by the assigned
-        employee. FAILED: payout failed.'
+      description: 'PENDING: awaiting Admin approval. APPROVED: Admin approved the amount. PROCESSING: internal confirmation is underway. PAID: Admin-confirmed cash or simulated payout has been recorded. FAILED: payout failed.'
     Payout:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        providerId:
+        ownerUserId:
+          type: string
+          format: uuid
+        orderId:
           type: string
           format: uuid
         amount:
-          $ref: '#/components/schemas/Money'
+          type: string
+        currency:
+          type: string
+        payoutMethod:
+          $ref: '#/components/schemas/PayoutMethod'
         status:
           $ref: '#/components/schemas/PayoutStatus'
+        paymentReference:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        approvedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        approvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
         createdAt:
+          type: string
+          format: date-time
+        updatedAt:
           type: string
           format: date-time
         paidAt:
@@ -6420,57 +6831,101 @@ components:
           - string
           - 'null'
           format: date-time
-        method:
-          oneOf:
-          - $ref: '#/components/schemas/PayoutMethod'
-          - type: 'null'
-        approvedByAdminId:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        paidByEmployeeId:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        transferReference:
-          type:
-          - string
-          - 'null'
-          maxLength: 255
-        providerReceivedAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
     Employee:
       type: object
+      required:
+      - id
+      - userId
+      - fullName
+      - phone
+      - status
+      - phoneVerified
+      - employeeCode
+      - isActive
       properties:
         id:
           type: string
           format: uuid
-        user:
-          $ref: '#/components/schemas/User'
-        employeeType:
-          type: string
-          enum:
-          - DELIVERY
-          - ADMINISTRATION
-    EmployeeInput:
-      type: object
-      required:
-      - userId
-      - employeeType
-      properties:
         userId:
           type: string
           format: uuid
-        employeeType:
+        fullName:
+          type: string
+        phone:
+          type: string
+        status:
           type: string
           enum:
-          - DELIVERY
-          - ADMINISTRATION
+          - ACTIVE
+          - SUSPENDED
+          - DELETED
+        phoneVerified:
+          type: boolean
+        employeeCode:
+          type: string
+        jobTitle:
+          type:
+          - string
+          - 'null'
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    EmployeeInput:
+      type: object
+      required:
+      - fullName
+      - phone
+      - initialPassword
+      - employeeCode
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        phone:
+          type: string
+          pattern: '^\\+[1-9][0-9]{7,14}$'
+        initialPassword:
+          type: string
+          minLength: 12
+          maxLength: 72
+        employeeCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        jobTitle:
+          type: string
+          maxLength: 100
+      additionalProperties: false
+    EmployeeUpdate:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        phone:
+          type: string
+          pattern: '^\\+[1-9][0-9]{7,14}$'
+        employeeCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        jobTitle:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
       additionalProperties: false
     AdminUserUpdate:
       type: object
@@ -6486,8 +6941,8 @@ components:
             type: string
             enum:
             - CLIENT
-            - PROVIDER
             - ADMIN
+            - SUPER_ADMIN
             - EMPLOYEE
           maxItems: 4
           uniqueItems: true
@@ -6661,54 +7116,8 @@ components:
       enum:
       - CASH
       - BANK_TRANSFER
-      description: Method used to pay the Provider after Admin approval.
-    PayoutHandoverInput:
-      type: object
-      required:
-      - payoutId
-      - method
-      - amount
-      - providerReceived
-      properties:
-        payoutId:
-          type: string
-          format: uuid
-          description: Must refer to an APPROVED payout for a Provider whose unit is part of this order.
-        method:
-          $ref: '#/components/schemas/PayoutMethod'
-        amount:
-          $ref: '#/components/schemas/Money'
-          description: Must exactly match the Admin-approved payout amount.
-        providerReceived:
-          type: boolean
-          const: true
-          description: Employee confirms that the Provider physically received the tools and the full approved amount.
-        transferReference:
-          type: string
-          maxLength: 255
-          description: Required for BANK_TRANSFER; reference/transaction number proving the completed transfer.
-        proofMediaId:
-          type: string
-          format: uuid
-          description: Optional media proof for the completed payout.
-        notes:
-          type: string
-          maxLength: 1000
-      allOf:
-      - if:
-          properties:
-            method:
-              const: BANK_TRANSFER
-          required:
-          - method
-        then:
-          required:
-          - transferReference
-      additionalProperties: false
-      description: Submitted by the employee assigned to RETURN_TO_PROVIDER after Admin approval. For CASH, the
-        employee hands over company cash (never personal money). For BANK_TRANSFER, transferReference is mandatory
-        and the transfer must already be verified as completed. Employee records that Provider received both the
-        tools and the approved payout.
+      - ONLINE_MOCK
+      description: New payouts may use CASH or ONLINE_MOCK. BANK_TRANSFER is retained for historical records only.
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.

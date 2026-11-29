@@ -5,6 +5,8 @@ import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-s
 import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
 import { OutboxEventEntity } from './entities/outbox-event.entity';
 import { Phase2AuthIntegrity1790000000000 } from './migrations/1790000000000-phase2-auth-integrity';
+import { UnifiedUserOwnership1800000000000 } from './migrations/1800000000000-unified-user-ownership';
+import { CompanyOperationsAndSecurity1810000000000 } from './migrations/1810000000000-company-operations-and-security';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { Phase2AuthIntegrity1790000000000 } from './migrations/1790000000000-pha
           InitialSchema1735689600000,
           SchemaIntegrity1735776000000,
           Phase2AuthIntegrity1790000000000,
+          UnifiedUserOwnership1800000000000,
+          CompanyOperationsAndSecurity1810000000000,
         ],
         migrationsRun: false,
         retryAttempts: 10,

@@ -10,8 +10,11 @@ export class UnitEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'provider_id', type: 'uuid' })
-  providerId!: string;
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
+
+  @Column({ name: 'ownership_type', type: 'varchar', length: 20 })
+  ownershipType!: 'COMPANY_OWNED' | 'PROVIDER_OWNED';
 
   @Column({ name: 'variant_id', type: 'uuid' })
   variantId!: string;
@@ -58,6 +61,21 @@ export class UnitEntity {
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt!: Date | null;
+
+  @Column({ name: 'shipment_status', type: 'varchar', length: 24 })
+  shipmentStatus!: 'NOT_APPROVED' | 'PENDING_SHIPMENT' | 'IN_TRANSIT' | 'RECEIVED';
+
+  @Column({ name: 'company_received_at', type: 'timestamptz', nullable: true })
+  companyReceivedAt!: Date | null;
+
+  @Column({ name: 'company_received_by', type: 'uuid', nullable: true })
+  companyReceivedBy!: string | null;
+
+  @Column({ name: 'shipment_updated_by', type: 'uuid', nullable: true })
+  shipmentUpdatedBy!: string | null;
+
+  @Column({ name: 'shipment_updated_at', type: 'timestamptz', nullable: true })
+  shipmentUpdatedAt!: Date | null;
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

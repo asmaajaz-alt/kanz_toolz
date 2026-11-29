@@ -2,6 +2,8 @@ import { DataSource } from 'typeorm';
 import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-schema';
 import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
 import { Phase2AuthIntegrity1790000000000 } from './migrations/1790000000000-phase2-auth-integrity';
+import { UnifiedUserOwnership1800000000000 } from './migrations/1800000000000-unified-user-ownership';
+import { CompanyOperationsAndSecurity1810000000000 } from './migrations/1810000000000-company-operations-and-security';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -15,5 +17,7 @@ export const AppDataSource = new DataSource({
     InitialSchema1735689600000,
     SchemaIntegrity1735776000000,
     Phase2AuthIntegrity1790000000000,
+    UnifiedUserOwnership1800000000000,
+    CompanyOperationsAndSecurity1810000000000,
   ],
 });

@@ -1,6 +1,6 @@
 Project KanzTools {
   database_type: 'PostgreSQL'
-  Note: 'Tables come from 1735689600000-initial-schema.ts. Integrity rules come from 1735776000000-schema-integrity.ts. v1 excludes cancellation behavior, extensions, discounts, favorites, and direct provider handover. One order has one delivery address, one zone, and one delivery fee. Booking intervals are half-open.'
+  Note: 'Reflects the current schema after the initial schema, integrity, unified-user-ownership, and company-operations/security migrations. The migration history is authoritative. Providers are user capabilities, not a separate table or login role. v1 excludes cancellation behavior, extensions, discounts, favorites, and direct owner handover. One order has one delivery address, one zone, and one delivery fee. Booking intervals are half-open.'
 }
 
 // ==========================================
@@ -82,10 +82,10 @@ Enum order_item_status {
 }
 
 Enum task_type {
-  PICKUP_FROM_PROVIDER
   DELIVERY_TO_CLIENT
   RETURN_PICKUP
-  RETURN_TO_PROVIDER
+  PICKUP_FROM_OWNER
+  RETURN_TO_OWNER
 }
 
 Enum task_status {
@@ -140,14 +140,14 @@ Enum payout_status {
 Enum ledger_entry_type {
   RENTAL_REVENUE
   PLATFORM_COMMISSION
-  PROVIDER_EARNING
+  OWNER_EARNING
   DELIVERY_REVENUE
   TECHNICIAN_REVENUE
   INSURANCE_COLLECTED
   INSURANCE_REFUNDED
   INSURANCE_RETAINED
   CHECKOUT_PAYMENT_COLLECTED
-  PROVIDER_PAYOUT_PAID
+  OWNER_PAYOUT_PAID
 }
 
 Enum technician_reservation_status {
@@ -175,26 +175,20 @@ Table users {
   password_hash varchar(255) [not null]
   status user_status [default: 'ACTIVE']
   phone_verified_at timestamptz
-  created_at timestamptz
-  updated_at timestamptz
-}
-
-Table providers {
-  id uuid [pk]
-  user_id uuid [not null, unique]
-  business_name varchar(200) [not null]
-  description text
-  is_verified boolean [default: false]
-  city varchar(100)
-  area varchar(150)
-  street varchar(200)
+  business_name varchar(200)
+  business_description text
+  business_city varchar(100)
+  business_area varchar(150)
+  business_street varchar(200)
   bank_name varchar(150)
   bank_account_holder varchar(150)
   bank_account_number varchar(64)
+  owner_verified boolean [not null, default: false]
+  deleted_at timestamptz
   created_at timestamptz
   updated_at timestamptz
 
-  Note: 'Pickup location and optional bank details belong to the provider profile.'
+  Note: 'Owner/Provider profile and verification fields are stored on the same user account. Owner/Provider is a capability, not a role.'
 }
 
 Table employees {
@@ -203,13 +197,17 @@ Table employees {
   employee_code varchar(50) [unique]
   job_title varchar(100)
   is_active boolean [default: true]
+  deleted_at timestamptz
   created_at timestamptz
+  updated_at timestamptz
 }
 
 Table roles {
   id uuid [pk]
   name varchar(50) [unique, not null]
   description text
+
+  Note: 'Allowed role names are CLIENT, ADMIN, SUPER_ADMIN, and EMPLOYEE. Owner/Provider is not an account role.'
 }
 
 Table permissions {
@@ -322,12 +320,13 @@ Table variant_media {
 }
 
 // ==========================================
-// 4. PROVIDER UNITS
+// 4. OWNER-SUPPLIED AND COMPANY UNITS
 // ==========================================
 
 Table units {
   id uuid [pk]
-  provider_id uuid [not null]
+  owner_user_id uuid
+  ownership_type varchar(20) [not null]
   variant_id uuid [not null]
 
   title varchar(200)
@@ -344,9 +343,16 @@ Table units {
   rejection_reason text
   reviewed_by uuid
   reviewed_at timestamptz
+  shipment_status varchar(24) [not null]
+  company_received_at timestamptz
+  company_received_by uuid
+  shipment_updated_at timestamptz
+  shipment_updated_by uuid
 
   created_at timestamptz
   updated_at timestamptz
+
+  Note: 'ownership_type is COMPANY_OWNED or PROVIDER_OWNED (legacy name retained in enum/business terms). COMPANY_OWNED requires owner_user_id NULL; PROVIDER_OWNED requires it set. Rental availability requires approval and shipment_status RECEIVED.'
 }
 
 Table unit_media {
@@ -495,11 +501,11 @@ Table quote_items {
   cart_line_id uuid [not null]
   variant_id uuid [not null]
   unit_id uuid [not null]
-  provider_id uuid [not null]
+  owner_user_id uuid
   rental_price decimal(12,2) [not null]
   insurance_amount decimal(12,2) [not null]
   commission_rate decimal(5,2) [not null, default: 15.00]
-  provider_amount decimal(12,2) [not null]
+  owner_amount decimal(12,2) [not null]
   platform_commission decimal(12,2) [not null]
 
   Note: 'Commission snapshot is fixed at 15% of rental_price only; insurance is excluded.'
@@ -569,7 +575,7 @@ Table order_items {
   order_line_id uuid [not null]
 
   unit_id uuid [not null]
-  provider_id uuid [not null]
+  owner_user_id uuid
   variant_id uuid [not null]
 
   status order_item_status [default: 'PENDING']
@@ -580,9 +586,9 @@ Table order_items {
   rental_price decimal(12,2) [not null]
   commission_rate decimal(5,2) [not null, default: 15.00]
   platform_commission decimal(12,2) [not null]
-  provider_amount decimal(12,2) [not null]
+  owner_amount decimal(12,2) [not null]
 
-  Note: 'Commission is 15% of rental_price only. Provider amount is the remaining 85%.'
+  Note: 'Commission is 15% of rental_price only. Owner amount is the remaining 85%.'
 
   insurance_amount decimal(12,2) [not null]
   insurance_status insurance_status [default: 'PENDING']
@@ -682,7 +688,7 @@ Table order_tasks {
     (order_item_id, task_type) [unique]
   }
 
-  Note: 'Exactly four tasks per order item. A deferred constraint trigger rejects a commit that does not contain all four task types.'
+  Note: 'New rental items have exactly DELIVERY_TO_CLIENT and RETURN_PICKUP tasks. Historical items may retain four legacy task types; no new owner shipment/return task is created for each rental.'
 }
 
 // ==========================================
@@ -848,12 +854,12 @@ Table cash_remittances {
 }
 
 // ==========================================
-// 16. PROVIDER PAYOUTS
+// 16. OWNER PAYOUTS
 // ==========================================
 
 Table payouts {
   id uuid [pk]
-  provider_id uuid [not null]
+  owner_user_id uuid [not null]
   order_id uuid [not null]
   amount decimal(12,2) [not null]
   currency varchar(3) [default: 'SYP']
@@ -867,10 +873,10 @@ Table payouts {
   updated_at timestamptz
 
   indexes {
-    (provider_id, order_id) [unique]
+    (owner_user_id, order_id) [unique]
   }
 
-  Note: 'Created PENDING at QUALITY_CHECKED. APPROVED is not payment. PROCESSING is not PAID. PAID requires a confirmation and then a ledger entry.'
+  Note: 'Created PENDING at QUALITY_CHECKED for owner-supplied units. APPROVED is not payment. New methods are CASH and ONLINE_MOCK; BANK_TRANSFER is retained for historical rows only. PAID requires a valid confirmation and ledger entry.'
 }
 
 Table payout_items {
@@ -890,11 +896,11 @@ Table payout_confirmations {
   employee_id uuid
   order_task_id uuid [unique]
   payment_reference varchar(255)
-  provider_payment_received_at timestamptz
+  owner_payment_received_at timestamptz
   notes text
   created_at timestamptz
 
-  Note: 'One confirmation per payout. CASH requires the employee assigned to RETURN_TO_PROVIDER and provider receipt. BANK_TRANSFER requires a reference and no employee or task.'
+  Note: 'One confirmation per payout. CASH is confirmed by ADMIN after actual owner receipt and has no employee/task. ONLINE_MOCK is an idempotent internal simulation with a backend-generated reference and no destination details. New BANK_TRANSFER confirmations are rejected.'
 }
 
 // ==========================================
@@ -909,7 +915,7 @@ Table ledger_entries {
   payment_id uuid
   payout_id uuid
   insurance_settlement_id uuid
-  provider_id uuid
+  owner_user_id uuid
 
   entry_type ledger_entry_type [not null]
 
@@ -920,7 +926,7 @@ Table ledger_entries {
   created_by uuid
   created_at timestamptz
 
-  Note: 'Append-only SYP ledger. Record actual checkout collection, insurance collection/refund/retention, provider payout only when paid, platform commission (15% of rental only), delivery and technician amounts. Never create a PAID payout ledger entry at approval time.'
+  Note: 'Append-only SYP ledger. Record actual checkout collection, insurance collection/refund/retention, owner payout only when paid, platform commission (15% of rental only), delivery and technician amounts. Never create a PAID payout ledger entry at approval time.'
 }
 
 // ==========================================
@@ -957,7 +963,7 @@ Table outbox_events {
 // ==========================================
 
 Enum review_target_type {
-  PROVIDER
+  OWNER
   TOOL
 }
 
@@ -967,18 +973,18 @@ Table reviews {
   order_item_id uuid
   user_id uuid [not null]
   target_type review_target_type [not null]
-  provider_id uuid
+  owner_user_id uuid
   unit_id uuid
   rating int [not null]
   comment text
   created_at timestamptz
 
   indexes {
-    (order_id, user_id, target_type, provider_id) [unique]
+    (order_id, user_id, owner_user_id) [unique]
     (order_item_id, user_id, target_type) [unique]
   }
 
-  Note: 'One PROVIDER review per provider per order (provider_id required, order_item_id NULL); one TOOL review per order item (order_item_id and unit_id required, provider_id NULL). Enforce target-specific fields with PostgreSQL CHECK constraints.'
+  Note: 'One OWNER review per owner per order (owner_user_id required, order_item_id and unit_id NULL); one TOOL review per order item (order_item_id and unit_id required, owner_user_id NULL). Enforce target-specific fields with PostgreSQL CHECK constraints.'
 }
 
 // ==========================================
@@ -986,7 +992,6 @@ Table reviews {
 // ==========================================
 
 // Users & Access
-Ref: providers.user_id - users.id
 Ref: employees.user_id - users.id
 Ref: user_roles.user_id > users.id
 Ref: user_roles.role_id > roles.id
@@ -1009,7 +1014,9 @@ Ref: variant_media.variant_id > product_variants.id
 Ref: variant_media.media_id > media.id
 
 // Units
-Ref: units.provider_id > providers.id
+Ref: units.owner_user_id > users.id
+Ref: units.company_received_by > users.id
+Ref: units.shipment_updated_by > users.id
 Ref: units.variant_id > product_variants.id
 Ref: units.reviewed_by > users.id
 Ref: unit_media.unit_id > units.id
@@ -1045,7 +1052,7 @@ Ref: quote_items.quote_id > checkout_quotes.id
 Ref: quote_items.cart_line_id > cart_lines.id
 Ref: quote_items.variant_id > product_variants.id
 Ref: quote_items.unit_id > units.id
-Ref: quote_items.provider_id > providers.id
+Ref: quote_items.owner_user_id > users.id
 
 // Orders
 Ref: orders.user_id > users.id
@@ -1060,7 +1067,7 @@ Ref: order_lines.delivery_address_id > addresses.id
 
 Ref: order_items.order_line_id > order_lines.id
 Ref: order_items.unit_id > units.id
-Ref: order_items.provider_id > providers.id
+Ref: order_items.owner_user_id > users.id
 Ref: order_items.variant_id > product_variants.id
 
 Ref: unit_blocks.unit_id > units.id
@@ -1107,7 +1114,7 @@ Ref: cash_remittances.order_task_id > order_tasks.id
 Ref: idempotency_keys.actor_user_id > users.id
 
 // Payouts
-Ref: payouts.provider_id > providers.id
+Ref: payouts.owner_user_id > users.id
 Ref: payouts.order_id > orders.id
 Ref: payouts.approved_by > users.id
 Ref: payout_items.payout_id > payouts.id
@@ -1123,7 +1130,7 @@ Ref: ledger_entries.order_item_id > order_items.id
 Ref: ledger_entries.payment_id > payments.id
 Ref: ledger_entries.payout_id > payouts.id
 Ref: ledger_entries.insurance_settlement_id > insurance_settlements.id
-Ref: ledger_entries.provider_id > providers.id
+Ref: ledger_entries.owner_user_id > users.id
 
 // Notifications
 Ref: notifications.user_id > users.id
@@ -1132,19 +1139,19 @@ Ref: notifications.user_id > users.id
 Ref: reviews.order_id > orders.id
 Ref: reviews.user_id > users.id
 Ref: reviews.order_item_id > order_items.id
-Ref: reviews.provider_id > providers.id
+Ref: reviews.owner_user_id > users.id
 Ref: reviews.unit_id > units.id
 
 // ==========================================
 // IMPLEMENTATION CONSTRAINTS (POSTGRESQL)
 // ==========================================
 // 1. Enforce order status transitions in the application/service layer and write order_status_history in the same DB transaction.
-// 2. Every order item gets exactly four delivery tasks. Moving a task checks both the old and new item. All DELIVERY_TO_CLIENT tasks of one order share one employee.
+// 2. New rental order items get exactly DELIVERY_TO_CLIENT and RETURN_PICKUP tasks. Historical items may retain the legacy four-task set. All DELIVERY_TO_CLIENT tasks of one order share one employee.
 // 3. QUALITY_CHECKED requires PRE_DELIVERY, RETURN, and an insurance decision with evidence for every unit. A report used by a decision is frozen. The grade does not decide insurance.
 // 4. A settlement matches the decision and the unit insurance amount. GOOD refunds that amount. NOT_GOOD retains it and has a null refund method.
 // 5. One payment equals the order total. Cash becomes PAID only after one remittance for that amount, recorded by the employee assigned to every DELIVERY_TO_CLIENT task of that order.
-// 6. Provider amount = rental_price * 85%; platform commission = rental_price * 15%. Insurance, delivery and technician fees are excluded from commission.
-// 7. One payout per provider per order. Item amounts match provider_amount and the payout total. PAID requires a confirmation and exactly one PROVIDER_PAYOUT_PAID ledger row. Bank confirmation requires an ADMIN. CLOSED requires completed return tasks and every provider payout paid and confirmed.
+// 6. Owner amount = rental_price * 85%; platform commission = rental_price * 15%. Insurance, delivery and technician fees are excluded from commission.
+// 7. One payout per owner per order. Item amounts match owner_amount and the payout total. PAID requires an ADMIN confirmation and exactly one OWNER_PAYOUT_PAID ledger row. New payout methods are CASH and ONLINE_MOCK; BANK_TRANSFER is historical only. CLOSED requires completed return tasks and every owner payout paid and confirmed.
 // 8. One order has one delivery address. The zone and fee are snapshotted from that address when the order is created. Quotes do not store an address.
 // 9. Add PostgreSQL CHECK constraints: reviews target-specific FK fields; positive amounts/rating bounds; valid rental range; and payout confirmation/task-type consistency.
 // 10. Add PostgreSQL EXCLUDE USING gist on unit_blocks (unit_id WITH =, blocked_period WITH &&), with btree_gist extension.

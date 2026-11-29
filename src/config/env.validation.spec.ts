@@ -16,6 +16,7 @@ describe('validateEnv', () => {
     GREEN_API_URL: 'https://api.green-api.com',
     GREEN_API_ID: 'test-instance-id',
     GREEN_API_TOKEN: 'test-instance-token',
+    OTP_OUTBOX_ENCRYPTION_KEY: 'a'.repeat(64),
   };
 
   it('accepts a complete environment', () => {

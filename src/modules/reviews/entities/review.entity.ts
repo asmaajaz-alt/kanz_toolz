@@ -23,8 +23,8 @@ export class ReviewEntity {
   })
   targetType!: (typeof reviewTargetTypes)[number];
 
-  @Column({ name: 'provider_id', type: 'uuid', nullable: true })
-  providerId!: string | null;
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
 
   @Column({ name: 'unit_id', type: 'uuid', nullable: true })
   unitId!: string | null;

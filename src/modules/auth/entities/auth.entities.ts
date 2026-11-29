@@ -98,4 +98,13 @@ export class RefreshTokenEntity {
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
+
+  @Column({ name: 'access_jti', type: 'uuid', nullable: true })
+  accessJti!: string | null;
+
+  @Column({ name: 'access_expires_at', type: 'timestamptz', nullable: true })
+  accessExpiresAt!: Date | null;
+
+  @Column({ name: 'access_revoked_at', type: 'timestamptz', nullable: true })
+  accessRevokedAt!: Date | null;
 }

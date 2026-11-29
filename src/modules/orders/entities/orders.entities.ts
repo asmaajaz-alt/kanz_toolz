@@ -78,8 +78,8 @@ export class QuoteItemEntity {
   @Column({ name: 'unit_id', type: 'uuid' })
   unitId!: string;
 
-  @Column({ name: 'provider_id', type: 'uuid' })
-  providerId!: string;
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
 
   @Column({ name: 'rental_price', type: 'numeric', precision: 12, scale: 2 })
   rentalPrice!: string;
@@ -90,8 +90,8 @@ export class QuoteItemEntity {
   @Column({ name: 'commission_rate', type: 'numeric', precision: 5, scale: 2 })
   commissionRate!: string;
 
-  @Column({ name: 'provider_amount', type: 'numeric', precision: 12, scale: 2 })
-  providerAmount!: string;
+  @Column({ name: 'owner_amount', type: 'numeric', precision: 12, scale: 2 })
+  ownerAmount!: string;
 
   @Column({ name: 'platform_commission', type: 'numeric', precision: 12, scale: 2 })
   platformCommission!: string;
@@ -238,8 +238,8 @@ export class OrderItemEntity {
   @Column({ name: 'unit_id', type: 'uuid' })
   unitId!: string;
 
-  @Column({ name: 'provider_id', type: 'uuid' })
-  providerId!: string;
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
 
   @Column({ name: 'variant_id', type: 'uuid' })
   variantId!: string;
@@ -266,8 +266,8 @@ export class OrderItemEntity {
   @Column({ name: 'platform_commission', type: 'numeric', precision: 12, scale: 2 })
   platformCommission!: string;
 
-  @Column({ name: 'provider_amount', type: 'numeric', precision: 12, scale: 2 })
-  providerAmount!: string;
+  @Column({ name: 'owner_amount', type: 'numeric', precision: 12, scale: 2 })
+  ownerAmount!: string;
 
   @Column({ name: 'insurance_amount', type: 'numeric', precision: 12, scale: 2 })
   insuranceAmount!: string;

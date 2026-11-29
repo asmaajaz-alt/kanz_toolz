@@ -1,6 +1,8 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { categoryRequestStatuses } from '../../../database/enums';
 
+export type CategoryRequestStatus = (typeof categoryRequestStatuses)[number];
+
 @Entity({ name: 'categories' })
 export class CategoryEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -50,7 +52,7 @@ export class CategoryRequestEntity {
     enum: categoryRequestStatuses,
     enumName: 'category_request_status',
   })
-  status!: (typeof categoryRequestStatuses)[number];
+  status!: CategoryRequestStatus;
 
   @Column({ name: 'rejection_reason', type: 'text', nullable: true })
   rejectionReason!: string | null;

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DeliveryZonesController } from './delivery-zones.controller';
+import { DeliveryZonesService } from './delivery-zones.service';
 import {
   CompanyLocationEntity,
   DeliveryZoneAreaEntity,
@@ -16,5 +18,8 @@ import {
       OrderTaskEntity,
     ]),
   ],
+  controllers: [DeliveryZonesController],
+  providers: [DeliveryZonesService],
+  exports: [DeliveryZonesService],
 })
 export class DeliveryModule {}

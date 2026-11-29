@@ -2,7 +2,6 @@ import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AssignedTaskGuard,
-  ProviderCapabilityGuard,
   RolesGuard,
   PermissionsGuard,
   ResourceOwnershipGuard,
@@ -19,12 +18,12 @@ function context(user: Record<string, unknown>, params: Record<string, string> =
 }
 
 describe('Authorization guards', () => {
-  it('CLIENT cannot access ADMIN-only functionality', () => {
+  it('an unprivileged user cannot access ADMIN-only functionality', () => {
     const guard = new RolesGuard(new Reflector());
     jest.spyOn(Reflector.prototype, 'getAllAndOverride').mockReturnValue(['ADMIN']);
     expect(() => guard.canActivate(context({
-      sub: 'client-1',
-      roles: ['CLIENT'],
+      sub: 'user-1',
+      roles: [],
     }))).toThrow(ForbiddenException);
   });
 
@@ -44,19 +43,9 @@ describe('Authorization guards', () => {
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue('addressId');
     const guard = new ResourceOwnershipGuard(reflector, addresses as never);
     await expect(guard.canActivate(context(
-      { sub: 'other-user', roles: ['CLIENT'] },
+      { sub: 'other-user', roles: [] },
       { addressId: 'address-1' },
     ))).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('rejects Provider capability when no verified provider profile exists', async () => {
-    const providers = { findOne: jest.fn().mockResolvedValue({ id: 'provider-1', isVerified: false }) };
-    const guard = new ProviderCapabilityGuard(providers as never);
-    await expect(guard.canActivate(context({
-      sub: 'user-1',
-      roles: ['CLIENT'],
-      provider: true,
-    }))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('permission checks cannot be bypassed', () => {

@@ -14,7 +14,8 @@
     "swagger:validate": "node -e \"const fs=require('fs');const YAML=require('yaml');const doc=YAML.parse(fs.readFileSync('Kanz-Tools-Frontend-Swagger-v1.1.yaml','utf8'));if(doc.openapi!== '3.1.0'||!doc.paths)throw new Error('Invalid Swagger document');console.log('Swagger YAML valid:',Object.keys(doc.paths).length,'paths')\"",
     "migration:run": "node --env-file=.env ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "migration:run:test": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
-    "migration:revert": "node --env-file=.env ./node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js"
+    "migration:revert": "node --env-file=.env ./node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js",
+    "bootstrap:super-admin": "node --env-file=.env dist/database/bootstrap-super-admin.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",

@@ -17,6 +17,9 @@ export class EmployeeEntity {
   @Column({ name: 'is_active', type: 'boolean' })
   isActive!: boolean;
 
+  @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt!: Date | null;
+
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 

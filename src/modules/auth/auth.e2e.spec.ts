@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 describe('Auth HTTP endpoints (e2e)', () => {
   let app: INestApplication;
   const authService = {
-    register: jest.fn().mockResolvedValue({ resendAvailableIn: 60 }),
+    register: jest.fn().mockResolvedValue({ resendCooldownSeconds: 60 }),
     login: jest.fn().mockResolvedValue({
       accessToken: 'access',
       refreshToken: 'refresh',
@@ -43,8 +43,8 @@ describe('Auth HTTP endpoints (e2e)', () => {
         password: 'LongPassword!123',
         passwordConfirmation: 'LongPassword!123',
       })
-      .expect(201)
-      .expect(({ body }) => expect(body.resendAvailableIn).toBe(60));
+      .expect(202)
+      .expect(({ body }) => expect(body.resendCooldownSeconds).toBe(60));
   });
 
   it('rejects unknown registration fields', async () => {

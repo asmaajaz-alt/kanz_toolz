@@ -8,6 +8,8 @@ import {
   OrderStatusHistoryEntity,
   QuoteItemEntity,
 } from './entities/orders.entities';
+import { OwnerDashboardController } from './owner-dashboard.controller';
+import { OwnerDashboardService } from './owner-dashboard.service';
 
 @Module({
   imports: [
@@ -20,5 +22,8 @@ import {
       OrderItemEntity,
     ]),
   ],
+  controllers: [OwnerDashboardController],
+  providers: [OwnerDashboardService],
+  exports: [OwnerDashboardService],
 })
 export class OrdersModule {}
