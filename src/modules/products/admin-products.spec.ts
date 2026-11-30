@@ -6,7 +6,6 @@ import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY, ROLES_KEY } from '../auth/auth.decorators';
 import { RolesGuard } from '../auth/auth.guards';
 import {
-  AdminProductRequestsController,
   AdminProductsController,
   AdminVariantsController,
   ProductsController,
@@ -80,9 +79,7 @@ describe('Admin product and variant management', () => {
     const service = new ProductsService(
       products as never,
       variants as never,
-      {} as never,
       categories as never,
-      {} as never,
     );
     return { service, products, variants, categories, product, inactiveProduct, variant, inactiveVariant, productBuilder, variantBuilder };
   }
@@ -252,12 +249,11 @@ describe('Admin product access', () => {
     return Object.values(metadata ?? {}).find((entry) => entry.data === parameterName)?.pipes ?? [];
   }
 
-  it('allows ADMIN and SUPER_ADMIN to manage and review products and variants', () => {
+  it('allows ADMIN and SUPER_ADMIN to manage products and variants', () => {
     const reflector = new Reflector();
     const guard = new RolesGuard(reflector);
     const controllers = [
       AdminProductsController,
-      AdminProductRequestsController,
       AdminVariantsController,
     ];
 
@@ -268,7 +264,6 @@ describe('Admin product access', () => {
       expect(() => guard.canActivate(context(controller, ['CLIENT']))).toThrow(ForbiddenException);
     }
     expect(reflector.get(PUBLIC_KEY, AdminProductsController.prototype.list)).toBeUndefined();
-    expect(reflector.get(PUBLIC_KEY, AdminProductRequestsController.prototype.review)).toBeUndefined();
     expect(reflector.get(PUBLIC_KEY, ProductsController.prototype.list)).toBe(true);
     expect(reflector.get(PUBLIC_KEY, ProductsController.prototype.getProduct)).toBe(true);
   });

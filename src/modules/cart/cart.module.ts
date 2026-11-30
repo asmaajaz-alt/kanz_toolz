@@ -1,5 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CategoryEntity } from '../categories/entities/categories.entities';
+import { DeliveryModule } from '../delivery/delivery.module';
+import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
+import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
+import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
+import { UnitEntity } from '../units/entities/units.entities';
+import { AddressEntity, UserEntity } from '../users/entities/users.entities';
+import { CartController } from './cart.controller';
+import { CartService } from './cart.service';
 import {
   CartEntity,
   CartLineEntity,
@@ -8,7 +17,22 @@ import {
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([CartEntity, CartLineEntity, CartLineItemEntity]),
+    TypeOrmModule.forFeature([
+      CartEntity,
+      CartLineEntity,
+      CartLineItemEntity,
+      UnitEntity,
+      ProductVariantEntity,
+      ProductEntity,
+      CategoryEntity,
+      InsurancePolicyEntity,
+      AddressEntity,
+      UserEntity,
+      TechnicianFeeSettingEntity,
+    ]),
+    DeliveryModule,
   ],
+  controllers: [CartController],
+  providers: [CartService],
 })
 export class CartModule {}

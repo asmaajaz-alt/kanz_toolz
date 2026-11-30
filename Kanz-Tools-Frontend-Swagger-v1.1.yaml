@@ -37,9 +37,9 @@ info:
     - Bearer JWT is required unless `security: []` is shown. `x-roles` is the role gate; ownership and task-assignment
     checks are additionally enforced by the server.
 
-    - Provider/Owner is a user capability, not a separate login role. Current owner APIs are `/units/mine` and
-    `/owner/earnings`; there is no individual owner-order API.
-    - `SUPER_ADMIN` manages Admin accounts; `ADMIN` manages Employee accounts and company operations.
+    - Provider/Owner is a user capability, not a separate login role. Current owner APIs include `/publication-requests`, `/units/mine`, and
+    `/owner/earnings`; there is no individual owner-order API. A publication request contains tool details only.
+    - `SUPER_ADMIN` manages Admin accounts; `ADMIN` manages Employee accounts and company operations. `ADMIN` and `SUPER_ADMIN` manage the catalog and review publication requests.
 
     - Request schemas reject unknown fields (`additionalProperties: false`).
 
@@ -1174,35 +1174,22 @@ paths:
 
 
         **الغرض:** عرض تفاصيل وحدة فعلية قابلة للاستئجار.'
-  /category-requests:
+  /publication-requests:
     post:
       tags:
       - Provider
-      summary: Provider submits a new category suggestion
-      operationId: createCategoryRequest
-      description: 'Provider can suggest a Category only. Provider cannot create Products or Variants.
-
-
-        ---
-
-
-        **الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** إرسال اقتراح تصنيف جديد عند عدم وجود تصنيف مناسب، أو متابعة الاقتراحات التي أرسلها المزوّد.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.'
+      summary: Submit a physical tool publication request
+      operationId: createPublicationRequest
+      description: A CLIENT submits tool details only. categoryId, productId, and variantId are rejected. Admin classifies the catalog during review. mediaIds refer to existing media rows.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CategoryRequestInput'
+              $ref: '#/components/schemas/PublicationRequestInput'
       responses:
         '201':
-          description: Suggestion submitted
+          description: Publication request submitted
           content:
             application/json:
               schema:
@@ -1211,35 +1198,40 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/CategoryRequest'
-          headers:
-            Location:
-              $ref: '#/components/headers/Location'
+                      $ref: '#/components/schemas/PublicationRequest'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
-        '409':
-          $ref: '#/components/responses/ConflictError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
       x-roles:
       - CLIENT
-      x-audience: Provider
+  /publication-requests/mine:
     get:
       tags:
       - Provider
-      summary: List my category suggestions
-      operationId: listMyCategoryRequests
+      summary: List the current client's publication requests
+      operationId: listMyPublicationRequests
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
       responses:
         '200':
-          description: My suggestions
+          description: Cursor page of the caller's publication requests
           content:
             application/json:
               schema:
@@ -1248,36 +1240,46 @@ paths:
                 - type: object
                   properties:
                     data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/CategoryRequest'
-                    meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
+                      $ref: '#/components/schemas/PublicationRequestPage'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
       x-roles:
       - CLIENT
-      x-audience: Provider
-      description: '**الجهة المستخدمة:** قسم إدارة أدوات ومعلومات المزوّد داخل حساب العميل.
-
-
-        **الغرض:** إرسال اقتراح تصنيف جديد عند عدم وجود تصنيف مناسب، أو متابعة الاقتراحات التي أرسلها المزوّد.
-
-
-        **شرط الوصول:** المستخدم يسجّل الدخول بحسابه العادي، ويجب أن يكون لديه Provider Profile مفعّل. Provider
-        ليس Role مستقلاً عن CLIENT.'
+  /publication-requests/mine/{requestId}:
+    get:
+      tags:
+      - Provider
+      summary: Get one of the current client's publication requests
+      operationId: getMyPublicationRequest
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Publication request owned by the caller
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PublicationRequest'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+      x-roles:
+      - CLIENT
   /provider/tools:
     get:
       tags:
@@ -1844,22 +1846,31 @@ paths:
 
 
         **الغرض:** تعديل بيانات Variant تابع لمنتج موجود.'
-  /admin/category-requests:
+  /admin/publication-requests:
     get:
       tags:
       - Admin
-      summary: List category suggestions
-      operationId: adminListCategoryRequests
+      summary: List publication requests
+      operationId: adminListPublicationRequests
       parameters:
       - name: status
         in: query
         schema:
-          $ref: '#/components/schemas/CategoryRequestStatus'
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PerPage'
+          $ref: '#/components/schemas/PublicationRequestStatus'
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
       responses:
         '200':
-          description: Category suggestions
+          description: Cursor page of publication requests
           content:
             application/json:
               schema:
@@ -1868,48 +1879,32 @@ paths:
                 - type: object
                   properties:
                     data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/CategoryRequest'
-                    meta:
-                      $ref: '#/components/schemas/PageMeta'
-                  required:
-                  - data
-                  - meta
+                      $ref: '#/components/schemas/PublicationRequestPage'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
       x-roles:
       - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** عرض اقتراحات التصنيفات المقدمة من المزوّدين لمراجعتها.'
-  /admin/category-requests/{requestId}/decision:
-    post:
+      - SUPER_ADMIN
+  /admin/publication-requests/{requestId}:
+    get:
       tags:
       - Admin
-      summary: Approve or reject a category suggestion
-      operationId: decideCategoryRequest
+      summary: Get a publication request
+      operationId: adminGetPublicationRequest
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      requestBody:
+      - name: requestId
+        in: path
         required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CategoryRequestDecision'
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Decision recorded
+          description: Publication request
           content:
             application/json:
               schema:
@@ -1918,9 +1913,48 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/CategoryRequest'
-        '400':
-          $ref: '#/components/responses/BadRequestError'
+                      $ref: '#/components/schemas/PublicationRequest'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - ADMIN
+      - SUPER_ADMIN
+  /admin/publication-requests/{requestId}/review:
+    patch:
+      tags:
+      - Admin
+      summary: Approve or reject a publication request
+      operationId: reviewPublicationRequest
+      description: Approval selects or creates a Category, a Product in that Category, and a Variant of that Product, then creates exactly one PROVIDER_OWNED unit. The unit is APPROVED and PENDING_SHIPMENT and is not publicly available until company receipt. Rejection creates no unit and does not change the catalog. A repeated review returns 409.
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicationRequestReview'
+      responses:
+        '200':
+          description: Review recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PublicationRequest'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -1931,17 +1965,9 @@ paths:
           $ref: '#/components/responses/ConflictError'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
       x-roles:
       - ADMIN
-      x-audience: Admin
-      description: '**الجهة المستخدمة:** لوحة الإدارة.
-
-
-        **الغرض:** اتخاذ قرار قبول أو رفض اقتراح تصنيف.'
+      - SUPER_ADMIN
   /admin/packages:
     get:
       tags:
@@ -2184,157 +2210,6 @@ paths:
 
 
         **الغرض:** عرض الباقات المنشورة والمتاحة للعميل أو تفاصيل باقة قبل إضافتها إلى السلة.'
-  /cart:
-    get:
-      tags:
-      - Client
-      summary: Get current cart
-      operationId: getCart
-      responses:
-        '200':
-          description: Current cart
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Cart'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-audience: Client
-      x-roles:
-      - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** عرض سلة المستخدم الحالية ومحتوياتها.'
-  /cart/lines:
-    post:
-      tags:
-      - Client
-      summary: Add a package line to cart
-      operationId: addCartLine
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CartLineInput'
-      responses:
-        '201':
-          description: Cart line added
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Cart'
-          headers:
-            Location:
-              $ref: '#/components/headers/Location'
-        '400':
-          $ref: '#/components/responses/BadRequestError'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-audience: Client
-      x-roles:
-      - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** إضافة Package إلى السلة كسطر جديد.'
-  /cart/lines/{lineId}:
-    parameters:
-    - $ref: '#/components/parameters/CartLineId'
-    patch:
-      tags:
-      - Client
-      summary: Update a cart line
-      operationId: updateCartLine
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CartLineUpdate'
-      responses:
-        '200':
-          description: Cart updated
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/SuccessEnvelope'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Cart'
-        '400':
-          $ref: '#/components/responses/BadRequestError'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '404':
-          $ref: '#/components/responses/NotFoundError'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-audience: Client
-      x-roles:
-      - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** تعديل بيانات سطر موجود في السلة.'
-    delete:
-      tags:
-      - Client
-      summary: Remove a package line from cart
-      operationId: removeCartLine
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-        '403':
-          $ref: '#/components/responses/ForbiddenError'
-        '404':
-          $ref: '#/components/responses/NotFoundError'
-        '429':
-          $ref: '#/components/responses/RateLimitError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-      x-audience: Client
-      x-roles:
-      - CLIENT
-      description: '**الجهة المستخدمة:** واجهة العميل.
-
-
-        **الغرض:** إزالة Package من السلة.'
   /availability:
     post:
       tags:
@@ -2378,6 +2253,178 @@ paths:
 
 
         **الغرض:** التحقق من توفر الوحدات المطلوبة خلال فترة الإيجار قبل متابعة إتمام الطلب.'
+  /cart:
+    get:
+      tags:
+      - Client
+      summary: Get the current client cart
+      operationId: getCart
+      description: Returns the caller's active cart and display prices. Prices are estimates; checkout will snapshot them later. An active cart is created when the caller does not have one.
+      responses:
+        '200':
+          description: Active cart
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Cart'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+      x-roles:
+      - CLIENT
+    patch:
+      tags:
+      - Client
+      summary: Update the cart technician request
+      operationId: updateCartTechnician
+      description: Stores at most one technician request on the earliest cart line. The displayed fee comes from the active technician fee setting and is null when none exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartTechnicianInput'
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+  /cart/items:
+    post:
+      tags:
+      - Client
+      summary: Add a selected physical unit
+      operationId: addCartItem
+      description: The client sends the physical unit and rental period. The server copies the variant, forces quantity to 1, checks eligibility and half-open availability, and does not insert a booking block. Client prices, totals, and quantities are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartItemInput'
+      responses:
+        '201':
+          description: Cart after the unit is added
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+  /cart/items/{itemId}:
+    patch:
+      tags:
+      - Client
+      summary: Update a cart item
+      operationId: updateCartItem
+      description: Updates the rental period and/or a delivery address owned by the caller. Availability is checked again. Another client's item is indistinguishable from a missing item.
+      parameters:
+      - $ref: '#/components/parameters/CartItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartItemUpdate'
+      responses:
+        '200':
+          description: Cart after the item is updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      x-roles:
+      - CLIENT
+    delete:
+      tags:
+      - Client
+      summary: Remove a cart item
+      operationId: removeCartItem
+      parameters:
+      - $ref: '#/components/parameters/CartItemId'
+      responses:
+        '200':
+          description: Item removed
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - deleted
+                      properties:
+                        deleted:
+                          type: boolean
+                          const: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+      x-roles:
+      - CLIENT
   /checkout/quote:
     post:
       tags:
@@ -4986,6 +5033,13 @@ components:
       schema:
         type: string
         format: uuid
+    CartItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CategoryId:
       name: categoryId
       in: path
@@ -5238,6 +5292,196 @@ components:
     NoContent:
       description: Done; no content
   schemas:
+    CartItemInput:
+      type: object
+      additionalProperties: false
+      required:
+      - unitId
+      - rentalStart
+      - rentalEnd
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        rentalStart:
+          type: string
+          format: date-time
+        rentalEnd:
+          type: string
+          format: date-time
+    CartItemUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        rentalStart:
+          type: string
+          format: date-time
+        rentalEnd:
+          type: string
+          format: date-time
+        deliveryAddressId:
+          type: string
+          format: uuid
+    CartTechnicianInput:
+      type: object
+      additionalProperties: false
+      required:
+      - technicianRequested
+      properties:
+        technicianRequested:
+          type: boolean
+        technicianStart:
+          type: string
+          format: date-time
+        technicianEnd:
+          type: string
+          format: date-time
+    Cart:
+      type: object
+      required:
+      - id
+      - status
+      - technician
+      - items
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: ACTIVE
+        technician:
+          type: object
+          required:
+          - requested
+          - start
+          - end
+          - fee
+          properties:
+            requested:
+              type: boolean
+            start:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            end:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            fee:
+              type:
+              - string
+              - 'null'
+              description: Active technician fee when requested. Null when no active fee exists or a technician was not requested.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+    CartItem:
+      type: object
+      required:
+      - id
+      - quantity
+      - unit
+      - rentalStart
+      - rentalEnd
+      - billableDays
+      - estimatedRentalTotal
+      - insuranceAmount
+      - deliveryAddressId
+      - deliveryZone
+      properties:
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          const: 1
+        unit:
+          type: object
+          required:
+          - id
+          - variantId
+          - title
+          - conditionGrade
+          - dailyRentalPrice
+          - provider
+          properties:
+            id:
+              type: string
+              format: uuid
+            variantId:
+              type: string
+              format: uuid
+            title:
+              type:
+              - string
+              - 'null'
+            conditionGrade:
+              type:
+              - string
+              - 'null'
+            dailyRentalPrice:
+              type:
+              - string
+              - 'null'
+            provider:
+              type:
+              - object
+              - 'null'
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                fullName:
+                  type: string
+                businessName:
+                  type:
+                  - string
+                  - 'null'
+        rentalStart:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rentalEnd:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        billableDays:
+          type:
+          - integer
+          - 'null'
+        estimatedRentalTotal:
+          type:
+          - string
+          - 'null'
+          description: Display estimate of daily rental price multiplied by billable 24-hour periods. Not a checkout snapshot.
+        insuranceAmount:
+          type:
+          - string
+          - 'null'
+          description: Active variant insurance amount. Null when no active policy exists.
+        deliveryAddressId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        deliveryZone:
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            fee:
+              type: string
     SuccessEnvelope:
       type: object
       required:
@@ -5653,65 +5897,199 @@ components:
         isActive:
           type: boolean
       additionalProperties: false
-    CategoryRequestInput:
-      type: object
-      required:
-      - name
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 120
-        description:
-          type: string
-          maxLength: 1000
-      additionalProperties: false
-    CategoryRequestStatus:
+    PublicationRequestStatus:
       type: string
       enum:
       - PENDING
       - APPROVED
       - REJECTED
-    CategoryRequest:
+    PublicationRequestInput:
       type: object
+      required:
+      - title
+      - rentalPrice
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        conditionGrade:
+          $ref: '#/components/schemas/ConditionGrade'
+        specifications:
+          type: object
+          additionalProperties: true
+        rentalPrice:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 9999999999.99
+        mediaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      additionalProperties: false
+    PublicationRequest:
+      type: object
+      required:
+      - id
+      - requestedBy
+      - title
+      - rentalPrice
+      - status
+      - mediaIds
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        conditionGrade:
+          anyOf:
+          - $ref: '#/components/schemas/ConditionGrade'
+          - type: 'null'
+        specifications:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        rentalPrice:
+          type: string
+          description: Decimal string with two fraction digits.
+        status:
+          $ref: '#/components/schemas/PublicationRequestStatus'
+        reviewedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reviewedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectionReason:
+          type:
+          - string
+          - 'null'
+        unitId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        mediaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PublicationRequestPage:
+      type: object
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicationRequest'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    CategoryDecision:
+      type: object
+      description: Send id to select an existing active category, or name to create one. Do not send both.
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+          minLength: 2
+          maxLength: 150
         description:
-          type:
-          - string
-          - 'null'
-        status:
-          $ref: '#/components/schemas/CategoryRequestStatus'
-        rejectionReason:
-          type:
-          - string
-          - 'null'
-        createdAt:
           type: string
-          format: date-time
-        reviewedAt:
+          maxLength: 5000
+      additionalProperties: false
+    ProductDecision:
+      type: object
+      description: Send id to select an existing active product in the chosen category, or name to create one. Do not send both.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        brand:
+          type: string
+          maxLength: 100
+        safetyInstructions:
+          type: string
+          maxLength: 5000
+      additionalProperties: false
+    VariantDecision:
+      type: object
+      description: Send id to select an existing active variant of the chosen product, or name to create one. Do not send both.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sku:
           type:
           - string
           - 'null'
-          format: date-time
-    CategoryRequestDecision:
+        specifications:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+      additionalProperties: false
+    PublicationRequestReview:
       type: object
+      description: category, product, and variant are required when status is APPROVED. The product must belong to the category, and the variant must belong to the product.
       required:
-      - decision
+      - status
       properties:
-        decision:
+        status:
           type: string
           enum:
-          - APPROVE
-          - REJECT
+          - APPROVED
+          - REJECTED
         rejectionReason:
           type: string
-          description: Required when decision is REJECT.
-          maxLength: 255
+          maxLength: 2000
+        category:
+          $ref: '#/components/schemas/CategoryDecision'
+        product:
+          $ref: '#/components/schemas/ProductDecision'
+        variant:
+          $ref: '#/components/schemas/VariantDecision'
       additionalProperties: false
     Product:
       type: object
@@ -6046,16 +6424,6 @@ components:
           id:
             type: string
             format: uuid
-    Cart:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        lines:
-          type: array
-          items:
-            $ref: '#/components/schemas/CartLine'
     CartLineInput:
       type: object
       required:

@@ -489,7 +489,7 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(429);
   }, 120000);
 
-  it('supports Admin-approved owner catalog requests and owner-scoped listings', async () => {
+  it('supports owner unit submission, review, shipment, and owner-scoped listings', async () => {
     const password = 'OwnerFlow!12345';
     const ownerPhone = `+9632${String(Date.now()).slice(-8)}`;
     await request(app.getHttpServer())
@@ -544,40 +544,27 @@ describe('Phase 2 database-backed authentication (e2e)', () => {
       .expect(201);
     const adminToken = adminLogin.body.data.accessToken as string;
 
-    const categoryRequest = await request(app.getHttpServer())
-      .post('/api/v1/categories/requests')
-      .set('Authorization', `Bearer ${ownerToken}`)
+    const category = await request(app.getHttpServer())
+      .post('/api/v1/admin/categories')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ name: 'Owner Tools Category', description: 'Tools for rental' })
       .expect(201);
-    await request(app.getHttpServer())
-      .patch(`/api/v1/admin/categories/requests/${categoryRequest.body.data.id}/review`)
+    const product = await request(app.getHttpServer())
+      .post('/api/v1/admin/products')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'APPROVED' })
-      .expect(200);
-    const categoryId = categoryRequest.body.data.approvedCategoryId ??
-      (await dataSource.query(
-        'SELECT approved_category_id AS id FROM category_requests WHERE id = $1',
-        [categoryRequest.body.data.id],
-      ) as Array<{ id: string }>)[0].id;
-
-    const productRequest = await request(app.getHttpServer())
-      .post('/api/v1/products/requests')
-      .set('Authorization', `Bearer ${ownerToken}`)
       .send({
-        categoryId,
+        categoryId: category.body.data.id,
         name: 'Portable Drill',
         description: 'Cordless tool',
         brand: 'Kanz',
-        variantName: '18V',
-        specifications: { voltage: '18V' },
       })
       .expect(201);
-    const approvedProductRequest = await request(app.getHttpServer())
-      .patch(`/api/v1/admin/products/requests/${productRequest.body.data.id}/review`)
+    const variant = await request(app.getHttpServer())
+      .post(`/api/v1/admin/products/${product.body.data.id}/variants`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'APPROVED' })
-      .expect(200);
-    const variantId = approvedProductRequest.body.data.approvedVariantId as string;
+      .send({ name: '18V', specifications: { voltage: '18V' } })
+      .expect(201);
+    const variantId = variant.body.data.id as string;
 
     const unit = await request(app.getHttpServer())
       .post('/api/v1/units')

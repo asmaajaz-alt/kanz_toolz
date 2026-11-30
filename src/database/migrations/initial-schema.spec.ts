@@ -72,9 +72,11 @@ describe('initial schema', () => {
     );
     const source = entitySource();
     expect(tables.length).toBeGreaterThan(40);
-    for (const table of tables.filter((name) => name !== 'providers')) {
+    const removedByLaterMigrations = ['providers', 'category_requests'];
+    for (const table of tables.filter((name) => !removedByLaterMigrations.includes(name))) {
       expect(source).toContain(`name: '${table}'`);
     }
     expect(source).not.toContain("name: 'providers'");
+    expect(source).not.toContain("name: 'category_requests'");
   });
 });

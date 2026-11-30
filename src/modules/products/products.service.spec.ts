@@ -65,9 +65,7 @@ describe('ProductsService public catalog', () => {
     const service = new ProductsService(
       products as never,
       variants as never,
-      {} as never,
       categories as never,
-      {} as never,
     );
     return { service, products, variants, categories, builder };
   }

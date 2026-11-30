@@ -7,7 +7,17 @@ import {
   UnitPriceHistoryEntity,
 } from './entities/units.entities';
 import { CategoryEntity } from '../categories/entities/categories.entities';
+import { MediaEntity } from '../media/entities/media.entity';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
+import {
+  PublicationRequestEntity,
+  PublicationRequestMediaEntity,
+} from './entities/publication-request.entity';
+import {
+  AdminPublicationRequestsController,
+  PublicationRequestsController,
+} from './publication-requests.controller';
+import { PublicationRequestsService } from './publication-requests.service';
 import { UnitsController, AdminUnitsController } from './units.controller';
 import { UnitsService } from './units.service';
 
@@ -21,10 +31,18 @@ import { UnitsService } from './units.service';
       ProductEntity,
       ProductVariantEntity,
       CategoryEntity,
+      MediaEntity,
+      PublicationRequestEntity,
+      PublicationRequestMediaEntity,
     ]),
   ],
-  controllers: [UnitsController, AdminUnitsController],
-  providers: [UnitsService],
+  controllers: [
+    UnitsController,
+    AdminUnitsController,
+    PublicationRequestsController,
+    AdminPublicationRequestsController,
+  ],
+  providers: [UnitsService, PublicationRequestsService],
   exports: [UnitsService],
 })
 export class UnitsModule {}

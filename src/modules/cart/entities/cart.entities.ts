@@ -66,10 +66,10 @@ export class CartLineItemEntity {
   @Column({ name: 'variant_id', type: 'uuid' })
   variantId!: string;
 
-  @Column({ name: 'unit_id', type: 'uuid', nullable: true })
-  unitId!: string | null;
+  @Column({ name: 'unit_id', type: 'uuid' })
+  unitId!: string;
 
-  @Column({ type: 'int' })
+  @Column({ type: 'int', default: 1 })
   quantity!: number;
 
   @Column({ name: 'created_at', type: 'timestamptz' })

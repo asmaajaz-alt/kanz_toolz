@@ -111,9 +111,9 @@ The catalog hierarchy is:
 
 `Category → Product → Product Variant → Physical Units`
 
-- Providers select existing Categories when registering their equipment.
-- If a required Category does not exist, the Provider submits a Category suggestion or product/category request.
-- Admin reviews and approves or rejects the request.
+- A Provider submits a publication request with the physical tool's details only.
+- The Provider does not select, suggest, or create catalog entries.
+- Admin reviews the request, selects or creates the Category, Product, and Variant, and approves or rejects it.
 
 ## 3.2 Product ownership
 
@@ -135,12 +135,12 @@ The Company manages the operational inventory regardless of who originally owns 
 The Provider workflow is:
 
 1. Provider registers their profile.
-2. Provider submits products and their physical units.
-3. Provider selects existing Categories and Product Variants where available.
-4. Provider submits the required product information, photos, and rental price information.
-5. Admin reviews the submission.
-6. Admin approves or rejects the submission.
-7. If rejected, the Provider receives a notification.
+2. Provider submits a publication request containing the physical tool's title, description, condition, specifications, rental price, and existing image references.
+3. Provider does not select or create Categories, Products, or Variants.
+4. Admin reviews the submission and selects or creates the Category, Product, and Variant.
+5. Admin approves or rejects the submission.
+6. Approval creates one provider-owned unit linked to the chosen variant. Rejection creates no unit and does not change the catalog.
+7. Rejection stores an optional reason. No catalog row or unit is created.
 8. If approved, the Company arranges shipping of the physical products from the Provider to the Company's designated receiving location.
 9. Admin records physical receipt and acceptance.
 10. The Company records the received units and their condition.
@@ -663,11 +663,11 @@ Module ownership:
 - Users: users and addresses.
 - Admins: Admin account lifecycle and administrative account management.
 - Employees: employee records and soft-deletion information.
-- Categories: categories and category requests.
+- Categories: categories.
 - Products: products, variants, and their media links.
 - Media: uploaded files.
 - Owner capability: business/profile and legacy payout details are stored on `users`; no separate Provider table or login role exists.
-- Units: physical units, unit media, ownership/source classification, receiving status, price history, and price-review requests.
+- Units: physical units, unit media, publication requests, ownership/source classification, receiving status, price history, and price-review requests.
 - Packages: curated and custom package definitions.
 - Cart: carts, lines, and line items. One active cart per user. At most one technician request per cart.
 - Orders: quotes, quote items, orders, lines, items, and order-status history.

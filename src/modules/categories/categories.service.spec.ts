@@ -33,11 +33,7 @@ describe('CategoriesService public catalog', () => {
       createQueryBuilder: jest.fn().mockReturnValue(builder),
       findOne: jest.fn().mockResolvedValue(category),
     };
-    const service = new CategoriesService(
-      categories as never,
-      {} as never,
-      {} as never,
-    );
+    const service = new CategoriesService(categories as never);
     return { service, categories, builder };
   }
 

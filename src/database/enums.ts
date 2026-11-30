@@ -12,7 +12,6 @@ export const operationalStatuses = [
   'UNAVAILABLE',
   'RETIRED',
 ] as const;
-export const categoryRequestStatuses = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export const packageTypes = ['CURATED', 'CUSTOM'] as const;
 export const cartStatuses = ['ACTIVE', 'CHECKED_OUT', 'ABANDONED'] as const;
 export const quoteStatuses = [

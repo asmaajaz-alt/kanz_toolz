@@ -4,14 +4,8 @@ import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/com
 import { RequestMethod } from '@nestjs/common/enums/request-method.enum';
 import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY } from '../auth/auth.decorators';
-import {
-  AdminCategoryRequestsController,
-  CategoriesController,
-} from '../categories/categories.controller';
-import {
-  AdminProductRequestsController,
-  ProductsController,
-} from './products.controller';
+import { CategoriesController } from '../categories/categories.controller';
+import { ProductsController } from './products.controller';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -47,25 +41,10 @@ describe('Public catalog access', () => {
       .toBe(':categoryId');
   });
 
-  it('keeps request and review workflows authenticated', () => {
-    expect(isPublic(CategoriesController.prototype.listOwnRequests)).toBe(false);
-    expect(isPublic(CategoriesController.prototype.createRequest)).toBe(false);
-    expect(isPublic(CategoriesController.prototype.getOwnRequest)).toBe(false);
-    expect(isPublic(ProductsController.prototype.listOwnRequests)).toBe(false);
-    expect(isPublic(ProductsController.prototype.createRequest)).toBe(false);
-    expect(isPublic(ProductsController.prototype.getOwnRequest)).toBe(false);
-    expect(isPublic(AdminCategoryRequestsController.prototype.list)).toBe(false);
-    expect(isPublic(AdminCategoryRequestsController.prototype.review)).toBe(false);
-    expect(isPublic(AdminProductRequestsController.prototype.list)).toBe(false);
-    expect(isPublic(AdminProductRequestsController.prototype.review)).toBe(false);
-  });
-
   it('validates public category and product identifiers as UUIDs', () => {
     expect(pipesFor(CategoriesController, 'getCategory', 'categoryId')).toEqual([ParseUUIDPipe]);
     expect(pipesFor(ProductsController, 'getProduct', 'productId')).toEqual([ParseUUIDPipe]);
     expect(pipesFor(ProductsController, 'list', 'categoryId')[0]).toBeInstanceOf(ParseUUIDPipe);
-    expect(pipesFor(CategoriesController, 'getOwnRequest', 'requestId')).toEqual([]);
-    expect(pipesFor(ProductsController, 'getOwnRequest', 'requestId')).toEqual([]);
   });
 
   it('rejects an invalid public identifier and allows an omitted category filter', async () => {

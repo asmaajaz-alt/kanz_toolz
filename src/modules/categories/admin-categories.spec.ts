@@ -6,11 +6,7 @@ import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY, ROLES_KEY } from '../auth/auth.decorators';
 import { RolesGuard } from '../auth/auth.guards';
 import { ProductsService } from '../products/products.service';
-import {
-  AdminCategoriesController,
-  AdminCategoryRequestsController,
-  CategoriesController,
-} from './categories.controller';
+import { AdminCategoriesController, CategoriesController } from './categories.controller';
 import { AdminAccountsController } from '../admin/admin-accounts.controller';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
@@ -72,7 +68,7 @@ describe('Admin category management', () => {
       save: jest.fn(async (value: typeof active) => value),
       findOne: jest.fn().mockResolvedValue(null),
     };
-    const service = new CategoriesService(categories as never, {} as never, {} as never);
+    const service = new CategoriesService(categories as never);
     return { service, categories, builder, active, inactive };
   }
 
@@ -144,9 +140,7 @@ describe('Admin category management', () => {
     const productsService = new ProductsService(
       products as never,
       variants as never,
-      {} as never,
       { findOne: jest.fn() } as never,
-      {} as never,
     );
 
     const page = await productsService.listProducts({ pageSize: 25 });
@@ -210,10 +204,10 @@ describe('Admin category management', () => {
 describe('Admin category access', () => {
   const catalogRoles = ['ADMIN', 'SUPER_ADMIN'];
 
-  function context(controller: new (...args: never[]) => { update?: unknown; review?: unknown; list?: unknown }, roles: string[]) {
+  function context(controller: new (...args: never[]) => { update?: unknown; list?: unknown }, roles: string[]) {
     const prototype = controller.prototype;
     return {
-      getHandler: () => prototype.update ?? prototype.review ?? prototype.list,
+      getHandler: () => prototype.update ?? prototype.list,
       getClass: () => controller,
       switchToHttp: () => ({
         getRequest: () => ({ user: { sub: 'user-1', roles, permissions: [] } }),
@@ -221,19 +215,15 @@ describe('Admin category access', () => {
     } as never;
   }
 
-  it('allows ADMIN and SUPER_ADMIN to manage and review categories', () => {
+  it('allows ADMIN and SUPER_ADMIN to manage categories', () => {
     const reflector = new Reflector();
     const guard = new RolesGuard(reflector);
-    const controllers = [AdminCategoriesController, AdminCategoryRequestsController];
 
-    for (const controller of controllers) {
-      expect(reflector.get(ROLES_KEY, controller)).toEqual(catalogRoles);
-      expect(guard.canActivate(context(controller, ['ADMIN']))).toBe(true);
-      expect(guard.canActivate(context(controller, ['SUPER_ADMIN']))).toBe(true);
-      expect(() => guard.canActivate(context(controller, ['CLIENT']))).toThrow(ForbiddenException);
-    }
+    expect(reflector.get(ROLES_KEY, AdminCategoriesController)).toEqual(catalogRoles);
+    expect(guard.canActivate(context(AdminCategoriesController, ['ADMIN']))).toBe(true);
+    expect(guard.canActivate(context(AdminCategoriesController, ['SUPER_ADMIN']))).toBe(true);
+    expect(() => guard.canActivate(context(AdminCategoriesController, ['CLIENT']))).toThrow(ForbiddenException);
     expect(reflector.get(PUBLIC_KEY, AdminCategoriesController.prototype.list)).toBeUndefined();
-    expect(reflector.get(PUBLIC_KEY, AdminCategoryRequestsController.prototype.review)).toBeUndefined();
     expect(reflector.get(PUBLIC_KEY, CategoriesController.prototype.list)).toBe(true);
     expect(reflector.get(PUBLIC_KEY, CategoriesController.prototype.getCategory)).toBe(true);
     expect(reflector.get(ROLES_KEY, AdminAccountsController)).toEqual(['SUPER_ADMIN']);
