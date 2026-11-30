@@ -1,0 +1,2127 @@
+openapi: 3.1.0
+paths:
+  /api/v1/admin/admins:
+    get:
+      description: Requires SUPER_ADMIN and admin.accounts.manage. Search matches name or phone. Results are
+        ordered by ascending ID.
+      operationId: AdminController_listAdmins_v1
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          description: Opaque nextCursor from an earlier response with the same filters.
+          schema:
+            maxLength: 128
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: search
+          required: false
+          in: query
+          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
+          schema:
+            maxLength: 120
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - SUSPENDED
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AdminAccountView"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List Admin accounts
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    post:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_createAdmin_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: Password exceeds the bcrypt byte limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: Required role configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Create an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+  /api/v1/admin/admins/{id}:
+    get:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_getAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    patch:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_updateAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Update an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    delete:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_deleteAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: Completed successfully
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Soft-delete an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+  /api/v1/admin/employees:
+    get:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage. Search matches employee code or
+        job title. Results are ordered by ascending ID.
+      operationId: AdminController_listEmployees_v1
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          description: Opaque nextCursor from an earlier response with the same filters.
+          schema:
+            maxLength: 128
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: search
+          required: false
+          in: query
+          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
+          schema:
+            maxLength: 120
+            type: string
+        - name: isActive
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: jobTitle
+          required: false
+          in: query
+          description: Trimmed, case-insensitive exact match.
+          schema:
+            maxLength: 100
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/EmployeeView"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List employees
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    post:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_createEmployee_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: Required role configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Link a user as an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+  /api/v1/admin/employees/{id}:
+    get:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_getEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    patch:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_updateEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: Required role configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Update an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    delete:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_deactivateEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: Completed successfully
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Deactivate an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+  /api/v1/auth/register:
+    post:
+      operationId: AuthController_register_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OtpIssuance"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: PHONE_ALREADY_REGISTERED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: PASSWORD_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE, OTP_DELIVERY_FAILED or SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Create an unverified Client account, then submit its registration OTP.
+      security: []
+  /api/v1/auth/verify-otp:
+    post:
+      operationId: AuthController_verifyOtp_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpSubmission"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SessionPair"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: OTP_INVALID, OTP_EXPIRED or OTP_ATTEMPTS_EXCEEDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE or SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Consume a registration OTP for an active account and start a session.
+      security: []
+  /api/v1/auth/resend-otp:
+    post:
+      operationId: AuthController_resendOtp_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OtpIssuance"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE, OTP_DELIVERY_FAILED or SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Request another registration or password-recovery OTP. Cooldown may suppress delivery.
+      security: []
+  /api/v1/auth/login:
+    post:
+      operationId: AuthController_login_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SessionPair"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: PHONE_NOT_VERIFIED or ACCOUNT_DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE or SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Authenticate an active account with a verified phone and the current password.
+      security: []
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: AuthController_forgotPassword_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhoneSubmission"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OtpIssuance"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Request a recovery OTP. The generic response does not confirm account eligibility or delivery.
+      security: []
+  /api/v1/auth/forgot-password/verify-otp:
+    post:
+      operationId: AuthController_verifyPasswordResetOtp_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpSubmission"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ResetGrant"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: OTP_INVALID, OTP_EXPIRED or OTP_ATTEMPTS_EXCEEDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Consume a recovery OTP for an active account and issue an expiring reset grant.
+      security: []
+  /api/v1/auth/reset-password:
+    post:
+      operationId: AuthController_resetPassword_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PasswordResetResult"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: PASSWORD_MISMATCH or RESET_TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: AUTH_RATE_LIMIT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Consume a live reset grant, change the password, and revoke refresh sessions.
+      security: []
+  /api/v1/auth/refresh-token:
+    post:
+      operationId: AuthController_refresh_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SessionPair"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: REFRESH_TOKEN_INVALID, REFRESH_TOKEN_EXPIRED, REFRESH_TOKEN_REUSE or ACCOUNT_DISABLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Authentication
+      summary: Rotate an opaque refresh token. Reuse of an unexpired revoked token revokes its family.
+      security: []
+  /api/v1/auth/logout:
+    post:
+      operationId: AuthController_logout_v1
+      parameters: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutBody"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/LogoutResult"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Authentication
+      summary: Revoke the refresh family selected by an owned live credential. An omitted or ineligible
+        credential is a no-op.
+  /api/v1/account/me:
+    get:
+      operationId: AccountController_me_v1
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountProfile"
+                required:
+                  - data
+                additionalProperties: false
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Account
+      summary: Read the authenticated account and any linked Provider ID.
+    patch:
+      operationId: AccountController_updateProfile_v1
+      parameters: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfilePatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountProfile"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Account
+      summary: Update the current account name. Omitted or null fullName leaves the name unchanged.
+  /api/v1/account/addresses:
+    get:
+      operationId: AccountController_listAddresses_v1
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AddressRecord"
+                required:
+                  - data
+                additionalProperties: false
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Addresses
+      summary: Return all addresses owned by the authenticated account.
+    post:
+      operationId: AccountController_createAddress_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressCreate"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AddressRecord"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Addresses
+      summary: Create an address owned by the current account. Setting isDefault clears its previous default.
+  /api/v1/account/addresses/{addressId}:
+    patch:
+      operationId: AccountController_updateAddress_v1
+      parameters:
+        - in: path
+          name: addressId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressPatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AddressRecord"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Addresses
+      summary: Patch an owned address. An unknown or foreign UUID returns 403.
+    delete:
+      operationId: AccountController_deleteAddress_v1
+      parameters:
+        - in: path
+          name: addressId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: "null"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Addresses
+      summary: Delete an owned address without selecting a replacement default.
+  /api/v1/health:
+    get:
+      operationId: HealthController_check_v1
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/HealthStatus"
+                required:
+                  - data
+                additionalProperties: false
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: SERVICE_UNAVAILABLE with PostgreSQL and Redis states
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      tags:
+        - Health
+      summary: Check PostgreSQL and Redis connectivity.
+      security: []
+info:
+  title: Kanz Tools Working API
+  description: Registered Kanz Tools HTTP API operations
+  version: 1.1.0
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    AdminAccountView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - SUSPENDED
+        phoneVerifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - id
+        - fullName
+        - phone
+        - status
+        - phoneVerifiedAt
+    EmployeeView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        jobTitle:
+          type:
+            - string
+            - "null"
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - employeeCode
+        - jobTitle
+        - isActive
+        - createdAt
+        - updatedAt
+    CreateAdminRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 12
+          maxLength: 72
+          description: Must fit within 72 UTF-8 bytes.
+      required:
+        - fullName
+        - phone
+        - password
+      additionalProperties: false
+    UpdateAdminRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - SUSPENDED
+      additionalProperties: false
+    CreateEmployeeRequest:
+      type: object
+      properties:
+        jobTitle:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 100
+        isActive:
+          type: boolean
+        userId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Stored verbatim and case-sensitive.
+      required:
+        - userId
+        - employeeCode
+      additionalProperties: false
+    UpdateEmployeeRequest:
+      type: object
+      properties:
+        jobTitle:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 100
+        isActive:
+          type: boolean
+        employeeCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Stored verbatim and case-sensitive.
+      additionalProperties: false
+    RegisterRequest:
+      type: object
+      properties: {}
+    VerifyOtpRequest:
+      type: object
+      properties: {}
+    ResendOtpRequest:
+      type: object
+      properties: {}
+    LoginRequest:
+      type: object
+      properties: {}
+    PhoneRequest:
+      type: object
+      properties: {}
+    ResetPasswordRequest:
+      type: object
+      properties: {}
+    RefreshTokenRequest:
+      type: object
+      properties: {}
+    LogoutRequest:
+      type: object
+      properties: {}
+    UpdateProfileRequest:
+      type: object
+      properties: {}
+    AddressInput:
+      type: object
+      properties: {}
+    UpdateAddressRequest:
+      type: object
+      properties: {}
+    WorkingApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details: {}
+          required:
+            - code
+            - message
+            - details
+          additionalProperties: false
+      required:
+        - error
+      additionalProperties: false
+    OtpSubmission:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+        otp:
+          type: string
+          pattern: ^\d{6}$
+          writeOnly: true
+      required:
+        - phone
+        - otp
+      additionalProperties: false
+    PhoneSubmission:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+      required:
+        - phone
+      additionalProperties: false
+    RegisterBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        password:
+          type: string
+          minLength: 12
+          maxLength: 72
+          writeOnly: true
+          description: At most 72 UTF-8 bytes.
+        passwordConfirmation:
+          type: string
+          minLength: 12
+          maxLength: 72
+          writeOnly: true
+          description: At most 72 UTF-8 bytes.
+      required:
+        - phone
+        - fullName
+        - password
+        - passwordConfirmation
+      additionalProperties: false
+    LoginBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          writeOnly: true
+      required:
+        - phone
+        - password
+      additionalProperties: false
+    ResendBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+        purpose:
+          type: string
+          enum:
+            - REGISTER
+            - PASSWORD_RESET
+      required:
+        - phone
+        - purpose
+      additionalProperties: false
+    RefreshBody:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{64}$
+          writeOnly: true
+      required:
+        - refreshToken
+      additionalProperties: false
+    ResetPasswordBody:
+      type: object
+      properties:
+        resetToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{64}$
+          writeOnly: true
+        password:
+          type: string
+          minLength: 12
+          maxLength: 72
+          writeOnly: true
+          description: At most 72 UTF-8 bytes.
+        passwordConfirmation:
+          type: string
+          minLength: 12
+          maxLength: 72
+          writeOnly: true
+          description: At most 72 UTF-8 bytes.
+      required:
+        - resetToken
+        - password
+        - passwordConfirmation
+      additionalProperties: false
+    LogoutBody:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{64}$
+          writeOnly: true
+      additionalProperties: false
+    ProfilePatch:
+      type: object
+      properties:
+        fullName:
+          anyOf:
+            - type: string
+              minLength: 2
+              maxLength: 150
+            - type: "null"
+      additionalProperties: false
+    AddressCreate:
+      type: object
+      properties:
+        addressType:
+          type: string
+          enum:
+            - HOME
+            - WORK
+            - OTHER
+          default: OTHER
+        label:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 100
+        city:
+          type: string
+          minLength: 2
+          maxLength: 100
+        area:
+          type: string
+          minLength: 2
+          maxLength: 150
+        street:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 200
+        isDefault:
+          type: boolean
+          default: false
+      required:
+        - city
+        - area
+      additionalProperties: false
+    AddressPatch:
+      type: object
+      properties:
+        addressType:
+          type: string
+          enum:
+            - HOME
+            - WORK
+            - OTHER
+        label:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 100
+        city:
+          type: string
+          minLength: 2
+          maxLength: 100
+        area:
+          type: string
+          minLength: 2
+          maxLength: 150
+        street:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 200
+        isDefault:
+          type: boolean
+      additionalProperties: false
+    OtpIssuance:
+      type: object
+      properties:
+        message:
+          type: string
+        expiresIn:
+          type: integer
+        resendAvailableIn:
+          type: integer
+      required:
+        - message
+        - expiresIn
+        - resendAvailableIn
+      additionalProperties: false
+    SessionPair:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+        refreshExpiresIn:
+          type: integer
+      required:
+        - accessToken
+        - refreshToken
+        - expiresIn
+        - refreshExpiresIn
+      additionalProperties: false
+    ResetGrant:
+      type: object
+      properties:
+        resetToken:
+          type: string
+        expiresIn:
+          type: integer
+      required:
+        - resetToken
+        - expiresIn
+      additionalProperties: false
+    PasswordResetResult:
+      type: object
+      properties:
+        revokedSessions:
+          type: integer
+      required:
+        - revokedSessions
+      additionalProperties: false
+    LogoutResult:
+      type: object
+      properties:
+        loggedOut:
+          type: boolean
+      required:
+        - loggedOut
+      additionalProperties: false
+    AccountProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Trimmed before validation.
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - SUSPENDED
+            - DELETED
+        phoneVerifiedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        provider:
+          anyOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - id
+              additionalProperties: false
+            - type: "null"
+      required:
+        - id
+        - fullName
+        - phone
+        - status
+        - phoneVerifiedAt
+        - provider
+      additionalProperties: false
+    AddressRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        addressType:
+          type: string
+          enum:
+            - HOME
+            - WORK
+            - OTHER
+        label:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 100
+        city:
+          type: string
+          minLength: 2
+          maxLength: 100
+        area:
+          type: string
+          minLength: 2
+          maxLength: 150
+        street:
+          anyOf:
+            - type: string
+            - type: "null"
+          maxLength: 200
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        recipientName:
+          anyOf:
+            - type: string
+            - type: "null"
+        recipientPhone:
+          anyOf:
+            - type: string
+            - type: "null"
+        country:
+          anyOf:
+            - type: string
+            - type: "null"
+        building:
+          anyOf:
+            - type: string
+            - type: "null"
+        floor:
+          anyOf:
+            - type: string
+            - type: "null"
+        apartment:
+          anyOf:
+            - type: string
+            - type: "null"
+        latitude:
+          anyOf:
+            - type: string
+            - type: "null"
+        longitude:
+          anyOf:
+            - type: string
+            - type: "null"
+        additionalDirections:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - id
+        - userId
+        - addressType
+        - label
+        - city
+        - area
+        - street
+        - isDefault
+        - createdAt
+        - recipientName
+        - recipientPhone
+        - country
+        - building
+        - floor
+        - apartment
+        - latitude
+        - longitude
+        - additionalDirections
+      additionalProperties: false
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        postgres:
+          type: string
+          enum:
+            - up
+        redis:
+          type: string
+          enum:
+            - up
+      required:
+        - status
+        - postgres
+        - redis
+      additionalProperties: false

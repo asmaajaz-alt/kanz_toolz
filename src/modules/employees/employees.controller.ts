@@ -11,7 +11,7 @@ import { EmployeesService } from './employees.service';
 
 @ApiTags('Admin / Employees')
 @ApiBearerAuth()
-@Controller({ path: 'admin/employees', version: '1' })
+@Controller({ path: 'admin/employee-accounts', version: '1' })
 @Roles('ADMIN')
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}

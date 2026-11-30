@@ -4,6 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   OtpChallengeEntity,
+  PasswordResetGrantEntity,
   PermissionEntity,
   RefreshTokenEntity,
   RoleEntity,
@@ -37,6 +38,7 @@ import {
       UserRoleEntity,
       RolePermissionEntity,
       OtpChallengeEntity,
+      PasswordResetGrantEntity,
       RefreshTokenEntity,
       UserEntity,
       AddressEntity,

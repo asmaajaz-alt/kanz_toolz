@@ -16,6 +16,7 @@ import { REDIS_CLIENT } from './redis.constants';
           port: config.getOrThrow<number>('REDIS_PORT'),
           maxRetriesPerRequest: 1,
           connectTimeout: 2000,
+          commandTimeout: 2500,
           lazyConnect: true,
         });
         client.on('error', (error: Error) => {

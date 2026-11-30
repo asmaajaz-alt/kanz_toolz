@@ -94,7 +94,6 @@ export class ResourceOwnershipGuard implements CanActivate {
 }
 
 @Injectable()
-@Injectable()
 export class AssignedTaskGuard implements CanActivate {
   constructor(
     @InjectRepository(EmployeeEntity) private readonly employees: Repository<EmployeeEntity>,

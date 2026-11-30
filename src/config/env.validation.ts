@@ -1,5 +1,7 @@
 import 'reflect-metadata';
-import { plainToInstance } from 'class-transformer';
+import { parseCorsOrigins } from './cors';
+import { parseRatePolicy, ratePolicies, RatePolicy } from '../modules/auth/auth-rate-limit';
+import { plainToInstance, Transform } from 'class-transformer';
 import {
   Equals,
   IsEnum,
@@ -16,10 +18,37 @@ import {
 export enum NodeEnv {
   Development = 'development',
   Production = 'production',
+  Staging = 'staging',
   Test = 'test',
 }
 
 export class EnvironmentVariables {
+
+  @IsString()
+  @Matches(/^[0-9a-f]{64}$/i)
+  OTP_HMAC_SECRET!: string;
+
+  @IsString()
+  CORS_ORIGINS = '';
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value)
+  @IsInt()
+  @Min(0)
+  @Max(86400)
+  CORS_MAX_AGE_SECONDS = 600;
+
+  @IsString()
+  AUTH_RATE_LOGIN = ratePolicies.AUTH_RATE_LOGIN;
+
+  @IsString()
+  AUTH_RATE_OTP_ISSUE = ratePolicies.AUTH_RATE_OTP_ISSUE;
+
+  @IsString()
+  AUTH_RATE_OTP_VERIFY = ratePolicies.AUTH_RATE_OTP_VERIFY;
+
+  @IsString()
+  AUTH_RATE_PASSWORD_RESET = ratePolicies.AUTH_RATE_PASSWORD_RESET;
   @IsEnum(NodeEnv)
   NODE_ENV: NodeEnv = NodeEnv.Development;
 
@@ -146,5 +175,13 @@ export function validateEnv(
     );
   }
 
+  parseCorsOrigins(validated.CORS_ORIGINS);
+  for (const key of Object.keys(ratePolicies) as RatePolicy[]) {
+    try {
+      parseRatePolicy(validated[key]);
+    } catch {
+      throw new Error(`Invalid environment configuration: ${key} must be phoneLimit,sourceLimit,windowSeconds`);
+    }
+  }
   return validated;
 }

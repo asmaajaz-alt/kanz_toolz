@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Ip } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
-  ForgotPasswordRequest,
+  PhoneRequest,
   LoginRequest,
   LogoutRequest,
   RefreshTokenRequest,
@@ -11,11 +11,10 @@ import {
   ResetPasswordRequest,
   VerifyOtpRequest,
 } from './dto/auth.dto';
-import { AddressInput, UpdateOwnerDetailsRequest, UpdateProfileRequest } from './dto/account.dto';
+import { AddressInput, UpdateAddressRequest, UpdateProfileRequest } from './dto/account.dto';
 import { CurrentUser } from './current-user.decorator';
 import { Public } from './auth.decorators';
 import { AccessTokenPayload } from './interfaces';
-import { ResourceOwnershipGuard, ResourceParam } from './auth.guards';
 
 @ApiTags('Public / Auth')
 @Controller({ path: 'auth', version: '1' })
@@ -24,47 +23,44 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @HttpCode(HttpStatus.ACCEPTED)
-  register(@Body() input: RegisterRequest) {
-    return this.auth.register(input);
+  register(@Body() input: RegisterRequest, @Ip() source: string) {
+    return this.auth.register(input, source);
   }
 
   @Public()
   @Post('verify-otp')
-  verifyOtp(@Body() input: VerifyOtpRequest) {
-    return this.auth.verifyRegistrationOtp(input.phone, input.otp);
+  verifyOtp(@Body() input: VerifyOtpRequest, @Ip() source: string) {
+    return this.auth.verifyRegistrationOtp(input.phone, input.otp, source);
   }
 
   @Public()
   @Post('resend-otp')
-  @HttpCode(HttpStatus.ACCEPTED)
-  resendOtp(@Body() input: ResendOtpRequest) {
-    return this.auth.resendOtp(input.phone, input.purpose);
+  resendOtp(@Body() input: ResendOtpRequest, @Ip() source: string) {
+    return this.auth.resendOtp(input.phone, input.purpose, source);
   }
 
   @Public()
   @Post('login')
-  login(@Body() input: LoginRequest) {
-    return this.auth.login(input.phone, input.password);
+  login(@Body() input: LoginRequest, @Ip() source: string) {
+    return this.auth.login(input.phone, input.password, source);
   }
 
   @Public()
   @Post('forgot-password')
-  @HttpCode(HttpStatus.ACCEPTED)
-  forgotPassword(@Body() input: ForgotPasswordRequest) {
-    return this.auth.forgotPassword(input.phone);
+  forgotPassword(@Body() input: PhoneRequest, @Ip() source: string) {
+    return this.auth.forgotPassword(input.phone, source);
   }
 
   @Public()
   @Post('forgot-password/verify-otp')
-  verifyPasswordResetOtp(@Body() input: VerifyOtpRequest) {
-    return this.auth.verifyPasswordResetOtp(input.phone, input.otp);
+  verifyPasswordResetOtp(@Body() input: VerifyOtpRequest, @Ip() source: string) {
+    return this.auth.verifyPasswordResetOtp(input.phone, input.otp, source);
   }
 
   @Public()
   @Post('reset-password')
-  resetPassword(@Body() input: ResetPasswordRequest) {
-    return this.auth.resetPassword(input.resetToken, input.password, input.passwordConfirmation);
+  resetPassword(@Body() input: ResetPasswordRequest, @Ip() source: string) {
+    return this.auth.resetPassword(input.resetToken, input.password, input.passwordConfirmation, source);
   }
 
   @Public()
@@ -76,7 +72,7 @@ export class AuthController {
   @Post('logout')
   @ApiBearerAuth()
   logout(@CurrentUser() user: AccessTokenPayload, @Body() input: LogoutRequest) {
-    return this.auth.logout(user.sub, user, input.refreshToken);
+    return this.auth.logout(user.sub, input.refreshToken);
   }
 }
 
@@ -98,21 +94,6 @@ export class AccountController {
   }
 
   @ApiBearerAuth()
-  @Get('owner-details')
-  ownerDetails(@CurrentUser() user: AccessTokenPayload) {
-    return this.auth.ownerDetails(user.sub);
-  }
-
-  @ApiBearerAuth()
-  @Patch('owner-details')
-  updateOwnerDetails(
-    @CurrentUser() user: AccessTokenPayload,
-    @Body() input: UpdateOwnerDetailsRequest,
-  ) {
-    return this.auth.updateOwnerDetails(user.sub, input);
-  }
-
-  @ApiBearerAuth()
   @Get('addresses')
   listAddresses(@CurrentUser() user: AccessTokenPayload) {
     return this.auth.listAddresses(user.sub);
@@ -126,21 +107,17 @@ export class AccountController {
 
   @ApiBearerAuth()
   @Patch('addresses/:addressId')
-  @ResourceParam('addressId')
-  @UseGuards(ResourceOwnershipGuard)
   updateAddress(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('addressId') addressId: string,
-    @Body() input: AddressInput,
+    @Param('addressId', ParseUUIDPipe) addressId: string,
+    @Body() input: UpdateAddressRequest,
   ) {
     return this.auth.updateAddress(user.sub, addressId, input);
   }
 
   @ApiBearerAuth()
   @Delete('addresses/:addressId')
-  @ResourceParam('addressId')
-  @UseGuards(ResourceOwnershipGuard)
-  deleteAddress(@CurrentUser() user: AccessTokenPayload, @Param('addressId') addressId: string) {
+  deleteAddress(@CurrentUser() user: AccessTokenPayload, @Param('addressId', ParseUUIDPipe) addressId: string) {
     return this.auth.deleteAddress(user.sub, addressId);
   }
 }

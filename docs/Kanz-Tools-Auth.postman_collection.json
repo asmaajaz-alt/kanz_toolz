@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "30c27fae-48dd-45e3-8ef2-e02a793f6a11",
-    "name": "Kanz Tools Authentication and Account API",
-    "description": "Authentication, account, address, and Provider profile requests for the implemented Kanz Tools NestJS API. Set baseUrl to the backend origin. OTPs must be read from WhatsApp; no OTP or GREEN-API credential is exposed by this collection.",
+    "name": "Kanz Tools Working API",
+    "description": "Working API requests for an isolated environment. Set test identifiers and credentials as local variables. The collection does not contain credentials.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,7 +13,7 @@
     },
     {
       "key": "phone",
-      "value": "+963912345678",
+      "value": "",
       "type": "string"
     },
     {
@@ -40,6 +40,71 @@
       "key": "addressId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "superAdminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminPhone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managementCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loginRole",
+      "value": "account",
+      "type": "string"
+    },
+    {
+      "key": "adminRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "superAdminRefreshToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -48,7 +113,7 @@
       "item": [
         {
           "name": "Register / send registration OTP",
-          "description": "Public. Creates an unverified CLIENT account and sends a 6-digit OTP through WhatsApp. Success: 201. The OTP is not returned in the response.",
+          "description": "Create an unverified Client account, then submit its registration OTP. HTTP 201, 400, 409, 422, 429, 500, 503.",
           "request": {
             "auth": {
               "type": "noauth"
@@ -66,7 +131,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Rana Haddad\",\n  \"phone\": \"{{phone}}\",\n  \"password\": \"KanzRental!2026\",\n  \"passwordConfirmation\": \"KanzRental!2026\"\n}",
+              "raw": "{\n  \"fullName\": \"Rana Haddad\",\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\",\n  \"passwordConfirmation\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -78,7 +143,7 @@
         },
         {
           "name": "Verify registration OTP",
-          "description": "Public. Enter the code received on WhatsApp in the otp collection variable. Success: 201; stores accessToken and refreshToken collection variables.",
+          "description": "Consume a registration OTP for an active account and start a session. HTTP 201, 400, 422, 429, 500, 503.",
           "event": [
             {
               "listen": "test",
@@ -87,8 +152,8 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const response = pm.response.json();",
-                  "  if (response.data?.accessToken) pm.collectionVariables.set('accessToken', response.data.accessToken);",
-                  "  if (response.data?.refreshToken) pm.collectionVariables.set('refreshToken', response.data.refreshToken);",
+                  "  if (response.data?.accessToken) pm.environment.set('accessToken', response.data.accessToken);",
+                  "  if (response.data?.refreshToken) pm.environment.set('refreshToken', response.data.refreshToken);",
                   "}"
                 ]
               }
@@ -123,7 +188,7 @@
         },
         {
           "name": "Resend OTP",
-          "description": "Public. Set purpose to REGISTER or PASSWORD_RESET. Default cooldown is 60 seconds; cooldown responses are HTTP 201 and do not send a new message.",
+          "description": "Request another registration or password-recovery OTP. Cooldown may suppress delivery. HTTP 201, 400, 429, 500, 503.",
           "request": {
             "auth": {
               "type": "noauth"
@@ -153,7 +218,7 @@
         },
         {
           "name": "Login",
-          "description": "Public. Success: 201; stores accessToken and refreshToken collection variables.",
+          "description": "Authenticate an active account with a verified phone and the current password. HTTP 201, 400, 401, 403, 429, 500, 503.",
           "event": [
             {
               "listen": "test",
@@ -162,8 +227,8 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const response = pm.response.json();",
-                  "  if (response.data?.accessToken) pm.collectionVariables.set('accessToken', response.data.accessToken);",
-                  "  if (response.data?.refreshToken) pm.collectionVariables.set('refreshToken', response.data.refreshToken);",
+                  "  if (response.data?.accessToken) { const target = { ADMIN: 'adminAccessToken', SUPER_ADMIN: 'superAdminAccessToken' }[pm.variables.get('loginRole')] || 'accessToken'; pm.environment.set(target, response.data.accessToken); }",
+                  "  if (response.data?.refreshToken) { const target = { ADMIN: 'adminRefreshToken', SUPER_ADMIN: 'superAdminRefreshToken' }[pm.variables.get('loginRole')] || 'refreshToken'; pm.environment.set(target, response.data.refreshToken); }",
                   "}"
                 ]
               }
@@ -186,7 +251,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"password\": \"KanzRental!2026\"\n}",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -198,7 +263,7 @@
         },
         {
           "name": "Forgot password / request OTP",
-          "description": "Public. Sends a password-reset OTP for an eligible account. Unknown phone numbers receive a generic response.",
+          "description": "Request a recovery OTP. The generic response does not confirm account eligibility or delivery. HTTP 201, 400, 429, 500, 503.",
           "request": {
             "auth": {
               "type": "noauth"
@@ -228,7 +293,7 @@
         },
         {
           "name": "Verify password-reset OTP",
-          "description": "Public. Enter the WhatsApp OTP. Success: 201; stores the returned resetToken collection variable.",
+          "description": "Consume a recovery OTP for an active account and issue an expiring reset grant. HTTP 201, 400, 422, 429, 500, 503.",
           "event": [
             {
               "listen": "test",
@@ -237,7 +302,7 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const response = pm.response.json();",
-                  "  if (response.data?.resetToken) pm.collectionVariables.set('resetToken', response.data.resetToken);",
+                  "  if (response.data?.resetToken) pm.environment.set('resetToken', response.data.resetToken);",
                   "}"
                 ]
               }
@@ -272,7 +337,7 @@
         },
         {
           "name": "Reset password",
-          "description": "Public; resetToken is the one-use token returned by Verify password-reset OTP. Success: 201; active refresh-token sessions are revoked.",
+          "description": "Consume a live reset grant, change the password, and revoke refresh sessions. HTTP 201, 400, 422, 429, 500, 503.",
           "request": {
             "auth": {
               "type": "noauth"
@@ -290,7 +355,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"password\": \"NewKanzPassword!2026\",\n  \"passwordConfirmation\": \"NewKanzPassword!2026\"\n}",
+              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"passwordConfirmation\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -302,7 +367,7 @@
         },
         {
           "name": "Refresh tokens",
-          "description": "Public. Submit the opaque refresh token in JSON, not in Authorization. Success: 201; replaces both stored token variables.",
+          "description": "Rotate an opaque refresh token. Reuse of an unexpired revoked token revokes its family. HTTP 201, 400, 401, 500, 503.",
           "event": [
             {
               "listen": "test",
@@ -311,8 +376,8 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const response = pm.response.json();",
-                  "  if (response.data?.accessToken) pm.collectionVariables.set('accessToken', response.data.accessToken);",
-                  "  if (response.data?.refreshToken) pm.collectionVariables.set('refreshToken', response.data.refreshToken);",
+                  "  if (response.data?.accessToken) pm.environment.set('accessToken', response.data.accessToken);",
+                  "  if (response.data?.refreshToken) pm.environment.set('refreshToken', response.data.refreshToken);",
                   "}"
                 ]
               }
@@ -347,14 +412,14 @@
         },
         {
           "name": "Logout",
-          "description": "Protected by access Bearer token. The refreshToken body property is optional; when supplied, that refresh token is revoked. Success: 201.",
+          "description": "Revoke the refresh family selected by an owned live credential. An omitted or ineligible credential is a no-op. HTTP 201, 400, 401, 500.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) pm.collectionVariables.unset('refreshToken');"
+                  "if (pm.response.code === 201) pm.environment.unset('refreshToken');"
                 ]
               }
             }
@@ -400,7 +465,7 @@
       "item": [
         {
           "name": "Get current profile",
-          "description": "Protected. Returns the current account summary and minimal Provider status, if a Provider profile exists. Success: 200.",
+          "description": "Read the authenticated account and any linked Provider ID. HTTP 200, 401, 500.",
           "request": {
             "auth": {
               "type": "bearer",
@@ -424,7 +489,7 @@
         },
         {
           "name": "Update current profile",
-          "description": "Protected. fullName is optional and must be 2-150 characters when supplied. Success: 200.",
+          "description": "Update the current account name. Omitted or null fullName leaves the name unchanged. HTTP 200, 400, 401, 500.",
           "request": {
             "auth": {
               "type": "bearer",
@@ -458,10 +523,15 @@
             },
             "url": "{{baseUrl}}/api/v1/account/me"
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "Addresses",
+      "item": [
         {
           "name": "List addresses",
-          "description": "Protected. Returns only addresses for the authenticated user. Success: 200.",
+          "description": "Return all addresses owned by the authenticated account. HTTP 200, 401, 500.",
           "request": {
             "auth": {
               "type": "bearer",
@@ -485,7 +555,7 @@
         },
         {
           "name": "Create address",
-          "description": "Protected. city and area are required. Success: 201; saves the generated address ID as the addressId collection variable.",
+          "description": "Create an address owned by the current account. Setting isDefault clears its previous default. HTTP 201, 400, 401, 403, 500.",
           "event": [
             {
               "listen": "test",
@@ -494,7 +564,7 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const response = pm.response.json();",
-                  "  if (response.data?.id) pm.collectionVariables.set('addressId', response.data.id);",
+                  "  if (response.data?.id) pm.environment.set('addressId', response.data.id);",
                   "}"
                 ]
               }
@@ -536,7 +606,7 @@
         },
         {
           "name": "Update address",
-          "description": "Protected and owner-checked. Despite PATCH, city and area are required by the actual DTO. Success: 200.",
+          "description": "Patch an owned address. An unknown or foreign UUID returns 403. HTTP 200, 400, 401, 403, 500.",
           "request": {
             "auth": {
               "type": "bearer",
@@ -573,7 +643,7 @@
         },
         {
           "name": "Delete address",
-          "description": "Protected and owner-checked. Success: 200 with data: null.",
+          "description": "Delete an owned address without selecting a replacement default. HTTP 200, 400, 401, 403, 500.",
           "request": {
             "auth": {
               "type": "bearer",
@@ -598,18 +668,37 @@
       ]
     },
     {
-      "name": "Provider",
+      "name": "Admin Management",
       "item": [
         {
-          "name": "Create / activate Provider profile",
-          "description": "Protected. Requires CLIENT role and provider.activate permission. Creates an unverified Provider profile or returns the existing profile. Success: 201.",
+          "name": "List Admin accounts",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. Search matches name or phone. Results are ordered by ascending ID. HTTP 200, 400, 401, 403, 500. Query parameters: cursor, limit, search, status. Pass data.nextCursor unchanged with the same filters; null ends the list.",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins?limit=25&status=ACTIVE"
+          }
+        },
+        {
+          "name": "Create an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 201, 400, 401, 403, 409, 422, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
                   "type": "string"
                 }
               ]
@@ -617,9 +706,57 @@
             "method": "POST",
             "header": [
               {
-                "key": "Accept",
+                "key": "Content-Type",
                 "value": "application/json"
-              },
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Admin\",\n  \"phone\": \"{{managedAdminPhone}}\",\n  \"password\": \"{{managedAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/admins"
+          }
+        },
+        {
+          "name": "Read an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
+          }
+        },
+        {
+          "name": "Update an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
@@ -627,15 +764,184 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessName\": \"Haddad Tool Rentals\"\n}",
+              "raw": "{\n  \"fullName\": \"Updated Test Admin\",\n  \"status\": \"SUSPENDED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "url": "{{baseUrl}}/api/v1/providers/profile"
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
           }
+        },
+        {
+          "name": "Soft-delete an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 204, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employee Management",
+      "item": [
+        {
+          "name": "List employees",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. Search matches employee code or job title. Results are ordered by ascending ID. HTTP 200, 400, 401, 403, 500. Query parameters: cursor, limit, search, isActive, jobTitle. Pass data.nextCursor unchanged with the same filters; null ends the list.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees?limit=25&isActive=true"
+          }
+        },
+        {
+          "name": "Link a user as an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 201, 400, 401, 403, 404, 409, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{employeeUserId}}\",\n  \"employeeCode\": \"TEST-EMPLOYEE\",\n  \"jobTitle\": \"SUPPORT\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/employees"
+          }
+        },
+        {
+          "name": "Read an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Update an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 200, 400, 401, 403, 404, 409, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobTitle\": \"TECHNICIAN\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Deactivate an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 204, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Check health",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/health"
+          },
+          "description": "Check PostgreSQL and Redis connectivity. HTTP 200, 500, 503."
         }
       ]
     }

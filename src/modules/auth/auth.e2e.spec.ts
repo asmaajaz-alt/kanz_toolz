@@ -43,7 +43,7 @@ describe('Auth HTTP endpoints (e2e)', () => {
         password: 'LongPassword!123',
         passwordConfirmation: 'LongPassword!123',
       })
-      .expect(202)
+      .expect(201)
       .expect(({ body }) => expect(body.resendCooldownSeconds).toBe(60));
   });
 

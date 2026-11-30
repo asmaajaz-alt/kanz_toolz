@@ -3,6 +3,7 @@ import { validateEnv } from './env.validation';
 describe('validateEnv', () => {
   const valid = {
     NODE_ENV: 'test',
+    OTP_HMAC_SECRET: 'ab'.repeat(32),
     PORT: '3000',
     DATABASE_HOST: 'localhost',
     DATABASE_PORT: '5432',
@@ -45,6 +46,25 @@ describe('validateEnv', () => {
       ...valid,
       GREEN_API_URL: 'http://api.green-api.com',
     })).toThrow(/Invalid environment configuration/);
+  });
+
+  it('validates origin allowlists, rate policies and OTP keys at startup', () => {
+    expect(validateEnv({
+      ...valid, NODE_ENV: 'staging', CORS_ORIGINS: 'https://one.example,https://two.example',
+    }).CORS_ORIGINS).toContain('https://two.example');
+    for (const origin of ['*', 'https://one.example/path', 'https://', 'https://*.example', 'null']) {
+      expect(() => validateEnv({ ...valid, NODE_ENV: 'production', CORS_ORIGINS: origin })).toThrow(/CORS_ORIGINS/);
+    }
+    expect(() => validateEnv({ ...valid, AUTH_RATE_LOGIN: '1,0,60' })).toThrow(/AUTH_RATE_LOGIN/);
+    expect(() => validateEnv({ ...valid, OTP_HMAC_SECRET: 'not-hex' })).toThrow(/OTP_HMAC_SECRET/);
+  });
+
+  it.each(['0', '600', '86400'])('converts CORS max age %s from an environment string', (value) => {
+    expect(validateEnv({ ...valid, CORS_MAX_AGE_SECONDS: value }).CORS_MAX_AGE_SECONDS).toBe(Number(value));
+  });
+
+  it.each(['', ' ', '1.5', '0x10', '-1', '86401'])('rejects invalid CORS max age %j', (value) => {
+    expect(() => validateEnv({ ...valid, CORS_MAX_AGE_SECONDS: value })).toThrow(/CORS_MAX_AGE_SECONDS/);
   });
 
   it('keeps OTP expiry and incorrect-attempt limits at five minutes and five attempts', () => {

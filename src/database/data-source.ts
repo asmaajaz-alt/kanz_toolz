@@ -2,6 +2,10 @@ import { DataSource } from 'typeorm';
 import { InitialSchema1735689600000 } from './migrations/1735689600000-initial-schema';
 import { SchemaIntegrity1735776000000 } from './migrations/1735776000000-schema-integrity';
 import { Phase2AuthIntegrity1790000000000 } from './migrations/1790000000000-phase2-auth-integrity';
+import { IsolatePasswordResetGrants1790000001000 } from './migrations/1790000001000-isolate-password-reset-grants';
+import { AuthAuthorization1790000002000 } from './migrations/1790000002000-auth-authorization';
+import { AuthWriteIntegrity1790000003000 } from './migrations/1790000003000-auth-write-integrity';
+import { AdminAccessVersion1790000004000 } from './migrations/1790000004000-admin-access-version';
 import { UnifiedUserOwnership1800000000000 } from './migrations/1800000000000-unified-user-ownership';
 import { CompanyOperationsAndSecurity1810000000000 } from './migrations/1810000000000-company-operations-and-security';
 import { PublicationRequests1820000000000 } from './migrations/1820000000000-publication-requests';
@@ -19,6 +23,10 @@ export const AppDataSource = new DataSource({
     InitialSchema1735689600000,
     SchemaIntegrity1735776000000,
     Phase2AuthIntegrity1790000000000,
+    IsolatePasswordResetGrants1790000001000,
+    AuthAuthorization1790000002000,
+    AuthWriteIntegrity1790000003000,
+    AdminAccessVersion1790000004000,
     UnifiedUserOwnership1800000000000,
     CompanyOperationsAndSecurity1810000000000,
     PublicationRequests1820000000000,

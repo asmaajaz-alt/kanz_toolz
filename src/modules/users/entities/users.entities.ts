@@ -24,6 +24,7 @@ export class UserEntity {
   @Column({ name: 'phone_verified_at', type: 'timestamptz', nullable: true })
   phoneVerifiedAt!: Date | null;
 
+
   @Column({ name: 'business_name', type: 'varchar', length: 200, nullable: true })
   businessName!: string | null;
 
@@ -53,6 +54,9 @@ export class UserEntity {
 
   @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
+
+  @Column({ name: 'auth_version', type: 'integer', default: 0 })
+  authVersion!: number;
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
