@@ -15,9 +15,9 @@ Approved on 27 November 2026 and written into the sections below: two condition 
 
 ## 2. Accounts, roles, and provider identity
 - A person has one User account and may act as a Client and as a Provider.
-- Provider is a Provider Profile/capability attached to the User account, not a separate login identity.
-- Main access roles: `CLIENT`, `ADMIN`, `EMPLOYEE`.
-- Provider capabilities and ownership must be checked independently where applicable; do not invent a separate Provider login role.
+- Provider ownership is represented by a Provider Profile attached to the User account. Provider activation and verification are retired.
+- Main access roles: `CLIENT`, `ADMIN`, `EMPLOYEE`, `SUPER_ADMIN`.
+- Provider resource access is scoped to the profile owner where applicable.
 
 ## 3. Catalog and provider inventory
 - Catalog hierarchy: Category → Product → Product Variant → physical Units.

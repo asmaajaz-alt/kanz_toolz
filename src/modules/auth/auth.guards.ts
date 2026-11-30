@@ -10,7 +10,6 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ProviderEntity } from '../providers/entities/provider.entity';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { AddressEntity } from '../users/entities/users.entities';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
@@ -90,20 +89,6 @@ export class ResourceOwnershipGuard implements CanActivate {
       const address = await this.addresses.findOne({ where: { id: resourceId } });
       if (!address || address.userId !== request.user.sub) throw new ForbiddenException('FORBIDDEN');
     }
-    return true;
-  }
-}
-
-@Injectable()
-export class ProviderCapabilityGuard implements CanActivate {
-  constructor(
-    @InjectRepository(ProviderEntity) private readonly providers: Repository<ProviderEntity>,
-  ) {}
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const user = context.switchToHttp().getRequest<{ user: AccessTokenPayload }>().user;
-    if (!user?.provider) throw new ForbiddenException('PROVIDER_CAPABILITY_REQUIRED');
-    const provider = await this.providers.findOne({ where: { userId: user.sub } });
-    if (!provider?.isVerified) throw new ForbiddenException('PROVIDER_NOT_VERIFIED');
     return true;
   }
 }

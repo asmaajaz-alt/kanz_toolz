@@ -2,7 +2,6 @@ import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AssignedTaskGuard,
-  ProviderCapabilityGuard,
   RolesGuard,
   PermissionsGuard,
   ResourceOwnershipGuard,
@@ -47,16 +46,6 @@ describe('Authorization guards', () => {
       { sub: 'other-user', roles: ['CLIENT'] },
       { addressId: 'address-1' },
     ))).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('rejects Provider capability when no verified provider profile exists', async () => {
-    const providers = { findOne: jest.fn().mockResolvedValue({ id: 'provider-1', isVerified: false }) };
-    const guard = new ProviderCapabilityGuard(providers as never);
-    await expect(guard.canActivate(context({
-      sub: 'user-1',
-      roles: ['CLIENT'],
-      provider: true,
-    }))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('permission checks cannot be bypassed', () => {

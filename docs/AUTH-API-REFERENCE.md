@@ -1,7 +1,9 @@
 # Kanz Tools Authentication API Reference
 
+For frontend integration and verified current request and response formats, use the [Working API documentation](./WORKING-API-DOCUMENTATION.md). The examples below are retained for historical reference.
+
 This reference documents the authentication, current-account, address, and
-Provider-profile endpoints currently implemented by the NestJS backend. It is
+administration endpoints implemented by the NestJS backend. It is
 based on the controllers, DTOs, services, guards, global response handling,
 and runtime configuration in this repository.
 
@@ -35,10 +37,7 @@ Swagger UI and this reference for the current implementation.
 - Protected routes use an access JWT in `Authorization: Bearer <accessToken>`.
 - Refresh tokens are opaque values, not JWTs. Send them in JSON request bodies
   to the refresh and logout routes.
-- Access-token claims are `sub`, `roles`, `permissions`, `provider`, and
-  `employeeId`, plus the standard JWT issue/expiry claims. `provider` reflects
-  whether the user's Provider profile is verified; `employeeId` is populated
-  for an active Employee profile.
+- Access JWTs use HS256. PostgreSQL supplies current account eligibility and authorization on every protected request. New access JWTs omit the retired Provider capability claim.
 - Refresh tokens are random opaque values. Only their SHA-256 hashes are
   stored server-side. Refresh rotates the token and reuses the same token
   family; reuse of a revoked token revokes that family.
@@ -649,9 +648,7 @@ responses unless they show a complete body inline.
   }
   ```
 
-  If a matching refresh token is supplied, that token is revoked. Unknown
-  refresh-token values still produce `loggedOut: true`. Logout does not revoke
-  the access JWT, which remains usable until it expires.
+  A current or rotated unexpired token owned by the caller revokes its refresh family. Missing, unknown, foreign, expired, or already revoked terminal tokens return the same success response as a no-op. The access JWT can remain usable until its normal expiry.
 - **Errors:** HTTP `400 VALIDATION_ERROR` for a non-string `refreshToken`;
   HTTP `401 UNAUTHORIZED` if the Bearer token is missing, invalid, or expired.
 
@@ -674,8 +671,7 @@ responses unless they show a complete body inline.
       "status": "ACTIVE",
       "phoneVerifiedAt": "2026-11-29T12:15:00.000Z",
       "provider": {
-        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44",
-        "isVerified": false
+        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44"
       }
     }
   }
@@ -715,8 +711,7 @@ responses unless they show a complete body inline.
       "status": "ACTIVE",
       "phoneVerifiedAt": "2026-11-29T12:15:00.000Z",
       "provider": {
-        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44",
-        "isVerified": false
+        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44"
       }
     }
   }
@@ -900,53 +895,6 @@ responses unless they show a complete body inline.
 
 - **Errors:** HTTP `401 UNAUTHORIZED`; HTTP `403 FORBIDDEN` when the address
   does not exist or is not owned by the authenticated user.
-
-### 2.16 Create/activate current user's Provider profile
-
-- **Method:** `POST`
-- **URL:** `{{baseUrl}}/api/v1/providers/profile`
-- **Authentication required:** Yes; Bearer access token, role `CLIENT`, and
-  permission `provider.activate`.
-- **Headers:** `Accept: application/json`, `Content-Type: application/json`,
-  `Authorization: Bearer <accessToken>`
-- **Cookies/query/path parameters:** None
-- **Request body:**
-
-  ```json
-  {
-    "businessName": "Haddad Tool Rentals"
-  }
-  ```
-
-- **Fields:** `businessName` — required string, 2–200 characters.
-- **Success:** HTTP `201 Created`; a new profile is created with
-  `isVerified: false`. If a profile already exists, that existing profile is
-  returned unchanged. The service returns the full Provider entity, including
-  nullable profile, location, and bank-detail fields. This request does not
-  approve or verify the Provider profile and has no `isVerified` request field.
-
-  ```json
-  {
-    "data": {
-      "id": "b16a3b15-a670-4914-9b83-2bc32a469f44",
-      "userId": "493c4d92-e994-4c0f-b4f3-a47c83266c6f",
-      "businessName": "Haddad Tool Rentals",
-      "description": null,
-      "isVerified": false,
-      "city": null,
-      "area": null,
-      "street": null,
-      "bankName": null,
-      "bankAccountHolder": null,
-      "bankAccountNumber": null,
-      "createdAt": "2026-11-29T12:25:00.000Z",
-      "updatedAt": "2026-11-29T12:25:00.000Z"
-    }
-  }
-  ```
-
-- **Errors:** HTTP `400 VALIDATION_ERROR`; HTTP `401 UNAUTHORIZED`; HTTP
-  `403 FORBIDDEN` if the caller lacks the required role or permission.
 
 ## 3. Complete user authentication workflows
 
@@ -1144,12 +1092,6 @@ const deletedAddress = await api(`/account/addresses/${address.id}`, {
   accessToken,
 });
 
-// 16. Create/activate the current user's Provider profile.
-const providerProfile = await api("/providers/profile", {
-  method: "POST",
-  accessToken,
-  body: { businessName: "Haddad Tool Rentals" },
-});
 ```
 
 The snippets are independent request examples: use the appropriate variables
@@ -1161,7 +1103,7 @@ appropriately protected storage strategy.
 
 Import [`Kanz-Tools-Auth.postman_collection.json`](./Kanz-Tools-Auth.postman_collection.json)
 into Postman. Set `baseUrl` to the backend origin. The collection includes
-requests for all 16 routes documented above and variables for the access
+requests for 15 authentication and account routes and variables for the access
 token, refresh token, reset token, phone, OTP, and address ID. OTP values must
 be entered from WhatsApp manually; the API does not expose them. These are
 collection-variable defaults; a Postman environment using the same variable
@@ -1186,4 +1128,49 @@ names can override them.
 | Create address | POST | `{{baseUrl}}/api/v1/account/addresses` | Protected | Add an address |
 | Update address | PATCH | `{{baseUrl}}/api/v1/account/addresses/{{addressId}}` | Protected + owner | Update an owned address |
 | Delete address | DELETE | `{{baseUrl}}/api/v1/account/addresses/{{addressId}}` | Protected + owner | Delete an owned address |
-| Create/activate Provider profile | POST | `{{baseUrl}}/api/v1/providers/profile` | Protected; CLIENT + `provider.activate` | Create or return the user's Provider capability profile |
+
+## 7. Admin and employee management
+
+All paths below start with /api/v1. Send Authorization: Bearer with an access JWT. Admin account routes require SUPER_ADMIN and admin.accounts.manage. Employee routes require ADMIN or SUPER_ADMIN and admin.employees.manage. An ADMIN receives 403 on every Admin account operation.
+
+| Method and path | Request | Success |
+|---|---|---|
+| GET /admin/admins | Collection query below | 200 with a cursor page of Admin accounts |
+| POST /admin/admins | fullName, phone, password | 201 with the new Admin account |
+| GET /admin/admins/{id} | Admin user UUID | 200 with the Admin account |
+| PATCH /admin/admins/{id} | Optional fullName and status (ACTIVE or SUSPENDED) | 200 with the updated account |
+| DELETE /admin/admins/{id} | Admin user UUID | 204 with an empty body. Soft-deletes the account. |
+| GET /admin/employees | Collection query below | 200 with a cursor page of employee records |
+| POST /admin/employees | userId, employeeCode, optional jobTitle and isActive | 201 with the employee record |
+| GET /admin/employees/{id} | Employee profile UUID | 200 with the employee record |
+| PATCH /admin/employees/{id} | Optional employeeCode, jobTitle and isActive | 200 with the updated employee record |
+| DELETE /admin/employees/{id} | Employee profile UUID | 204 with an empty body. Deactivates the profile and retains task history. |
+
+### Collection requests
+
+Start without a cursor. Read the items from data.items and send data.nextCursor unchanged as the cursor for the next request, with the same search and filters. A null nextCursor ends the list. The limit defaults to 25 and accepts integers from 1 to 100. Pagination orders by ascending UUID and returns a stable sequence for unchanged data. Restart the list when changing filters. Clients should reset any cached raw-array handling for these two collection routes.
+
+Admin search matches a case-insensitive literal substring of fullName or phone. The optional status filter accepts ACTIVE or SUSPENDED. Employee search matches a case-insensitive literal substring of employeeCode or jobTitle. Employee isActive accepts true or false, and jobTitle is a case-insensitive exact match. Employee filters combine with each other and search. Percent, underscore and exclamation mark in search are literal characters. URL-encode query values.
+
+```json
+{
+  "data": {
+    "items": [],
+    "nextCursor": null
+  }
+}
+```
+
+### Body and lifecycle behavior
+
+- An Admin account response contains id, fullName, phone, status, and nullable phoneVerifiedAt. Employee responses contain id, userId, employeeCode, nullable jobTitle, isActive, createdAt, and updatedAt. Single-record responses use the data envelope.
+- Admin names and phones are trimmed. Names must be 2–150 characters, and phones use international format. Passwords must be at least 12 characters and fit in 72 UTF-8 bytes. A new Admin verifies their phone using the existing registration resend and OTP verification routes.
+- Employee creation requires an existing non-privileged user's UUID and a nonblank employeeCode of at most 50 characters. The code is stored verbatim and uniqueness is case-sensitive. jobTitle is trimmed, accepts 1–100 characters, or can be set to null. isActive is a boolean and defaults to true on creation. PATCH does not accept userId. Roles and permissions cannot be supplied in either management API.
+- Suspending or deleting an Admin invalidates their previously issued access JWTs and refresh tokens. Reactivation requires fresh login. Admin management excludes SUPER_ADMIN targets. Employee management hides records linked to ADMIN or SUPER_ADMIN. Deactivation removes employee-only authorization and preserves other rights the linked account currently has.
+- Errors use the standard error envelope. Expect 400 for invalid input or cursor, 401 for missing or ineligible bearer authentication, 403 for insufficient grants or prohibited employee creation targets, and 404 for missing or hidden records. Duplicate phone, employee code or employee user links return 409. A password exceeding bcrypt's byte limit returns 422. Missing role configuration can return 503.
+
+The Postman collection includes all ten management operations. Supply test-only values for the relevant bearer token, record IDs and Admin credentials using local variables. The employee requests default to the ADMIN token and can also use the SUPER_ADMIN token. Use the returned cursor when testing the next page.
+
+### Retired Provider workflow
+
+The POST /providers/profile route is unavailable. Current-account responses preserve an existing owner's Provider ID as the only field in the provider object.

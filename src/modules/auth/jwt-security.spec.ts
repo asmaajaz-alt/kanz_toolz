@@ -59,8 +59,10 @@ describe('JWT access-token security', () => {
     await expect(jwt.verifyAsync(token, { secret: 'different-secret-that-is-at-least-32-chars' })).rejects.toThrow();
   });
 
-  it('strategy rejects payloads without a user id', () => {
-    const strategy = new JwtStrategy(config as never);
-    expect(() => strategy.validate({ sub: '' } as never)).toThrow();
+  it('strategy rejects malformed claims before querying PostgreSQL', async () => {
+    const users = { query: jest.fn() };
+    const strategy = new JwtStrategy(config as never, users as never);
+    await expect(strategy.validate({ sub: '' })).rejects.toThrow('INVALID_ACCESS_TOKEN');
+    expect(users.query).not.toHaveBeenCalled();
   });
 });

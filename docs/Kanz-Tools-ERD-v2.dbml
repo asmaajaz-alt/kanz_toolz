@@ -184,7 +184,6 @@ Table providers {
   user_id uuid [not null, unique]
   business_name varchar(200) [not null]
   description text
-  is_verified boolean [default: false]
   city varchar(100)
   area varchar(150)
   street varchar(200)

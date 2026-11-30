@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class UpdateProfileRequest {
   @IsOptional()
@@ -8,16 +8,27 @@ export class UpdateProfileRequest {
   fullName?: string;
 }
 
-export class AddressInput {
-  @IsOptional()
-  @IsEnum(['HOME', 'WORK', 'OTHER'])
+class AddressOptions {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['HOME', 'WORK', 'OTHER'])
   addressType?: 'HOME' | 'WORK' | 'OTHER';
 
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  label?: string;
+  label?: string | null;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  street?: string | null;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isDefault?: boolean;
+}
+
+export class AddressInput extends AddressOptions {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
@@ -27,13 +38,18 @@ export class AddressInput {
   @MinLength(2)
   @MaxLength(150)
   area!: string;
+}
 
-  @IsOptional()
+export class UpdateAddressRequest extends AddressOptions {
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @MaxLength(200)
-  street?: string;
+  @MinLength(2)
+  @MaxLength(100)
+  city?: string;
 
-  @IsOptional()
-  @IsBoolean()
-  isDefault?: boolean;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(150)
+  area?: string;
 }

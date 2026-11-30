@@ -14,9 +14,6 @@ export class ProviderEntity {
   @Column({ type: 'text', nullable: true })
   description!: string | null;
 
-  @Column({ name: 'is_verified', type: 'boolean' })
-  isVerified!: boolean;
-
   @Column({ type: 'varchar', length: 100, nullable: true })
   city!: string | null;
 

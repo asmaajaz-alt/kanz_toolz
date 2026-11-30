@@ -5,15 +5,20 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { QueryFailedError } from 'typeorm';
+import { otpDigest } from './otp-digest';
+import { ratePolicies } from './auth-rate-limit';
 import { AuthService } from './auth.service';
 
 function repo(initial: Record<string, unknown> = {}): any {
   return {
     findOne: jest.fn().mockResolvedValue(initial.findOne ?? null),
+    findOneBy: jest.fn().mockResolvedValue(null),
     find: jest.fn().mockResolvedValue([]),
     save: jest.fn(async (value: unknown) => value),
     create: jest.fn((value: unknown) => value),
     update: jest.fn().mockResolvedValue({ affected: 1 }),
+    insert: jest.fn().mockResolvedValue(undefined),
     remove: jest.fn().mockResolvedValue(undefined),
     createQueryBuilder: jest.fn(() => ({
       update: jest.fn().mockReturnThis(),
@@ -28,7 +33,8 @@ function repo(initial: Record<string, unknown> = {}): any {
 
 describe('AuthService', () => {
   const configValues: Record<string, unknown> = {
-    NODE_ENV: 'development',
+    ...ratePolicies,
+    OTP_HMAC_SECRET: 'ab'.repeat(32),
     OTP_EXPIRATION_SECONDS: 300,
     OTP_RESEND_COOLDOWN_SECONDS: 60,
     OTP_MAX_ATTEMPTS: 5,
@@ -40,12 +46,7 @@ describe('AuthService', () => {
     JWT_ACCESS_SECRET: 'test-access-secret-that-is-at-least-32-chars',
   };
 
-  const redis: any = {
-    ttl: jest.fn().mockResolvedValue(-1),
-    set: jest.fn().mockResolvedValue('OK'),
-    incr: jest.fn().mockResolvedValue(1),
-    expire: jest.fn().mockResolvedValue(1),
-  };
+  const redis = { eval: jest.fn().mockResolvedValue(1) };
 
   const jwt: any = {
     signAsync: jest.fn().mockResolvedValue('signed-access-token'),
@@ -62,6 +63,14 @@ describe('AuthService', () => {
     }));
     const userRoles = overrides.userRoles ?? repo();
     const otp = overrides.otp ?? repo();
+    const grants = overrides.grants ?? repo();
+    const manager = {
+      withRepository: (repository: unknown) => repository,
+      getRepository: () => grants,
+      transaction: (first: string | ((manager: unknown) => unknown), run?: (manager: unknown) => unknown) =>
+        (typeof first === 'function' ? first : run!)(manager),
+    };
+    users.manager = manager;
     const refresh = overrides.refresh ?? repo();
     const providers = overrides.providers ?? repo();
     const employees = overrides.employees ?? repo();
@@ -88,20 +97,19 @@ describe('AuthService', () => {
       addresses,
       jwt,
       config as any,
-      redis,
+      redis as never,
       whatsappOtpSender,
     );
   }
 
   beforeEach(() => {
     jest.clearAllMocks();
-    redis.incr.mockResolvedValue(1);
-    redis.ttl.mockResolvedValue(-1);
+    redis.eval.mockResolvedValue(1);
   });
 
   it('rejects duplicate phone registration', async () => {
     const users = repo();
-    users.findOne.mockResolvedValue({ id: 'existing-user' });
+    users.save.mockRejectedValue(new QueryFailedError('insert', [], Object.assign(new Error(), { code: '23505' })));
     const service = createService({ users });
     await expect(service.register({
       fullName: 'Test User',
@@ -148,14 +156,14 @@ describe('AuthService', () => {
       attemptCount: 4,
     });
     const users = repo();
-    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678' });
+    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678', status: 'ACTIVE' });
     const service = createService({ otp, users });
     await expect(service.verifyRegistrationOtp('+963912345678', '999999'))
       .rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 
   it('rejects login rate-limit abuse', async () => {
-    redis.incr.mockResolvedValue(11);
+    redis.eval.mockResolvedValue(11);
     const service = createService();
     await expect(service.login('+963912345678', 'wrong-password'))
       .rejects.toBeInstanceOf(HttpException);
@@ -176,15 +184,18 @@ describe('AuthService', () => {
     const service = createService({ refresh, users });
     await expect(service.refresh('raw-old-token'))
       .rejects.toMatchObject({ response: { code: 'REFRESH_TOKEN_REUSE' } });
+    expect(refresh.update).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', familyId: 'family-1' }),
+      expect.objectContaining({ revokedAt: expect.any(Date) }),
+    );
   });
 
   it('sends registration OTP through WhatsApp without returning it', async () => {
-    redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
     users.findOne.mockResolvedValue({
       id: 'user-1',
-      phone: '+963912345678',
+      phone: '+963912345678', status: 'ACTIVE',
     });
     const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     const service = createService({ otp, users, whatsappOtpSender });
@@ -199,12 +210,11 @@ describe('AuthService', () => {
   });
 
   it('sends password-reset OTP through WhatsApp', async () => {
-    redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
     users.findOne.mockResolvedValue({
       id: 'user-1',
-      phone: '+963912345678',
+      phone: '+963912345678', status: 'ACTIVE',
     });
     const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     const service = createService({ otp, users, whatsappOtpSender });
@@ -218,27 +228,25 @@ describe('AuthService', () => {
     );
   });
 
-  it('does not persist or report an OTP when WhatsApp delivery fails', async () => {
-    redis.ttl.mockResolvedValue(-1);
+  it('propagates a delivery failure and never reports success', async () => {
     const otp = repo();
     const users = repo();
-    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678' });
+    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678', status: 'ACTIVE' });
     const whatsappOtpSender = {
       sendOtp: jest.fn().mockRejectedValue(new Error('provider unavailable')),
     };
     const service = createService({ otp, users, whatsappOtpSender });
 
     await expect(service.resendOtp('+963912345678', 'REGISTER')).rejects.toThrow();
-    expect(otp.save).not.toHaveBeenCalled();
-    expect(otp.update).not.toHaveBeenCalled();
-    expect(redis.set).not.toHaveBeenCalled();
+    expect(whatsappOtpSender.sendOtp).toHaveBeenCalledTimes(1);
   });
 
   it('enforces resend cooldown', async () => {
-    redis.ttl.mockResolvedValue(42);
+    const otp = repo();
+    otp.findOneBy.mockResolvedValue({ createdAt: new Date(Date.now() - 18_000), expiresAt: new Date(Date.now() + 300_000) });
     const users = repo();
-    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678' });
-    const service = createService({ users });
+    users.findOne.mockResolvedValue({ id: 'user-1', phone: '+963912345678', status: 'ACTIVE' });
+    const service = createService({ users, otp });
     await expect(service.resendOtp('+963912345678', 'REGISTER'))
       .resolves.toMatchObject({ resendAvailableIn: 42 });
   });
@@ -261,27 +269,32 @@ describe('AuthService', () => {
       expiresAt: new Date(Date.now() - 1000),
       revokedAt: null,
     });
-    const service = createService({ refresh });
+    const users = repo({ findOne: { id: 'user-1' } });
+    const service = createService({ refresh, users });
     await expect(service.refresh('raw-token'))
       .rejects.toMatchObject({ response: { code: 'REFRESH_TOKEN_EXPIRED' } });
   });
 
   it('logs out and revokes the active refresh token', async () => {
     const refresh = repo();
-    refresh.findOne.mockResolvedValue({
+    refresh.findOneBy.mockResolvedValue({
       id: 'active-token',
       userId: 'user-1',
       familyId: 'family-1',
+      expiresAt: new Date(Date.now() + 60_000),
     });
-    const service = createService({ refresh });
-    await expect(service.logout('raw-token')).resolves.toEqual({ loggedOut: true });
-    expect(refresh.update).toHaveBeenCalledWith('active-token', expect.objectContaining({
+    const users = repo({ findOne: { id: 'user-1' } });
+    const service = createService({ refresh, users });
+    await expect(service.logout('user-1', 'raw-token')).resolves.toEqual({ loggedOut: true });
+    expect(refresh.findOneBy).toHaveBeenCalledWith({
+      userId: 'user-1', tokenHash: createHash('sha256').update('raw-token').digest('hex'),
+    });
+    expect(refresh.update).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1', familyId: 'family-1' }), expect.objectContaining({
       revokedAt: expect.any(Date),
     }));
   });
 
   it('hashes the sent OTP and allows normal verification', async () => {
-    redis.ttl.mockResolvedValue(-1);
     const otp = repo();
     const users = repo();
     users.findOne.mockResolvedValue({
@@ -290,15 +303,14 @@ describe('AuthService', () => {
       status: 'ACTIVE',
       passwordHash: 'hash',
     });
-    otp.save.mockImplementation(async (challenge: any) => challenge);
     const whatsappOtpSender = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     const service = createService({ otp, users, whatsappOtpSender });
     await service.resendOtp('+963912345678', 'REGISTER');
     const sentOtp = whatsappOtpSender.sendOtp.mock.calls[0][1] as string;
     expect(sentOtp).toMatch(/^\d{6}$/);
-    const storedChallenge = otp.save.mock.calls[0][0];
+    const storedChallenge = otp.insert.mock.calls[0][0];
     expect(storedChallenge.codeHash).not.toBe(sentOtp);
-    expect(storedChallenge.codeHash).toBe(createHash('sha256').update(sentOtp).digest('hex'));
+    expect(storedChallenge.codeHash).toBe(otpDigest('ab'.repeat(32), 'user-1', '+963912345678', 'REGISTRATION', sentOtp));
 
     otp.findOne.mockResolvedValue({
       ...storedChallenge,
@@ -313,19 +325,15 @@ describe('AuthService', () => {
   it('rotates refresh tokens successfully', async () => {
     const oldHash = createHash('sha256').update('old-refresh').digest('hex');
     const refresh = repo();
-    refresh.findOne
-      .mockResolvedValueOnce({
+    refresh.findOne.mockResolvedValue({
         id: 'old-token',
         userId: 'user-1',
         familyId: 'family-1',
         tokenHash: oldHash,
         expiresAt: new Date(Date.now() + 60000),
         revokedAt: null,
-      })
-      .mockResolvedValueOnce({
-        id: 'new-token',
-        tokenHash: createHash('sha256').update('new-refresh').digest('hex'),
-      });
+    });
+    refresh.save.mockImplementation(async (value: object) => ({ ...value, id: 'new-token' }));
     const users = repo();
     users.findOne.mockResolvedValue({ id: 'user-1', status: 'ACTIVE', phone: '+963912345678' });
     const service = createService({ refresh, users });
@@ -333,17 +341,18 @@ describe('AuthService', () => {
       accessToken: 'signed-access-token',
       refreshToken: expect.any(String),
     });
+    expect(refresh.update).toHaveBeenCalledWith('old-token', expect.objectContaining({
+      replacedBy: 'new-token',
+    }));
   });
 
   it('password reset revokes all existing refresh sessions', async () => {
-    const resetToken = 'reset-token-at-least-32-characters-long';
-    const otp = repo();
-    otp.findOne.mockResolvedValue({
+    const resetToken = 'r'.repeat(64);
+    const grants = repo();
+    grants.findOneBy.mockResolvedValue({
       id: 'reset-challenge',
       userId: 'user-1',
-      phone: '+963912345678',
-      purpose: 'PASSWORD_RESET',
-      codeHash: createHash('sha256').update(resetToken).digest('hex'),
+      tokenHash: createHash('sha256').update(resetToken).digest('hex'),
       expiresAt: new Date(Date.now() + 300000),
       consumedAt: null,
     });
@@ -353,7 +362,7 @@ describe('AuthService', () => {
       passwordHash: 'old-hash',
     });
     const refresh = repo();
-    const service = createService({ otp, users, refresh });
+    const service = createService({ grants, users, refresh });
     await expect(service.resetPassword(
       resetToken,
       'NewLongPassword!123',

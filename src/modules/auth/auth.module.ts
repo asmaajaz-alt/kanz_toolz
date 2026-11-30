@@ -4,6 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   OtpChallengeEntity,
+  PasswordResetGrantEntity,
   PermissionEntity,
   RefreshTokenEntity,
   RoleEntity,
@@ -22,7 +23,6 @@ import {
   AssignedTaskGuard,
   JwtAuthGuard,
   PermissionsGuard,
-  ProviderCapabilityGuard,
   ResourceOwnershipGuard,
   RolesGuard,
 } from './auth.guards';
@@ -37,6 +37,7 @@ import {
       UserRoleEntity,
       RolePermissionEntity,
       OtpChallengeEntity,
+      PasswordResetGrantEntity,
       RefreshTokenEntity,
       UserEntity,
       AddressEntity,
@@ -54,7 +55,6 @@ import {
     RolesGuard,
     PermissionsGuard,
     ResourceOwnershipGuard,
-    ProviderCapabilityGuard,
     AssignedTaskGuard,
   ],
   exports: [
@@ -63,7 +63,6 @@ import {
     RolesGuard,
     PermissionsGuard,
     ResourceOwnershipGuard,
-    ProviderCapabilityGuard,
     AssignedTaskGuard,
   ],
 })
