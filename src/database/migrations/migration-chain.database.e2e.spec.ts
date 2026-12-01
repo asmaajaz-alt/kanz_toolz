@@ -178,6 +178,92 @@ describe('PostgreSQL migration chain (e2e)', () => {
     });
   });
 
+  it('preserves populated legacy report and custody records without verifying receipt', async () => {
+    await withDisposableDatabase(migrationClasses.filter((migration) => ![1850000000000, 1860000000000, 1870000000000, 1880000000000, 1890000000000]
+      .some((timestamp) => (typeof migration === 'string' ? migration : migration.name).endsWith(String(timestamp)))), async (source) => {
+      await source.runMigrations();
+      const [legacy] = await source.query<Array<{ taskId: string; itemId: string; employeeId: string; userId: string; reportId: string }>>(`
+        WITH customer AS (
+          INSERT INTO users (full_name,phone,password_hash) VALUES ('Legacy renter','+12025550993','fixture') RETURNING id
+        ), employee_user AS (
+          INSERT INTO users (full_name,phone,password_hash) VALUES ('Legacy employee','+12025550994','fixture') RETURNING id
+        ), employee AS (
+          INSERT INTO employees (user_id,employee_code) SELECT id,'LEGACY-REPORT' FROM employee_user RETURNING id
+        ), category AS (
+          INSERT INTO categories (name,slug) VALUES ('Legacy evidence','legacy-evidence') RETURNING id
+        ), product AS (
+          INSERT INTO products (category_id,name) SELECT id,'Legacy product' FROM category RETURNING id
+        ), variant AS (
+          INSERT INTO product_variants (product_id,name) SELECT id,'Legacy variant' FROM product RETURNING id
+        ), unit AS (
+          INSERT INTO units (owner_user_id,variant_id,rental_price)
+          SELECT employee_user.id,variant.id,100 FROM employee_user CROSS JOIN variant RETURNING id, owner_user_id, variant_id
+        ), zone AS (
+          INSERT INTO delivery_zones(name,city,delivery_fee) VALUES ('Legacy Zone','Legacy City',0) RETURNING id
+        ), zone_area AS (
+          INSERT INTO delivery_zone_areas(delivery_zone_id,city,area) SELECT id,'Legacy City','Legacy Area' FROM zone
+        ), address AS (
+          INSERT INTO addresses(user_id,city,area) SELECT id,'Legacy City','Legacy Area' FROM customer RETURNING id
+        ), booking AS (
+          INSERT INTO orders (user_id,order_number,rental_total,insurance_total,delivery_zone_id,delivery_fee,total_amount)
+          SELECT customer.id,'LEGACY-EVIDENCE',100,0,zone.id,0,100 FROM customer CROSS JOIN zone RETURNING id
+        ), line AS (
+          INSERT INTO order_lines (order_id,package_type,rental_start,rental_end,delivery_address_id)
+          SELECT booking.id,'CUSTOM',now(),now()+interval '1 day',address.id FROM booking CROSS JOIN address
+          RETURNING id,rental_start,rental_end
+        ), item AS (
+          INSERT INTO order_items (order_line_id,unit_id,owner_user_id,variant_id,rental_start,rental_end,
+            rental_price,platform_commission,owner_amount,insurance_amount)
+          SELECT line.id,unit.id,unit.owner_user_id,unit.variant_id,line.rental_start,line.rental_end,100,15,85,0
+          FROM line CROSS JOIN unit RETURNING id,unit_id,rental_start,rental_end
+        ), block AS (
+          INSERT INTO unit_blocks(unit_id,order_item_id,blocked_period)
+          SELECT unit_id,id,tstzrange(rental_start,rental_end,'[)') FROM item
+        ), tasks AS (
+          INSERT INTO order_tasks(order_item_id,task_type) SELECT item.id,t.kind FROM item
+          CROSS JOIN (VALUES ('DELIVERY_TO_CLIENT'::task_type),('RETURN_PICKUP'::task_type)) AS t(kind) RETURNING id,task_type
+        ), location AS (
+          INSERT INTO company_locations(name,city,area,street) VALUES ('Legacy Depot','Legacy City','Legacy Area','Street') RETURNING id
+        ), events AS (
+          INSERT INTO return_unit_events(task_id,event_type,order_id,unit_id,employee_id,company_location_id)
+          SELECT tasks.id,event.name,booking.id,item.unit_id,employee.id,location.id
+          FROM tasks CROSS JOIN booking CROSS JOIN item CROSS JOIN employee CROSS JOIN location
+          CROSS JOIN (VALUES ('PICKED_UP'),('IN_CUSTODY')) AS event(name) WHERE tasks.task_type = 'RETURN_PICKUP'
+        ), report AS (
+          INSERT INTO condition_reports(order_item_id,employee_id,stage,condition_grade,notes)
+          SELECT item.id,employee.id,'PRE_DELIVERY','GOOD','Original legacy report' FROM item CROSS JOIN employee RETURNING id
+        ) SELECT tasks.id AS "taskId",item.id AS "itemId",employee.id AS "employeeId",
+               employee_user.id AS "userId",report.id AS "reportId"
+        FROM tasks CROSS JOIN item CROSS JOIN employee CROSS JOIN employee_user CROSS JOIN report
+        WHERE tasks.task_type = 'RETURN_PICKUP'
+      `);
+
+      const current = new DataSource({ ...source.options, migrations: migrationClasses });
+      await current.initialize();
+      try {
+        expect((await current.runMigrations()).map(({ name }) => name)).toEqual([
+          'ReturnReceiptVerification1850000000000',
+          'ConditionInspectionEvidence1860000000000',
+          'ReturnInspectionIntegrity1870000000000',
+          'InitialInspectionSettlement1880000000000',
+          'OrderReturnLifecycle1890000000000',
+        ]);
+        expect(await current.showMigrations()).toBe(false);
+        expect(await current.query('SELECT event_type, actor_user_id FROM return_unit_events WHERE task_id = $1 ORDER BY event_type',
+          [legacy.taskId])).toEqual([{ event_type: 'IN_CUSTODY', actor_user_id: null },
+          { event_type: 'PICKED_UP', actor_user_id: null }]);
+        expect(await current.query('SELECT notes, actor_user_id, pickup_task_id FROM condition_reports WHERE id = $1',
+          [legacy.reportId])).toEqual([{ notes: 'Original legacy report', actor_user_id: null, pickup_task_id: null }]);
+        await expect(current.query(`INSERT INTO condition_reports
+          (order_item_id,employee_id,stage,condition_grade,actor_user_id,pickup_task_id,insurance_decision)
+          VALUES ($1,$2,'RETURN','GOOD',$3,$4,'GOOD')`, [legacy.itemId, legacy.employeeId, legacy.userId, legacy.taskId]))
+          .rejects.toMatchObject({ code: '23503' });
+      } finally {
+        await current.destroy();
+      }
+    });
+  });
+
   it('keeps already-upgraded databases at the current schema', async () => {
     const historicalChain = migrationClasses.filter((migration) => ![
       'PrepareLegacyProviderCopy1790000005000',

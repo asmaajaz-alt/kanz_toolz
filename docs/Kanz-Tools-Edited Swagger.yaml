@@ -1,0 +1,3004 @@
+openapi: 3.0.3
+info:
+  title: Kanz Tools Backend API
+  version: 1.0.0
+  description: 'OpenAPI 3.0 specification generated from the supplied Kanz Tools Postman collection and backend
+    testing guide. All routes are served under /api/v1. The guide identifies 84 active endpoints across 12 routed
+    modules. Successful responses are normally wrapped as {"data": ...}; errors use {"error":{"code":"...","message":"...","details":...}}.
+    Inline request schemas and examples are based on Postman request bodies; consult the accompanying testing guide
+    for complete DTO validation rules and workflow constraints. Unknown request-body properties are rejected by
+    the global validation pipe.'
+servers:
+- url: http://localhost:3000/api/v1
+  description: Local development server (adjust host/port as needed)
+tags:
+- name: Account
+- name: Admin
+- name: Auth
+- name: Cart
+- name: Categories
+- name: Delivery
+- name: Employees
+- name: Finance
+- name: Health
+- name: Orders
+- name: Payments
+- name: Products
+- name: Units
+paths:
+  /health:
+    get:
+      tags:
+      - Health
+      summary: Check API and dependencies
+      description: 'Public. Requires the backend, PostgreSQL, and Redis to be available. Access: Public (no bearer
+        token).'
+      operationId: Health_get_health
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Register client
+      description: 'Public. Creates an unverified client and sends an OTP through configured delivery. Obtain the
+        OTP out-of-band before Verify registration OTP. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_register
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+                fullName:
+                  type: string
+                  example: Test Client
+                password:
+                  type: string
+                  example: '{{testPassword}}'
+                passwordConfirmation:
+                  type: string
+                  example: '{{testPassword}}'
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+              fullName: Test Client
+              password: '{{testPassword}}'
+              passwordConfirmation: '{{testPassword}}'
+  /auth/verify-otp:
+    post:
+      tags:
+      - Auth
+      summary: Verify registration OTP
+      description: 'Public. Requires the six-digit OTP delivered for testPhone. Extracts accessToken and refreshToken
+        from the returned session. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_verify_otp
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+                otp:
+                  type: string
+                  example: '123456'
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+              otp: '123456'
+  /auth/resend-otp:
+    post:
+      tags:
+      - Auth
+      summary: Resend OTP
+      description: 'Public. Set purpose to REGISTER or PASSWORD_RESET; delivery/cooldown and auth rate limits apply.
+        Access: Public (no bearer token).'
+      operationId: Auth_post_auth_resend_otp
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+                purpose:
+                  type: string
+                  example: REGISTER
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+              purpose: REGISTER
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login
+      description: 'Public. Requires an existing active, phone-verified account. Extracts both tokens from the session
+        response. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_login
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+                password:
+                  type: string
+                  example: '{{testPassword}}'
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+              password: '{{testPassword}}'
+  /auth/forgot-password:
+    post:
+      tags:
+      - Auth
+      summary: Request password reset
+      description: 'Public. OTP delivery is out-of-band. The response intentionally does not confirm whether the
+        phone is eligible. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_forgot_password
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+  /auth/forgot-password/verify-otp:
+    post:
+      tags:
+      - Auth
+      summary: Verify password-reset OTP
+      description: 'Public. Requires the password-reset OTP; the response test stores data.resetToken into the collection
+        variable. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_forgot_password_verify_otp
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '{{testPhone}}'
+                otp:
+                  type: string
+                  example: '123456'
+              additionalProperties: false
+            example:
+              phone: '{{testPhone}}'
+              otp: '123456'
+  /auth/reset-password:
+    post:
+      tags:
+      - Auth
+      summary: Reset password
+      description: 'Public. Requires the resetToken from Verify password-reset OTP. Updates the test account password
+        and revokes existing sessions. Access: Public (no bearer token).'
+      operationId: Auth_post_auth_reset_password
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resetToken:
+                  type: string
+                  example: '{{resetToken}}'
+                password:
+                  type: string
+                  example: '{{testPassword}}'
+                passwordConfirmation:
+                  type: string
+                  example: '{{testPassword}}'
+              additionalProperties: false
+            example:
+              resetToken: '{{resetToken}}'
+              password: '{{testPassword}}'
+              passwordConfirmation: '{{testPassword}}'
+  /auth/refresh-token:
+    post:
+      tags:
+      - Auth
+      summary: Refresh session
+      description: 'Public. Rotates refreshToken and replaces both stored token variables from the returned session.
+        Access: Public (no bearer token).'
+      operationId: Auth_post_auth_refresh_token
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  example: '{{refreshToken}}'
+              additionalProperties: false
+            example:
+              refreshToken: '{{refreshToken}}'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Logout
+      description: 'Requires accessToken. Optionally revokes the refresh-token family. Access: JWT required; no
+        route-specific role restriction is declared in the guide.'
+      operationId: Auth_post_auth_logout
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  example: '{{refreshToken}}'
+              additionalProperties: false
+            example:
+              refreshToken: '{{refreshToken}}'
+  /account/me:
+    get:
+      tags:
+      - Account
+      summary: Get current account
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Account_get_account_me
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Account
+      summary: Update profile
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Account_patch_account_me
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Updated Test Client
+              additionalProperties: false
+            example:
+              fullName: Updated Test Client
+  /account/addresses:
+    get:
+      tags:
+      - Account
+      summary: List addresses
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Account_get_account_addresses
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Account
+      summary: Create address
+      description: 'Creates an address for the current client. Save the returned address ID to addressId before
+        assigning it to a cart item. Access: JWT required; no route-specific role restriction is declared in the
+        guide.'
+      operationId: Account_post_account_addresses
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                addressType:
+                  type: string
+                  example: HOME
+                label:
+                  type: string
+                  example: Test address
+                city:
+                  type: string
+                  example: Damascus
+                area:
+                  type: string
+                  example: Central
+                street:
+                  type: string
+                  example: Test street
+                isDefault:
+                  type: boolean
+              additionalProperties: false
+            example:
+              addressType: HOME
+              label: Test address
+              city: Damascus
+              area: Central
+              street: Test street
+              isDefault: true
+  /account/addresses/{addressId}:
+    patch:
+      tags:
+      - Account
+      summary: Update address
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Account_patch_account_addresses_addressId
+      parameters:
+      - name: addressId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                area:
+                  type: string
+                  example: Central
+                isDefault:
+                  type: boolean
+              additionalProperties: false
+            example:
+              area: Central
+              isDefault: true
+    delete:
+      tags:
+      - Account
+      summary: Delete address
+      description: 'Deletes the address owned by the current account. Access: JWT required; no route-specific role
+        restriction is declared in the guide.'
+      operationId: Account_delete_account_addresses_addressId
+      parameters:
+      - name: addressId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /categories:
+    get:
+      tags:
+      - Categories
+      summary: List public categories
+      description: 'Public; active categories only. Access: Public (no bearer token).'
+      operationId: Categories_get_categories
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+  /categories/{categoryId}:
+    get:
+      tags:
+      - Categories
+      summary: Get public category
+      description: 'Public; categoryId must identify an active category. Access: Public (no bearer token).'
+      operationId: Categories_get_categories_categoryId
+      parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+  /admin/categories:
+    get:
+      tags:
+      - Categories
+      summary: List all categories (admin)
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Categories_get_admin_categories
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Categories
+      summary: Create category
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Categories_post_admin_categories
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Test Tools
+                description:
+                  type: string
+                  example: Manual API test category
+              additionalProperties: false
+            example:
+              name: Test Tools
+              description: Manual API test category
+  /admin/categories/{categoryId}:
+    patch:
+      tags:
+      - Categories
+      summary: Update category
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Categories_patch_admin_categories_categoryId
+      parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  example: Updated test category
+                isActive:
+                  type: boolean
+              additionalProperties: false
+            example:
+              description: Updated test category
+              isActive: true
+  /products:
+    get:
+      tags:
+      - Products
+      summary: List public products
+      description: 'Public; active products in active categories only. Optional categoryId query filter is supported.
+        Access: Public (no bearer token).'
+      operationId: Products_get_products
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+  /products/{productId}:
+    get:
+      tags:
+      - Products
+      summary: Get public product
+      description: 'Public; includes active variants and category. Access: Public (no bearer token).'
+      operationId: Products_get_products_productId
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+  /admin/products:
+    get:
+      tags:
+      - Products
+      summary: List all products (admin)
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Products_get_admin_products
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Products
+      summary: Create product
+      description: 'Requires an active categoryId; store the returned product id in productId. Access: Requires
+        role: ADMIN|SUPER_ADMIN.'
+      operationId: Products_post_admin_products
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: string
+                  example: '{{categoryId}}'
+                name:
+                  type: string
+                  example: Test Drill
+                description:
+                  type: string
+                  example: Manual API test product
+                brand:
+                  type: string
+                  example: Example
+                safetyInstructions:
+                  type: string
+                  example: Use appropriate protective equipment.
+              additionalProperties: false
+            example:
+              categoryId: '{{categoryId}}'
+              name: Test Drill
+              description: Manual API test product
+              brand: Example
+              safetyInstructions: Use appropriate protective equipment.
+  /admin/products/{productId}/variants:
+    get:
+      tags:
+      - Products
+      summary: List product variants
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Products_get_admin_products_productId_variants
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Products
+      summary: Create product variant
+      description: 'Requires an active product; store the returned variant id in variantId. Access: Requires role:
+        ADMIN|SUPER_ADMIN.'
+      operationId: Products_post_admin_products_productId_variants
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Standard
+                sku:
+                  type: string
+                  example: TEST-DRILL-001
+                specifications:
+                  type: object
+                  properties:
+                    power:
+                      type: string
+                      example: example
+                  additionalProperties: false
+              additionalProperties: false
+            example:
+              name: Standard
+              sku: TEST-DRILL-001
+              specifications:
+                power: example
+  /admin/products/{productId}:
+    patch:
+      tags:
+      - Products
+      summary: Update product
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Products_patch_admin_products_productId
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Updated Test Drill
+                isActive:
+                  type: boolean
+              additionalProperties: false
+            example:
+              name: Updated Test Drill
+              isActive: true
+  /admin/variants/{variantId}:
+    patch:
+      tags:
+      - Products
+      summary: Update product variant
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Products_patch_admin_variants_variantId
+      parameters:
+      - name: variantId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Updated Standard
+                isActive:
+                  type: boolean
+              additionalProperties: false
+            example:
+              name: Updated Standard
+              isActive: true
+  /units:
+    get:
+      tags:
+      - Units
+      summary: List rental-available units
+      description: 'CLIENT token required. Returns only approved, active, received units with active catalog records.
+        Access: Requires role: CLIENT.'
+      operationId: Units_get_units
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Units
+      summary: Create provider unit
+      description: 'Requires active variantId. The new unit starts in PENDING_REVIEW and is not immediately rentable.
+        Access: Requires role: CLIENT.'
+      operationId: Units_post_units
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variantId:
+                  type: string
+                  example: '{{variantId}}'
+                title:
+                  type: string
+                  example: Test drill unit
+                description:
+                  type: string
+                  example: Disposable manual-test listing
+                rentalPrice:
+                  type: number
+                conditionGrade:
+                  type: string
+                  example: GOOD
+              additionalProperties: false
+            example:
+              variantId: '{{variantId}}'
+              title: Test drill unit
+              description: Disposable manual-test listing
+              rentalPrice: 25.5
+              conditionGrade: GOOD
+  /units/mine:
+    get:
+      tags:
+      - Units
+      summary: List my units
+      description: 'Access: Requires role: CLIENT.'
+      operationId: Units_get_units_mine
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /units/{unitId}:
+    get:
+      tags:
+      - Units
+      summary: Get unit
+      description: 'CLIENT token required. Unit id is a plain path string in the controller; use an actual unit
+        ID. Access: Requires role: CLIENT.'
+      operationId: Units_get_units_unitId
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Units
+      summary: Update my unit
+      description: 'Owned unit only; update returns it to review workflow. Access: Requires role: CLIENT.'
+      operationId: Units_patch_units_unitId
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: Updated test drill unit
+              additionalProperties: false
+            example:
+              title: Updated test drill unit
+    delete:
+      tags:
+      - Units
+      summary: Retire my unit
+      description: 'Soft-retirement; active bookings or company custody can prevent it. Access: Requires role: CLIENT.'
+      operationId: Units_delete_units_unitId
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /units/{unitId}/price-reviews:
+    post:
+      tags:
+      - Units
+      summary: Request unit price review
+      description: 'Owned, approved provider unit with no pending price review required. Access: Requires role:
+        CLIENT.'
+      operationId: Units_post_units_unitId_price_reviews
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                requestedPrice:
+                  type: number
+              additionalProperties: false
+            example:
+              requestedPrice: 27.5
+  /admin/units/pending:
+    get:
+      tags:
+      - Units
+      summary: List pending units (admin)
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Units_get_admin_units_pending
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/units/{unitId}/review:
+    patch:
+      tags:
+      - Units
+      summary: Review unit listing (admin)
+      description: 'Requires a pending-review unit. APPROVED begins shipment workflow; REJECTED records an optional
+        reason. Access: Requires role: ADMIN.'
+      operationId: Units_patch_admin_units_unitId_review
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: REJECTED
+                rejectionReason:
+                  type: string
+                  example: Manual test rejection
+              additionalProperties: false
+            example:
+              status: REJECTED
+              rejectionReason: Manual test rejection
+  /admin/units/company:
+    post:
+      tags:
+      - Units
+      summary: Create company-owned unit (admin)
+      description: 'Requires active variantId; creates a unit already approved and received. Access: Requires role:
+        ADMIN.'
+      operationId: Units_post_admin_units_company
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variantId:
+                  type: string
+                  example: '{{variantId}}'
+                title:
+                  type: string
+                  example: Company test unit
+                description:
+                  type: string
+                  example: Disposable company-owned test listing
+                rentalPrice:
+                  type: integer
+                conditionGrade:
+                  type: string
+                  example: GOOD
+              additionalProperties: false
+            example:
+              variantId: '{{variantId}}'
+              title: Company test unit
+              description: Disposable company-owned test listing
+              rentalPrice: 30
+              conditionGrade: GOOD
+  /admin/units/{unitId}/shipment/in-transit:
+    patch:
+      tags:
+      - Units
+      summary: Mark unit shipment in transit (admin)
+      description: 'Requires an approved unit with shipmentStatus PENDING_SHIPMENT. Access: Requires role: ADMIN.'
+      operationId: Units_patch_admin_units_unitId_shipment_in_transit
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/units/{unitId}/receive:
+    patch:
+      tags:
+      - Units
+      summary: Receive unit (admin)
+      description: 'Requires an approved non-retired unit pending shipment or in transit. Access: Requires role:
+        ADMIN.'
+      operationId: Units_patch_admin_units_unitId_receive
+      parameters:
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/unit-price-reviews:
+    get:
+      tags:
+      - Units
+      summary: List pending unit price reviews (admin)
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Units_get_admin_unit_price_reviews
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/unit-price-reviews/{requestId}:
+    patch:
+      tags:
+      - Units
+      summary: Review unit price request (admin)
+      description: 'Requires pending requestId; decision may update unit price history. Access: Requires role: ADMIN.'
+      operationId: Units_patch_admin_unit_price_reviews_requestId
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: REJECTED
+                rejectionReason:
+                  type: string
+                  example: Manual test rejection
+              additionalProperties: false
+            example:
+              status: REJECTED
+              rejectionReason: Manual test rejection
+  /publication-requests:
+    post:
+      tags:
+      - Units
+      summary: Publication requests - create
+      description: 'CLIENT token. New request begins PENDING; all mediaIds must refer to existing media. Keep mediaIds
+        empty when none are available. Access: Requires role: CLIENT.'
+      operationId: Units_post_publication_requests
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: Test generator
+                description:
+                  type: string
+                  example: Disposable publication request
+                conditionGrade:
+                  type: string
+                  example: GOOD
+                specifications:
+                  type: object
+                  properties:
+                    power:
+                      type: string
+                      example: example
+                  additionalProperties: false
+                rentalPrice:
+                  type: number
+                mediaIds:
+                  type: array
+                  items: {}
+              additionalProperties: false
+            example:
+              title: Test generator
+              description: Disposable publication request
+              conditionGrade: GOOD
+              specifications:
+                power: example
+              rentalPrice: 18.75
+              mediaIds: []
+  /publication-requests/mine:
+    get:
+      tags:
+      - Units
+      summary: Publication requests - list mine
+      description: 'Access: Requires role: CLIENT.'
+      operationId: Units_get_publication_requests_mine
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /publication-requests/mine/{requestId}:
+    get:
+      tags:
+      - Units
+      summary: Publication requests - get mine
+      description: 'Access: Requires role: CLIENT.'
+      operationId: Units_get_publication_requests_mine_requestId
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/publication-requests:
+    get:
+      tags:
+      - Units
+      summary: Publication requests - list (admin)
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Units_get_admin_publication_requests
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/publication-requests/{requestId}:
+    get:
+      tags:
+      - Units
+      summary: Publication requests - get (admin)
+      description: 'Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Units_get_admin_publication_requests_requestId
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/publication-requests/{requestId}/review:
+    patch:
+      tags:
+      - Units
+      summary: Publication requests - review (admin)
+      description: 'Requires a pending request. This example rejects it. For approval, supply the required category/product/variant
+        decision objects; approval creates a unit transactionally. Access: Requires role: ADMIN|SUPER_ADMIN.'
+      operationId: Units_patch_admin_publication_requests_requestId_review
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: REJECTED
+                rejectionReason:
+                  type: string
+                  example: Manual test rejection
+              additionalProperties: false
+            example:
+              status: REJECTED
+              rejectionReason: Manual test rejection
+  /cart:
+    get:
+      tags:
+      - Cart
+      summary: Get cart
+      description: 'Creates the caller''s active cart if none exists. Access: Requires role: CLIENT.'
+      operationId: Cart_get_cart
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Cart
+      summary: Update technician request
+      description: 'To request a technician, set technicianRequested true and supply valid technicianStart/technicianEnd;
+        a cart item is required. Access: Requires role: CLIENT.'
+      operationId: Cart_patch_cart
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                technicianRequested:
+                  type: boolean
+              additionalProperties: false
+            example:
+              technicianRequested: false
+  /cart/items:
+    post:
+      tags:
+      - Cart
+      summary: Add unit to cart
+      description: 'Requires an approved, received, available unit not owned by the client. This adds to cart but
+        does not book the unit. Access: Requires role: CLIENT.'
+      operationId: Cart_post_cart_items
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unitId:
+                  type: string
+                  example: '{{unitId}}'
+                rentalStart:
+                  type: string
+                  example: '2030-05-01T10:00:00.000Z'
+                rentalEnd:
+                  type: string
+                  example: '2030-05-03T10:00:00.000Z'
+              additionalProperties: false
+            example:
+              unitId: '{{unitId}}'
+              rentalStart: '2030-05-01T10:00:00.000Z'
+              rentalEnd: '2030-05-03T10:00:00.000Z'
+  /cart/items/{itemId}:
+    patch:
+      tags:
+      - Cart
+      summary: Update cart item
+      description: 'Requires itemId from the current client''s cart and an addressId owned by that client. Access:
+        Requires role: CLIENT.'
+      operationId: Cart_patch_cart_items_itemId
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deliveryAddressId:
+                  type: string
+                  example: '{{addressId}}'
+              additionalProperties: false
+            example:
+              deliveryAddressId: '{{addressId}}'
+    delete:
+      tags:
+      - Cart
+      summary: Remove cart item
+      description: 'Access: Requires role: CLIENT.'
+      operationId: Cart_delete_cart_items_itemId
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/delivery-zones:
+    get:
+      tags:
+      - Delivery
+      summary: List delivery zones
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Delivery_get_admin_delivery_zones
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/delivery-zones/{zoneId}/areas:
+    post:
+      tags:
+      - Delivery
+      summary: Add delivery area
+      description: 'Requires zoneId for the fixed Damascus or Rural Damascus zone; duplicate mappings conflict.
+        Access: Requires role: ADMIN.'
+      operationId: Delivery_post_admin_delivery_zones_zoneId_areas
+      parameters:
+      - name: zoneId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                city:
+                  type: string
+                  example: Damascus
+                area:
+                  type: string
+                  example: Central
+              additionalProperties: false
+            example:
+              city: Damascus
+              area: Central
+  /admin/delivery-zones/areas/{areaId}:
+    delete:
+      tags:
+      - Delivery
+      summary: Remove delivery area
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Delivery_delete_admin_delivery_zones_areas_areaId
+      parameters:
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /payments/{paymentId}/online-mock/confirm:
+    post:
+      tags:
+      - Payments
+      summary: Confirm online-mock payment
+      description: 'CLIENT token. Requires a pre-existing owned ONLINE_MOCK payment with a valid order and a unique
+        Idempotency-Key. This is state-changing; no HTTP checkout/payment creation route is registered. Access:
+        Requires role: CLIENT.'
+      operationId: Payments_post_payments_paymentId_online_mock_confirm
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Non-empty idempotency key, maximum 255 characters.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/payouts:
+    get:
+      tags:
+      - Finance
+      summary: List payouts
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Finance_get_admin_payouts
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/payouts/{payoutId}/approve:
+    patch:
+      tags:
+      - Finance
+      summary: Approve payout
+      description: 'Requires an existing pending non-legacy payout. State-changing. Access: Requires role: ADMIN.'
+      operationId: Finance_patch_admin_payouts_payoutId_approve
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/payouts/{payoutId}/confirm:
+    post:
+      tags:
+      - Finance
+      summary: Confirm payout
+      description: 'Requires an approved payout, matching method, and unique Idempotency-Key. State-changing finance
+        operation. Access: Requires role: ADMIN.'
+      operationId: Finance_post_admin_payouts_payoutId_confirm
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Non-empty idempotency key, maximum 255 characters.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                method:
+                  type: string
+                  example: ONLINE_MOCK
+              additionalProperties: false
+            example:
+              method: ONLINE_MOCK
+  /admin/employee-accounts:
+    get:
+      tags:
+      - Employees
+      summary: List employee accounts
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Employees_get_admin_employee_accounts
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Employees
+      summary: Create employee account
+      description: 'ADMIN token. Creates an account and sends an OTP; verify using the configured OTP delivery integration
+        before attempting employee login. Access: Requires role: ADMIN.'
+      operationId: Employees_post_admin_employee_accounts
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Test Employee
+                phone:
+                  type: string
+                  example: '{{employeePhone}}'
+                initialPassword:
+                  type: string
+                  example: '{{testPassword}}'
+                employeeCode:
+                  type: string
+                  example: '{{employeeCode}}'
+                jobTitle:
+                  type: string
+                  example: Manual tester
+              additionalProperties: false
+            example:
+              fullName: Test Employee
+              phone: '{{employeePhone}}'
+              initialPassword: '{{testPassword}}'
+              employeeCode: '{{employeeCode}}'
+              jobTitle: Manual tester
+  /admin/employee-accounts/{employeeId}:
+    get:
+      tags:
+      - Employees
+      summary: Get employee account
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Employees_get_admin_employee_accounts_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Employees
+      summary: Update employee account
+      description: 'Access: Requires role: ADMIN.'
+      operationId: Employees_patch_admin_employee_accounts_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jobTitle:
+                  type: string
+                  example: Updated manual tester
+              additionalProperties: false
+            example:
+              jobTitle: Updated manual tester
+    delete:
+      tags:
+      - Employees
+      summary: Soft-delete employee account
+      description: 'State-changing; deactivates and soft-deletes the account and revokes sessions. Access: Requires
+        role: ADMIN.'
+      operationId: Employees_delete_admin_employee_accounts_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/employee-accounts/{employeeId}/status:
+    patch:
+      tags:
+      - Employees
+      summary: Set employee status
+      description: 'Setting ACTIVE requires the account''s phone to be verified. Access: Requires role: ADMIN.'
+      operationId: Employees_patch_admin_employee_accounts_employeeId_status
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: SUSPENDED
+              additionalProperties: false
+            example:
+              status: SUSPENDED
+  /admin/admins:
+    get:
+      tags:
+      - Admin
+      summary: Management - list admins
+      description: 'JWT-only in current code: no explicit role metadata on AdminController. Access: JWT required;
+        no route-specific role restriction is declared in the guide.'
+      operationId: Admin_get_admin_admins
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Admin
+      summary: Management - create admin
+      description: 'JWT-only in current code. New account needs verification before login. Access: JWT required;
+        no route-specific role restriction is declared in the guide.'
+      operationId: Admin_post_admin_admins
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Test Admin
+                phone:
+                  type: string
+                  example: '{{adminPhone}}'
+                password:
+                  type: string
+                  example: '{{testPassword}}'
+              additionalProperties: false
+            example:
+              fullName: Test Admin
+              phone: '{{adminPhone}}'
+              password: '{{testPassword}}'
+  /admin/admins/{adminId}:
+    get:
+      tags:
+      - Admin
+      summary: Management - get admin
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Admin_get_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Admin
+      summary: Management - update admin
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Admin_patch_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Updated Test Admin
+                status:
+                  type: string
+                  example: SUSPENDED
+              additionalProperties: false
+            example:
+              fullName: Updated Test Admin
+              status: SUSPENDED
+    delete:
+      tags:
+      - Admin
+      summary: Management - soft-delete admin
+      description: 'JWT-only in current code. Soft-deletes the target; destructive to subsequent test use. Access:
+        JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Admin_delete_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /admin/employees:
+    get:
+      tags:
+      - Admin
+      summary: Management - list employees
+      description: 'JWT-only in current code; optional filters include isActive and jobTitle. Access: JWT required;
+        no route-specific role restriction is declared in the guide.'
+      operationId: Admin_get_admin_employees
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Admin
+      summary: Management - link existing user as employee
+      description: 'JWT-only in current code. Requires a pre-existing non-privileged userId; this differs from Employees
+        > Create employee account, which creates the user. Access: JWT required; no route-specific role restriction
+        is declared in the guide.'
+      operationId: Admin_post_admin_employees
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+                  example: '{{userId}}'
+                employeeCode:
+                  type: string
+                  example: '{{employeeCode}}'
+                jobTitle:
+                  type: string
+                  example: Manual tester
+                isActive:
+                  type: boolean
+              additionalProperties: false
+            example:
+              userId: '{{userId}}'
+              employeeCode: '{{employeeCode}}'
+              jobTitle: Manual tester
+              isActive: true
+  /admin/employees/{employeeId}:
+    get:
+      tags:
+      - Admin
+      summary: Management - get employee
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Admin_get_admin_employees_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Admin
+      summary: Management - update employee
+      description: 'Access: JWT required; no route-specific role restriction is declared in the guide.'
+      operationId: Admin_patch_admin_employees_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jobTitle:
+                  type: string
+                  example: Updated manual tester
+                isActive:
+                  type: boolean
+              additionalProperties: false
+            example:
+              jobTitle: Updated manual tester
+              isActive: true
+    delete:
+      tags:
+      - Admin
+      summary: Management - deactivate employee
+      description: 'JWT-only in current code. Deactivates employee; response has no body (204). Access: JWT required;
+        no route-specific role restriction is declared in the guide.'
+      operationId: Admin_delete_admin_employees_employeeId
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /super-admin/admins:
+    get:
+      tags:
+      - Admin
+      summary: Super-admin - list admin accounts
+      description: 'Requires SUPER_ADMIN role. Access: Requires role: SUPER_ADMIN.'
+      operationId: Admin_get_super_admin_admins
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Admin
+      summary: Super-admin - create admin account
+      description: 'Requires SUPER_ADMIN; sends verification OTP using configured delivery integration. Access:
+        Requires role: SUPER_ADMIN.'
+      operationId: Admin_post_super_admin_admins
+      parameters: []
+      responses:
+        '201':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Test Admin
+                phone:
+                  type: string
+                  example: '{{adminPhone}}'
+                initialPassword:
+                  type: string
+                  example: '{{testPassword}}'
+              additionalProperties: false
+            example:
+              fullName: Test Admin
+              phone: '{{adminPhone}}'
+              initialPassword: '{{testPassword}}'
+  /super-admin/admins/{adminId}:
+    get:
+      tags:
+      - Admin
+      summary: Super-admin - get admin account
+      description: 'Access: Requires role: SUPER_ADMIN.'
+      operationId: Admin_get_super_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Admin
+      summary: Super-admin - update admin account
+      description: 'Access: Requires role: SUPER_ADMIN.'
+      operationId: Admin_patch_super_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Updated Test Admin
+              additionalProperties: false
+            example:
+              fullName: Updated Test Admin
+    delete:
+      tags:
+      - Admin
+      summary: Super-admin - soft-delete admin account
+      description: 'State-changing; soft-deletes the account and revokes sessions. Access: Requires role: SUPER_ADMIN.'
+      operationId: Admin_delete_super_admin_admins_adminId
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+  /super-admin/admins/{adminId}/status:
+    patch:
+      tags:
+      - Admin
+      summary: Super-admin - set admin status
+      description: 'Access: Requires role: SUPER_ADMIN.'
+      operationId: Admin_patch_super_admin_admins_adminId_status
+      parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Path identifier.
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: SUSPENDED
+              additionalProperties: false
+            example:
+              status: SUSPENDED
+  /owner/earnings:
+    get:
+      tags:
+      - Orders
+      summary: Get owner earnings and payouts
+      description: 'CLIENT owner token. Returns totals and cursor-paged payout records for the current user. Access:
+        Requires role: CLIENT.'
+      operationId: Orders_get_owner_earnings
+      parameters: []
+      responses:
+        '200':
+          description: 'Successful response. Controller results are normally wrapped in a {"data": ...} envelope.'
+        '400':
+          description: Validation error or invalid query/path input.
+        '401':
+          description: Missing or invalid bearer token, when authentication is required.
+        '403':
+          description: Insufficient role or resource access.
+        '404':
+          description: Resource not found.
+        '409':
+          description: Conflict with current resource state.
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SuccessEnvelope:
+      type: object
+      properties:
+        data: {}
+      required:
+      - data
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details: {}
+          required:
+          - code
+          - message
+      required:
+      - error

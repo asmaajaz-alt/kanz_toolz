@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ConditionReportsController } from './condition-reports.controller';
+import { ConditionReportsService } from './condition-reports.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   ConditionReportEntity,
@@ -12,5 +14,8 @@ import {
       ConditionReportMediaEntity,
     ]),
   ],
+  controllers: [ConditionReportsController],
+  providers: [ConditionReportsService],
+  exports: [ConditionReportsService],
 })
 export class ConditionReportsModule {}

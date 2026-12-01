@@ -43,7 +43,7 @@ describe('CORS HTTP policy', () => {
       .expect(204).expect('Access-Control-Allow-Origin', origin)
       .expect('Access-Control-Max-Age', '600');
     expect(response.headers['access-control-allow-methods']).toBe('GET,POST,PATCH,PUT,DELETE,OPTIONS');
-    expect(response.headers['access-control-allow-headers']).toBe('Content-Type,Authorization,Accept');
+    expect(response.headers['access-control-allow-headers']).toBe('Content-Type,Authorization,Accept,Idempotency-Key');
     expect(response.headers['access-control-allow-credentials']).toBeUndefined();
     const denied = await request(app.getHttpServer()).options('/resource').set('Origin', 'https://denied.example')
       .set('Access-Control-Request-Method', 'PATCH');

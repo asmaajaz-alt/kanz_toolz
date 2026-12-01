@@ -45,6 +45,31 @@ class EmployeeTaskFixtureController {
   }
 }
 
+const phaseApiOperations = [
+  'get /orders',
+  'get /orders/{orderId}',
+  'get /owner/earnings',
+  'post /payments/{paymentId}/online-mock/confirm',
+  'get /delivery/tasks',
+  'get /delivery/tasks/{taskId}',
+  'get /admin/delivery/tasks',
+  'get /admin/delivery/tasks/{taskId}',
+  'get /admin/delivery-zones',
+  'post /admin/delivery-zones/{zoneId}/areas',
+  'delete /admin/delivery-zones/areas/{areaId}',
+  'patch /admin/orders/{orderId}/delivery-assignment',
+  'patch /delivery/orders/{orderId}/dispatch',
+  'patch /delivery/orders/{orderId}/handover',
+  'patch /admin/orders/{orderId}/return-assignment',
+  'patch /delivery/tasks/{taskId}/return-pickup',
+  'patch /delivery/tasks/{taskId}/company-arrival',
+  'post /orders/{orderId}/items/{orderItemId}/condition-inspections',
+  'get /orders/{orderId}/condition-inspections',
+  'get /condition-inspections/{inspectionId}',
+  'post /orders/{orderId}/items/{orderItemId}/insurance/settle',
+  'patch /admin/orders/{orderId}/returned',
+    ] as const;
+
 describe('Database-backed authentication (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -878,6 +903,149 @@ describe('Database-backed authentication (e2e)', () => {
       .expect(({ body }) => expect(body.data).toMatchObject({ status: 'PENDING', payment: { status: 'PAID' } }));
   });
 
+  it('tests all 22 Phase 6 and 7 operations over HTTP for authentication, permissions and path validation', async () => {
+    const customer = await actor(10);
+    const admin = await actor(11, 'ADMIN');
+    const worker = await actor(14);
+    const bearer = { type: 'bearer' as const };
+    await api().post('/api/v1/admin/employees').auth(admin.accessToken, bearer)
+      .send({ userId: worker.id, employeeCode: 'HTTP-COVERAGE', jobTitle: 'DELIVERY' }).expect(201);
+    await dataSource.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT id FROM roles WHERE name = 'CLIENT')",
+      [admin.id],
+    );
+    const operations = createWorkingSwagger(app).paths;
+    const validUuid = '00000000-0000-4000-8000-000000000001';
+    const unit = { unitId: validUuid, companyLocationId: validUuid };
+    const validBodies: Record<string, object> = {
+      'post /admin/delivery-zones/{zoneId}/areas': { city: 'Test city', area: 'Test area' },
+      'patch /admin/orders/{orderId}/delivery-assignment': { employeeId: validUuid },
+      'patch /admin/orders/{orderId}/return-assignment': { employeeId: validUuid },
+      'patch /delivery/orders/{orderId}/dispatch': { companyLocationId: validUuid },
+      'patch /delivery/orders/{orderId}/handover': {},
+      'patch /delivery/tasks/{taskId}/return-pickup': { ...unit, outcome: 'MISSING' },
+      'patch /delivery/tasks/{taskId}/company-arrival': unit,
+      'post /orders/{orderId}/items/{orderItemId}/condition-inspections': {
+        stage: 'PRE_DELIVERY', conditionGrade: 'GOOD',
+      },
+      'post /orders/{orderId}/items/{orderItemId}/insurance/settle': { conditionReportId: validUuid },
+    };
+    const permissionRoutes: { method: 'get' | 'patch' | 'post'; url: string }[] = [];
+    for (const operation of phaseApiOperations) {
+      const [method, path] = operation.split(' ') as ['get' | 'post' | 'patch' | 'delete', string];
+      const route = '/api/v1' + path;
+      const url = route.replace(/\{[^}]+\}/g, validUuid);
+      const clientRoute = /^(\/orders$|\/orders\/\{orderId\}$|\/owner\/|\/payments\/)/.test(path);
+      const employeeRoute = path.startsWith('/delivery/') || path.includes('/condition-inspections')
+        || path.endsWith('/insurance/settle');
+      const authorizedActor = clientRoute ? customer : employeeRoute ? worker : admin;
+      expect(operations[route]?.[method]).toBeDefined();
+      await api()[method](url).expect(401);
+      await api()[method](url).set('Authorization', 'Bearer invalid-token').expect(401);
+      await api()[method](url).auth((clientRoute ? admin : customer).accessToken, bearer).expect(403);
+      for (const [parameter] of route.matchAll(/\{[^}]+\}/g)) {
+        const invalidUrl = route.replace(parameter, 'invalid-uuid').replace(/\{[^}]+\}/g, validUuid);
+        const invalid = api()[method](invalidUrl).auth(authorizedActor.accessToken, bearer)
+          .set('Idempotency-Key', 'invalid-path-coverage');
+        if (validBodies[operation]) invalid.send(validBodies[operation]);
+        await invalid.expect(400).expect(({ body }) =>
+          expect(body.error.message).toMatch(/uuid is expected/i),
+        );
+      }
+      if (employeeRoute && method !== 'delete') permissionRoutes.push({ method, url });
+    }
+
+    const [grants] = await dataSource.query<[Array<{ role_id: string; permission_id: string }>, number]>(
+      `DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE name = 'EMPLOYEE')
+       RETURNING role_id, permission_id`,
+    );
+    try {
+      expect(grants.length).toBeGreaterThan(0);
+      for (const { method, url } of permissionRoutes) {
+        await api()[method](url).auth(worker.accessToken, bearer).expect(403);
+      }
+    } finally {
+      await dataSource.query(
+        'INSERT INTO role_permissions SELECT role_id, permission_id FROM jsonb_to_recordset($1::jsonb) AS grant_(role_id uuid, permission_id uuid)',
+        [JSON.stringify(grants)],
+      );
+    }
+  });
+
+  it('tests Phase 6 and 7 supporting earnings and zone routes with PostgreSQL readback', async () => {
+    const customer = await actor(12);
+    const admin = await actor(13, 'ADMIN');
+    const zonePath = '/api/v1/admin/delivery-zones';
+    const adminAuth = { type: 'bearer' as const };
+    const zones = await api().get(zonePath).auth(admin.accessToken, adminAuth).expect(200);
+    const databaseZones = await dataSource.query<Array<{ id: string; name: string }>>(
+      "SELECT id, name FROM delivery_zones WHERE name IN ('Damascus', 'Rural Damascus') ORDER BY name",
+    );
+    expect(zones.body.data.map(({ id, name }: { id: string; name: string }) => ({ id, name }))).toEqual(databaseZones);
+    expect(databaseZones).toHaveLength(2);
+    const addPath = zonePath + '/' + databaseZones[0].id + '/areas';
+    const input = { city: 'Coverage test', area: 'Runtime audit' };
+    await api().post(addPath).auth(admin.accessToken, adminAuth).send({ city: input.city }).expect(400);
+    await api().post(addPath).auth(admin.accessToken, adminAuth).send({ ...input, status: 'ACTIVE' }).expect(400);
+    await api().post(zonePath + '/invalid/areas').auth(admin.accessToken, adminAuth).send(input).expect(400);
+    const added = await api().post(addPath).auth(admin.accessToken, adminAuth).send(input).expect(201);
+    const areaId = added.body.data.id as string;
+    const readArea = () => dataSource.query(
+      'SELECT city, area, delivery_zone_id FROM delivery_zone_areas WHERE id = $1', [areaId],
+    );
+    expect(await readArea()).toEqual([{ ...input, delivery_zone_id: databaseZones[0].id }]);
+    await api().post(addPath).auth(admin.accessToken, adminAuth)
+      .send({ city: input.city.toUpperCase(), area: input.area }).expect(409);
+    expect(await readArea()).toHaveLength(1);
+    await api().delete(zonePath + '/areas/invalid').auth(admin.accessToken, adminAuth).expect(400);
+    await api().delete(zonePath + '/areas/' + areaId).auth(admin.accessToken, adminAuth).expect(200)
+      .expect(({ body }) => expect(body.data).toEqual({ deleted: true }));
+    expect(await readArea()).toEqual([]);
+    await api().delete(zonePath + '/areas/' + areaId).auth(admin.accessToken, adminAuth).expect(404);
+    await seedDeliveryTasks(customer.id, admin.id, null, 'COVERAGE-EARNINGS-1', 1);
+    await seedDeliveryTasks(customer.id, admin.id, null, 'COVERAGE-EARNINGS-2', 1);
+    await seedDeliveryTasks(admin.id, customer.id, null, 'COVERAGE-EARNINGS-3', 1);
+    const payouts = await dataSource.query<Array<{ id: string; owner_user_id: string }>>(
+      `WITH snapshots AS (
+         SELECT o.id AS order_id, oi.id AS order_item_id, oi.owner_user_id, oi.owner_amount
+         FROM orders o JOIN order_lines ol ON ol.order_id = o.id
+         JOIN order_items oi ON oi.order_line_id = ol.id
+         WHERE o.order_number LIKE 'COVERAGE-EARNINGS-%'
+       ), inserted AS (
+         INSERT INTO payouts (owner_user_id, order_id, amount, payout_method, created_at)
+         SELECT owner_user_id, order_id, owner_amount, 'CASH', date_trunc('milliseconds', now())
+         FROM snapshots RETURNING id, owner_user_id, order_id
+       ), items AS (
+         INSERT INTO payout_items (payout_id, order_item_id, amount)
+         SELECT p.id, s.order_item_id, s.owner_amount FROM inserted p JOIN snapshots s USING (order_id)
+       )
+       SELECT id, owner_user_id FROM inserted ORDER BY id`,
+    );
+    expect(payouts).toHaveLength(3);
+    const ownIds = payouts.filter((payout) => payout.owner_user_id === customer.id).map(({ id }) => id).reverse();
+    const earnings = '/api/v1/owner/earnings';
+    const readEarnings = (query: Record<string, string | number>) =>
+      api().get(earnings).auth(customer.accessToken, adminAuth).query(query).expect(200);
+    const { body: { data: first } } = await readEarnings({ pageSize: 1 });
+    expect(first).toEqual({
+      totals: { pending: '170.00', approved: '0', processing: '0', paid: '0', failed: '0' },
+      payouts: [expect.objectContaining({ id: ownIds[0], amount: '85.00', status: 'PENDING' })],
+      nextCursor: expect.any(String),
+    });
+    const { body: { data: second } } = await readEarnings({ pageSize: 1, cursor: first.nextCursor });
+    expect(second.payouts).toEqual([expect.objectContaining({ id: ownIds[1], amount: '85.00' })]);
+    expect(second.nextCursor).toBeNull();
+    expect(await dataSource.query('SELECT id, owner_user_id FROM payouts WHERE id = ANY($1) ORDER BY id',
+      [payouts.map(({ id }) => id)])).toEqual(payouts);
+    await api().get(earnings).auth(customer.accessToken, adminAuth).query({ pageSize: 101 }).expect(400);
+    await api().get(earnings).auth(customer.accessToken, adminAuth).query({ cursor: 'invalid' }).expect(400);
+    await api().post('/api/v1/payments/invalid/online-mock/confirm')
+      .auth(customer.accessToken, adminAuth).set('Idempotency-Key', 'invalid-id').expect(400);
+    await api().patch('/api/v1/admin/payouts/invalid/approve').auth(admin.accessToken, adminAuth).expect(400);
+    await api().post('/api/v1/admin/payouts/invalid/confirm')
+      .auth(admin.accessToken, adminAuth).set('Idempotency-Key', 'invalid-id').send({ method: 'ONLINE_MOCK' }).expect(400);
+  });
+
   it('matches all registered API operations with served Swagger, static Swagger and Postman', async () => {
     const runtime = createWorkingSwagger(app);
     const staticDoc = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
@@ -893,7 +1061,6 @@ describe('Database-backed authentication (e2e)', () => {
       route?.path?.startsWith('/api/v1/') && !route.path.startsWith('/api/v1/test/')
         ? Object.keys(route.methods).map((method) => method.toUpperCase() + ' ' + route.path.replace(/:(\w+)/g, '{$1}'))
         : []);
-    expect(registered).toHaveLength(26);
     const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
       variable: { key: string; value: string }[];
       item: { name: string; item: {
@@ -939,7 +1106,10 @@ describe('Database-backed authentication (e2e)', () => {
         .replace(/\{\{(?:managedAdminId|employeeId)\}\}/, '{id}').replace('{{addressId}}', '{addressId}');
       return request.method + ' ' + path;
     });
-    expect(postmanSignatures.sort()).toEqual(registered.sort());
+    const authCollectionRoutes = registered.filter((signature) =>
+      / \/api\/v1\/(auth\/|account\/|health$|admin\/(admins|employees)(\/|$))/.test(signature));
+    expect(authCollectionRoutes).toHaveLength(26);
+    expect(postmanSignatures.sort()).toEqual(authCollectionRoutes.sort());
     expect(Object.entries(runtime.paths).flatMap(([path, methods]) => Object.keys(methods)
       .map((method) => method.toUpperCase() + ' ' + path)).sort()).toEqual(registered.sort());
   });
@@ -1102,35 +1272,34 @@ describe('Database-backed authentication (e2e)', () => {
     }
   });
 
-  it('preserves assigned task relationships and removes employee-only access on deactivation', async () => {
-    const admin = await actor(68, 'ADMIN');
-    const worker = await actor(69);
-    const path = '/api/v1/admin/employees';
-    const employeeId = (await api().post(path).auth(admin.accessToken, { type: 'bearer' })
-      .send({ userId: worker.id, employeeCode: 'TASK-HISTORY', jobTitle: 'DELIVERY' })
-      .expect(201)).body.data.id as string;
-    const tasks = await dataSource.transaction(async (manager) => {
+  async function seedDeliveryTasks(ownerId: string, customerId: string, employeeId: string | null,
+    orderNumber: string, unitCount: number, technicianId: string | null = null) {
+    return dataSource.transaction(async (manager) => {
       const rows = await manager.query(`
         WITH category AS (
-          INSERT INTO categories (name, slug) VALUES ('Task Fixture', 'phase4-task-fixture') RETURNING id
+          INSERT INTO categories (name, slug) VALUES ('Task Fixture', lower($4::text) || '-category') RETURNING id
         ), product AS (
           INSERT INTO products (category_id, name) SELECT id, 'Fixture' FROM category RETURNING id
         ), variant AS (
           INSERT INTO product_variants (product_id, name) SELECT id, 'Fixture' FROM product RETURNING id
         ), unit AS (
           INSERT INTO units (owner_user_id, variant_id, rental_price)
-          SELECT $1::uuid, variant.id, 100 FROM variant
+          SELECT $1::uuid, variant.id, 100 FROM variant CROSS JOIN generate_series(1, $5::int)
           RETURNING id, owner_user_id, variant_id
         ), address AS (
-          INSERT INTO addresses (user_id, city, area) VALUES ($2, 'Fixture City', 'Fixture Area') RETURNING id
+          INSERT INTO addresses (user_id, city, area) VALUES ($2, $4, 'Fixture Area') RETURNING id
         ), zone AS (
-          INSERT INTO delivery_zones (name, city, delivery_fee) VALUES ('Fixture Zone', 'Fixture City', 0) RETURNING id
+          INSERT INTO delivery_zones (name, city, delivery_fee) VALUES ($4, $4, 0) RETURNING id
         ), zone_area AS (
           INSERT INTO delivery_zone_areas (delivery_zone_id, city, area)
-          SELECT id, 'Fixture City', 'Fixture Area' FROM zone
+          SELECT id, $4, 'Fixture Area' FROM zone
         ), order_row AS (
-          INSERT INTO orders (order_number, user_id, rental_total, insurance_total, delivery_zone_id, delivery_fee, total_amount)
-          SELECT 'PHASE4-FIXTURE', $2, 100, 0, id, 0, 100 FROM zone RETURNING id
+          INSERT INTO orders (order_number, user_id, rental_total, insurance_total, delivery_zone_id, delivery_fee, total_amount, technician_requested)
+          SELECT $4, $2, 100 * $5::int, CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 25 * $5::int ELSE 0 END, id, 0,
+            (CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 125 ELSE 100 END) * $5::int, $6::uuid IS NOT NULL FROM zone RETURNING id
+        ), reservation AS (
+          INSERT INTO technician_reservations (order_id, starts_at, ends_at, fee)
+          SELECT id, now(), now() + interval '1 hour', 0 FROM order_row WHERE $6 IS NOT NULL
         ), line AS (
           INSERT INTO order_lines (order_id, package_type, rental_start, rental_end, delivery_address_id)
           SELECT order_row.id, 'CUSTOM', now(), now() + interval '1 day', address.id
@@ -1138,7 +1307,7 @@ describe('Database-backed authentication (e2e)', () => {
         ), item AS (
           INSERT INTO order_items (order_line_id, unit_id, owner_user_id, variant_id, rental_start, rental_end,
             rental_price, platform_commission, owner_amount, insurance_amount)
-          SELECT line.id, unit.id, unit.owner_user_id, unit.variant_id, line.rental_start, line.rental_end, 100, 15, 85, 0
+          SELECT line.id, unit.id, unit.owner_user_id, unit.variant_id, line.rental_start, line.rental_end, 100, 15, 85, CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 25 ELSE 0 END
           FROM line CROSS JOIN unit RETURNING id, unit_id, rental_start, rental_end
         ), booking AS (
           INSERT INTO unit_blocks (unit_id, order_item_id, blocked_period)
@@ -1148,9 +1317,543 @@ describe('Database-backed authentication (e2e)', () => {
         SELECT item.id, $3, task.task_type FROM item
         CROSS JOIN (VALUES ('DELIVERY_TO_CLIENT'::task_type), ('RETURN_PICKUP'::task_type)) AS task(task_type)
         RETURNING id
-      `, [admin.id, worker.id, employeeId]) as { id: string }[];
+      `, [ownerId, customerId, employeeId, orderNumber, unitCount, technicianId]) as { id: string }[];
       return rows;
     });
+  }
+
+  it('scopes Phase 7A task reads and serializes Order-level assignment', async () => {
+    const [{ database }] = await dataSource.query<Array<{ database: string }>>('SELECT current_database() AS database');
+    if (database !== testDatabase || !/^kanz_auth_e2e_[0-9]+_[0-9]+_test$/.test(database)) {
+      throw new Error('Phase 7A requires a generated disposable test database');
+    }
+    const admin = await actor(40, 'ADMIN');
+    const worker = await actor(41);
+    const alternative = await actor(42);
+    const inactive = await actor(43);
+    const customer = await actor(44);
+    const employees = '/api/v1/admin/employees';
+    const add = async (userId: string, employeeCode: string) => (await api().post(employees)
+      .auth(admin.accessToken, { type: 'bearer' }).send({ userId, employeeCode, jobTitle: 'DELIVERY' })
+      .expect(201)).body.data.id as string;
+    const first = await add(worker.id, 'TASK-RACE-A');
+    const second = await add(alternative.id, 'TASK-RACE-B');
+    const disabled = await add(inactive.id, 'TASK-RACE-C');
+    await api().delete(employees + '/' + disabled).auth(admin.accessToken, { type: 'bearer' }).expect(204);
+    await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7A-RACE', 2);
+    const unrelated = await seedDeliveryTasks(admin.id, customer.id, second, 'PHASE7A-OTHER', 1);
+    const [{ id: orderId }] = await dataSource.query<Array<{ id: string }>>(
+      "SELECT id FROM orders WHERE order_number = 'PHASE7A-RACE'",
+    );
+    const [{ id: otherOrderId }] = await dataSource.query<Array<{ id: string }>>(
+      "SELECT id FROM orders WHERE order_number = 'PHASE7A-OTHER'",
+    );
+    const list = '/api/v1/delivery/tasks';
+    const adminList = '/api/v1/admin/delivery/tasks';
+    const assignmentPath = (id: string) => '/api/v1/admin/orders/' + id + '/delivery-assignment';
+    const assign = (employeeId: string, token = admin.accessToken, id = orderId) =>
+      api().patch(assignmentPath(id)).auth(token, { type: 'bearer' }).send({ employeeId });
+    await api().get(list).expect(401);
+    await api().get(adminList).expect(401);
+    await api().patch(assignmentPath(orderId)).send({ employeeId: first }).expect(401);
+    await api().get(list).auth(customer.accessToken, { type: 'bearer' }).expect(403);
+    await api().get(adminList).auth(worker.accessToken, { type: 'bearer' }).expect(403);
+    await api().get(adminList + '/' + unrelated[0].id).auth(admin.accessToken, { type: 'bearer' }).expect(200);
+    await api().get(list + '/' + unrelated[0].id).auth(worker.accessToken, { type: 'bearer' }).expect(404);
+    await api().get(list).auth(worker.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data.items).toEqual([]));
+    await assign(first, worker.accessToken).expect(403);
+    await assign(second, worker.accessToken).expect(403);
+    await assign(disabled).expect(409);
+    await assign(first, admin.accessToken, 'bad-id').expect(400);
+    await assign(first, admin.accessToken, '00000000-0000-4000-8000-000000000001').expect(404);
+    await assign(first, admin.accessToken, otherOrderId).expect(409);
+    const unassigned = await api().get(adminList).auth(admin.accessToken, { type: 'bearer' })
+      .query({ taskType: 'DELIVERY_TO_CLIENT', assignment: 'unassigned' }).expect(200);
+    const ids = (unassigned.body.data.items as Array<{ id: string; orderId: string }>)
+      .filter((row) => row.orderId === orderId).map((row) => row.id);
+    expect(ids).toHaveLength(2);
+    await dataSource.query("UPDATE order_tasks SET status = 'IN_PROGRESS' WHERE id = $1", [ids[0]]);
+    await assign(first).expect(409);
+    await dataSource.query("UPDATE order_tasks SET status = 'PENDING' WHERE id = $1", [ids[0]]);
+    await dataSource.query(`ALTER TABLE order_tasks ADD CONSTRAINT phase7a_injected_failure
+      CHECK (id <> '${ids[0]}'::uuid OR assigned_employee_id IS NULL)`);
+    try {
+      await assign(first).expect(500);
+      expect(await dataSource.query('SELECT assigned_employee_id FROM order_tasks WHERE id = ANY($1::uuid[])', [ids]))
+        .toEqual([{ assigned_employee_id: null }, { assigned_employee_id: null }]);
+    } finally {
+      await dataSource.query('ALTER TABLE order_tasks DROP CONSTRAINT phase7a_injected_failure');
+    }
+    const results = await Promise.all([assign(first), assign(second)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const winner = results[0].status === 200 ? { id: first, token: worker.accessToken }
+      : { id: second, token: alternative.accessToken };
+    const rows = await dataSource.query<Array<{ assigned_employee_id: string; assigned_by: string; assigned_at: Date; status: string }>>(
+      'SELECT assigned_employee_id, assigned_by, assigned_at, status FROM order_tasks WHERE id = ANY($1::uuid[]) ORDER BY id', [ids],
+    );
+    expect(rows).toEqual(Array.from({ length: 2 }, () => ({
+      assigned_employee_id: winner.id, assigned_by: admin.id, assigned_at: expect.any(Date), status: 'ASSIGNED',
+    })));
+    expect(rows[0].assigned_at).toEqual(rows[1].assigned_at);
+    await expect(dataSource.query('UPDATE order_tasks SET assigned_employee_id = $1 WHERE id = $2',
+      [winner.id === first ? second : first, ids[0]])).rejects.toThrow('all client deliveries for an order use one employee');
+    await assign(winner.id).expect(200);
+    expect(await dataSource.query('SELECT DISTINCT assigned_at FROM order_tasks WHERE id = ANY($1::uuid[])', [ids]))
+      .toEqual([{ assigned_at: rows[0].assigned_at }]);
+    expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [orderId])).toEqual([{ status: 'ASSIGNED' }]);
+    expect(await dataSource.query('SELECT DISTINCT assigned_employee_id FROM order_tasks WHERE id = ANY($1::uuid[])',
+      [unrelated.map(({ id }) => id)])).toEqual([{ assigned_employee_id: second }]);
+    const readPage = (cursor?: string) => api().get(list).auth(winner.token, { type: 'bearer' })
+      .query({ taskType: 'DELIVERY_TO_CLIENT', status: 'ASSIGNED', pageSize: 1, ...(cursor ? { cursor } : {}) }).expect(200);
+    const page = await readPage();
+    expect(page.body.data.items).toHaveLength(1);
+    expect(page.body.data.nextCursor).toEqual(expect.any(String));
+    const next = await readPage(page.body.data.nextCursor);
+    expect(next.body.data.items).toHaveLength(1);
+    expect([page.body.data.items[0].id, next.body.data.items[0].id].sort()).toEqual(ids.sort());
+    await api().get(list + '/' + ids[0]).auth(winner.token, { type: 'bearer' }).expect(200);
+    await dataSource.query('UPDATE employees SET is_active = false WHERE id = $1', [winner.id]);
+    await api().get(list).auth(winner.token, { type: 'bearer' }).expect(403);
+    await api().get(list + '/' + ids[0]).auth(winner.token, { type: 'bearer' }).expect(403);
+    await api().delete(employees + '/' + winner.id).auth(admin.accessToken, { type: 'bearer' }).expect(204);
+    await api().get(list).auth(winner.token, { type: 'bearer' }).expect(403);
+    await api().get(list + '/' + ids[0]).auth(winner.token, { type: 'bearer' }).expect(403);
+  }, 30000);
+  it('dispatches and completes Phase 7B CASH delivery atomically and blocks unresolved technician visits', async () => {
+    const [{ database }] = await dataSource.query<Array<{ database: string }>>('SELECT current_database() AS database');
+    if (database !== testDatabase || !/^kanz_auth_e2e_[0-9]+_[0-9]+_test$/.test(database)) throw new Error('Disposable database required');
+    const admin = await actor(45, 'ADMIN');
+    const worker = await actor(46);
+    const other = await actor(47);
+    const customer = await actor(48);
+    const add = async (userId: string, employeeCode: string) => (await api().post('/api/v1/admin/employees')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ userId, employeeCode }).expect(201)).body.data.id as string;
+    const employee = await add(worker.id, 'PHASE7B-WORKER');
+    const different = await add(other.id, 'PHASE7B-OTHER');
+    const [{ id: companyLocationId }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO company_locations(name,city,area,street) VALUES ('Warehouse','City','Area','Street') RETURNING id",
+    );
+    const ids = await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7B-CASH', 2);
+    const [{ id: orderId }] = await dataSource.query<Array<{ id: string }>>("SELECT id FROM orders WHERE order_number = 'PHASE7B-CASH'");
+    await dataSource.query(`UPDATE units SET shipment_status = 'RECEIVED', company_received_at = now(), company_received_by = $1
+      WHERE id IN (SELECT i.unit_id FROM order_items i JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $2)`, [admin.id, orderId]);
+    const [{ id: payment }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO payments(order_id,user_id,amount,payment_method)
+       SELECT id,user_id,total_amount,'CASH' FROM orders WHERE id = $1 RETURNING id`, [orderId],
+    );
+    const assign = (id: string, target: string) => api().patch('/api/v1/admin/orders/' + id + '/delivery-assignment')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ employeeId: target });
+    const delivery = (id: string, action: string, body: object, token = worker.accessToken) =>
+      api().patch('/api/v1/delivery/orders/' + id + '/' + action).auth(token, { type: 'bearer' }).send(body);
+    const cash = { cashPaymentReceived: true, amount: '250.00', currency: 'SYP' };
+    await delivery(orderId, 'dispatch', { companyLocationId }).expect(403);
+    await assign(orderId, employee).expect(200);
+    await delivery(orderId, 'dispatch', { companyLocationId }, other.accessToken).expect(403);
+    await delivery(orderId, 'handover', cash).expect(409);
+    await delivery(orderId, 'dispatch', { companyLocationId }).expect(200);
+    await delivery(orderId, 'dispatch', { companyLocationId }).expect(409);
+    await delivery(orderId, 'handover', cash, other.accessToken).expect(403);
+    await delivery(orderId, 'handover', { ...cash, amount: '199.00' }).expect(409);
+    await delivery(orderId, 'handover', { ...cash, currency: 'USD' }).expect(400);
+    await delivery(orderId, 'handover', { ...cash, cashPaymentReceived: false }).expect(409);
+    const paymentStatus = () => dataSource.query('SELECT status FROM payments WHERE id = $1', [payment]);
+    expect(await paymentStatus()).toEqual([{ status: 'PENDING' }]);
+    await dataSource.query(`ALTER TABLE order_status_history ADD CONSTRAINT phase7b_injected_failure
+      CHECK (order_id <> '${orderId}'::uuid OR to_status <> 'RECEIVED')`);
+    try {
+      await delivery(orderId, 'handover', cash).expect(500);
+      expect(await paymentStatus()).toEqual([{ status: 'PENDING' }]);
+      expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [orderId])).toEqual([{ status: 'SENT' }]);
+      expect(await dataSource.query('SELECT id FROM cash_remittances WHERE payment_id = $1', [payment])).toEqual([]);
+      expect(await dataSource.query('SELECT id FROM ledger_entries WHERE payment_id = $1', [payment])).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE order_status_history DROP CONSTRAINT phase7b_injected_failure');
+    }
+    const results = await Promise.all([delivery(orderId, 'handover', cash), delivery(orderId, 'handover', cash)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await paymentStatus()).toEqual([{ status: 'PAID' }]);
+    expect(await dataSource.query('SELECT employee_id, amount FROM cash_remittances WHERE payment_id = $1', [payment]))
+      .toEqual([{ employee_id: employee, amount: '250.00' }]);
+    expect(await dataSource.query('SELECT amount, currency FROM ledger_entries WHERE payment_id = $1', [payment]))
+      .toEqual([{ amount: '250.00', currency: 'SYP' }]);
+    expect(await dataSource.query('SELECT to_status, changed_by FROM order_status_history WHERE order_id = $1 ORDER BY created_at', [orderId]))
+      .toEqual([{ to_status: 'ASSIGNED', changed_by: admin.id }, { to_status: 'SENT', changed_by: worker.id },
+        { to_status: 'RECEIVED', changed_by: worker.id }]);
+    expect(await dataSource.query("SELECT status FROM order_tasks WHERE id = ANY($1::uuid[]) AND task_type = 'RETURN_PICKUP'", [ids.map(({ id }) => id)]))
+      .toEqual([{ status: 'PENDING' }, { status: 'PENDING' }]);
+    await api().patch('/api/v1/admin/orders/' + orderId + '/return-assignment')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ employeeId: employee }).expect(200);
+    const [cashItem] = await dataSource.query<Array<{ taskId: string; itemId: string; unitId: string }>>(`
+      SELECT t.id AS "taskId", i.id AS "itemId", i.unit_id AS "unitId"
+      FROM order_tasks t JOIN order_items i ON i.id = t.order_item_id JOIN order_lines l ON l.id = i.order_line_id
+      WHERE l.order_id = $1 AND t.task_type = 'RETURN_PICKUP' ORDER BY t.id LIMIT 1
+    `, [orderId]);
+    await api().patch('/api/v1/delivery/tasks/' + cashItem.taskId + '/return-pickup')
+      .auth(worker.accessToken, { type: 'bearer' }).send({ unitId: cashItem.unitId, companyLocationId, outcome: 'PICKED_UP',
+        inspection: { conditionGrade: 'GOOD', insuranceDecision: 'GOOD' } }).expect(200);
+    const [{ id: cashReport }] = await dataSource.query<Array<{ id: string }>>(
+      "SELECT id FROM condition_reports WHERE order_item_id = $1 AND stage = 'RETURN'", [cashItem.itemId]);
+    const refundCash = (cashReceivedConfirmed: boolean) => api()
+      .post('/api/v1/orders/' + orderId + '/items/' + cashItem.itemId + '/insurance/settle')
+      .auth(worker.accessToken, { type: 'bearer' }).set('Idempotency-Key', 'phase7e-cash-attestation')
+      .send({ conditionReportId: cashReport, cashReceivedConfirmed });
+    await refundCash(false).expect(409);
+    expect(await dataSource.query('SELECT id FROM insurance_settlements WHERE order_item_id = $1', [cashItem.itemId])).toEqual([]);
+    await refundCash(true).expect(200).expect(({ body }) => {
+      expect(body.data).toMatchObject({ amount: '25.00', refundMethod: 'CASH', refundReference: null });
+    });
+    expect(await dataSource.query('SELECT cash_received_confirmed FROM insurance_settlements WHERE order_item_id = $1', [cashItem.itemId]))
+      .toEqual([{ cash_received_confirmed: true }]);
+    expect(await paymentStatus()).toEqual([{ status: 'PAID' }]);
+    const [{ id: technician }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO technicians(employee_id,full_name) VALUES ($1,'Fixture technician') RETURNING id", [employee],
+    );
+    await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7B-TECH', 2, technician);
+    const [{ id: techOrder }] = await dataSource.query<Array<{ id: string }>>("SELECT id FROM orders WHERE order_number = 'PHASE7B-TECH'");
+    await assign(techOrder, different).expect(409);
+    await assign(techOrder, employee).expect(200);
+    expect(await dataSource.query('SELECT technician_id, assigned_by, status FROM technician_reservations WHERE order_id = $1',
+      [techOrder])).toEqual([{ technician_id: technician, assigned_by: admin.id, status: 'PENDING' }]);
+    await delivery(techOrder, 'dispatch', { companyLocationId }).expect(409);
+    await dataSource.query("UPDATE technician_reservations SET status = 'COMPLETED' WHERE order_id = $1", [techOrder]);
+    await delivery(techOrder, 'dispatch', { companyLocationId }).expect(409);
+  }, 30000);
+  it('verifies Phase 7C custody and Phase 7D inspections, Phase 7E settlement and Phase 7F return with authorization and rollback', async () => {
+    const [{ database }] = await dataSource.query<Array<{ database: string }>>('SELECT current_database() AS database');
+    if (database !== testDatabase || !/^kanz_auth_e2e_[0-9]+_[0-9]+_test$/.test(database)) throw new Error('Disposable database required');
+    const admin = await actor(49, 'ADMIN');
+    const employee = await actor(50);
+    const outsider = await actor(95);
+    const customer = await actor(80);
+    const profile = async (userId: string, employeeCode: string) => (await api().post('/api/v1/admin/employees')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ userId, employeeCode }).expect(201)).body.data.id as string;
+    const employeeId = await profile(employee.id, 'PHASE7C-RETURN');
+    const outsiderId = await profile(outsider.id, 'PHASE7C-OTHER');
+    await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7C-RETURN', 2);
+    await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7C-UNRELATED', 2);
+    const returns = await dataSource.query<Array<{ id: string; orderId: string; unitId: string; itemId: string }>>(`
+      SELECT t.id, o.id AS "orderId", i.unit_id AS "unitId", i.id AS "itemId" FROM order_tasks t
+      JOIN order_items i ON i.id = t.order_item_id JOIN order_lines l ON l.id = i.order_line_id
+      JOIN orders o ON o.id = l.order_id
+      WHERE o.order_number = 'PHASE7C-RETURN' AND t.task_type = 'RETURN_PICKUP' ORDER BY t.id
+    `);
+    expect(returns).toHaveLength(2);
+    const [item, missing] = returns;
+    const { orderId } = item;
+    const [{ unitId: foreignUnit }] = await dataSource.query<Array<{ unitId: string }>>(`
+      SELECT i.unit_id AS "unitId" FROM order_items i JOIN order_lines l ON l.id = i.order_line_id
+      JOIN orders o ON o.id = l.order_id WHERE o.order_number = 'PHASE7C-UNRELATED'
+    `);
+    const [{ id: companyLocationId }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO company_locations(name,city,area,street) VALUES ('Return fixture','City','Area','Street') RETURNING id",
+    );
+    const update = (taskId: string, action: string, body: object, token = employee.accessToken) =>
+      api().patch('/api/v1/delivery/tasks/' + taskId + '/' + action).auth(token, { type: 'bearer' }).send(body);
+    const assignReturn = (id: string, token = admin.accessToken) => api().patch('/api/v1/admin/orders/' + orderId + '/return-assignment')
+      .auth(token, { type: 'bearer' }).send({ employeeId: id });
+    const body = { unitId: item.unitId, companyLocationId };
+    const pickup = { ...body, outcome: 'PICKED_UP', inspection: { conditionGrade: 'DAMAGED',
+      damageFindings: ['Cracked grip'], missingComponents: ['Handle'], insuranceDecision: 'NOT_GOOD' } };
+    await assignReturn(employeeId).expect(409);
+    await api().patch('/api/v1/admin/orders/' + orderId + '/delivery-assignment').auth(admin.accessToken, { type: 'bearer' })
+      .send({ employeeId }).expect(200);
+    const inspection = (itemId: string, input: object, token = employee.accessToken) => api()
+      .post('/api/v1/orders/' + orderId + '/items/' + itemId + '/condition-inspections')
+      .auth(token, { type: 'bearer' }).send(input);
+    const pre = { stage: 'PRE_DELIVERY', conditionGrade: 'GOOD' };
+    const returned = { ...pre, stage: 'RETURN' };
+    await inspection(item.itemId, pre).expect(409);
+    await inspection(item.itemId, pre, outsider.accessToken).expect(403);
+    await inspection(item.itemId, pre, admin.accessToken).expect(403);
+    await inspection('00000000-0000-4000-8000-000000000001', pre).expect(404);
+    await dataSource.query(`UPDATE units SET shipment_status = 'RECEIVED', company_received_at = now(), company_received_by = $1
+      WHERE id = ANY($2::uuid[])`, [admin.id, returns.map(({ unitId }) => unitId)]);
+    await dataSource.query(`INSERT INTO payments(order_id,user_id,amount,payment_method)
+      SELECT id,user_id,total_amount,'ONLINE_MOCK' FROM orders WHERE id = $1`, [orderId]);
+    const outbound = (action: string, input: object) => api().patch('/api/v1/delivery/orders/' + orderId + '/' + action)
+      .auth(employee.accessToken, { type: 'bearer' }).send(input);
+    await inspection(item.itemId, { ...pre, damageFindings: ['Scratch'] }).expect(400);
+    await inspection(item.itemId, { ...pre, conditionGrade: 'DAMAGED', damageFindings: ['  '] }).expect(400);
+    await inspection(item.itemId, { ...pre, conditionGrade: 'MISSING' }).expect(400);
+    await inspection(item.itemId, { ...pre, evidenceIds: ['invalid'] }).expect(400);
+    await dataSource.query(`ALTER TABLE condition_reports ADD CONSTRAINT phase7d_injected_failure
+      CHECK (order_item_id <> '${item.itemId}'::uuid)`);
+    try {
+      await inspection(item.itemId, pre).expect(500);
+      expect(await dataSource.query('SELECT id FROM condition_reports WHERE order_item_id = $1', [item.itemId])).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE condition_reports DROP CONSTRAINT phase7d_injected_failure');
+    }
+    const baseline = await Promise.all([inspection(item.itemId, pre), inspection(item.itemId, pre)]);
+    expect(baseline.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const preId = (baseline.find((result) => result.status === 201)?.body.data.id) as string;
+    await api().get('/api/v1/condition-inspections/' + preId).auth(outsider.accessToken, { type: 'bearer' }).expect(404);
+    const [{ id: mediaId }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO media (uploaded_by,file_url,mime_type,file_size) VALUES ($1,'https://private.invalid/fixture','image/png',42) RETURNING id",
+      [employee.id],
+    );
+    await dataSource.query('INSERT INTO condition_report_media(report_id,media_id) VALUES ($1,$2)', [preId, mediaId]);
+    await api().get('/api/v1/condition-inspections/' + preId).auth(admin.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => {
+        expect(body.data.evidence).toEqual([{ id: mediaId, mimeType: 'image/png', fileSize: '42',
+          uploadedBy: employee.id, createdAt: expect.any(String) }]);
+      });
+    const paths = createWorkingSwagger(app).paths;
+    expect(paths['/api/v1/orders/{orderId}/items/{orderItemId}/condition-inspections']?.post?.responses['201']).toBeDefined();
+    expect(paths['/api/v1/condition-inspections/{inspectionId}']?.get?.responses['200']).toBeDefined();
+    await outbound('dispatch', { companyLocationId }).expect(200);
+    await inspection(missing.itemId, pre).expect(409);
+    await outbound('handover', {}).expect(200);
+    await assignReturn(employeeId, employee.accessToken).expect(403);
+    await dataSource.query('UPDATE employees SET is_active = false WHERE id = $1', [outsiderId]);
+    await assignReturn(outsiderId).expect(409);
+    await dataSource.query('UPDATE employees SET is_active = true WHERE id = $1', [outsiderId]);
+    const assignments = await Promise.all([assignReturn(employeeId), assignReturn(outsiderId)]);
+    expect(assignments.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(assignments.filter(({ status }) => status === 409)).toHaveLength(1);
+    const winner = assignments[0].status === 200 ? employee : outsider;
+    const loser = assignments[0].status === 200 ? outsider : employee;
+    const winnerId = assignments[0].status === 200 ? employeeId : outsiderId;
+    const assigned = () => dataSource.query('SELECT assigned_employee_id, assigned_by, assigned_at FROM order_tasks WHERE id = ANY($1::uuid[]) ORDER BY id',
+      [returns.map(({ id }) => id)]);
+    const assignmentEvidence = await assigned();
+    expect(assignmentEvidence).toEqual(Array.from({ length: 2 }, () => ({
+      assigned_employee_id: winnerId, assigned_by: admin.id, assigned_at: expect.any(Date),
+    })));
+    await assignReturn(winnerId).expect(200);
+    expect(await assigned()).toEqual(assignmentEvidence);
+    await update(item.id, 'return-pickup', pickup, loser.accessToken).expect(403);
+    const receipt = (id: string, input: object, token = winner.accessToken) => update(id, 'company-arrival', input, token);
+    await receipt(item.id, body, admin.accessToken).expect(403);
+    await receipt(item.id, body, loser.accessToken).expect(403);
+    await dataSource.query('UPDATE employees SET is_active = false WHERE id = $1', [winnerId]);
+    await update(item.id, 'return-pickup', pickup, winner.accessToken).expect(403);
+    await dataSource.query('UPDATE employees SET is_active = true WHERE id = $1', [winnerId]);
+    const [{ phone_verified_at: verification }] = await dataSource.query<Array<{ phone_verified_at: Date }>>(
+      'SELECT phone_verified_at FROM users WHERE id = $1', [winner.id]);
+    await dataSource.query('UPDATE users SET phone_verified_at = NULL WHERE id = $1', [winner.id]);
+    await update(item.id, 'return-pickup', pickup, winner.accessToken).expect(401);
+    await dataSource.query('UPDATE users SET phone_verified_at = $1 WHERE id = $2', [verification, winner.id]);
+    await receipt(item.id, body).expect(409);
+    const unknown = '00000000-0000-4000-8000-000000000001';
+    await update(item.id, 'return-pickup', { ...pickup, unitId: unknown }, winner.accessToken).expect(409);
+    await update(item.id, 'return-pickup', { ...pickup, unitId: foreignUnit }, winner.accessToken).expect(409);
+    await update(item.id, 'return-pickup', { ...pickup, companyLocationId: unknown }, winner.accessToken).expect(409);
+    await update(item.id, 'return-pickup', { ...body, outcome: 'PICKED_UP' }, winner.accessToken).expect(400);
+    await update(item.id, 'return-pickup', { ...pickup, inspection: { conditionGrade: 'GOOD' } }, winner.accessToken).expect(400);
+    await update(item.id, 'return-pickup', { ...pickup, inspection: { conditionGrade: 'GOOD', insuranceDecision: 'INVALID' } }, winner.accessToken).expect(400);
+    await update(item.id, 'return-pickup', { ...pickup, inspection: { ...pickup.inspection, conditionGrade: 'GOOD' } }, winner.accessToken).expect(400);
+    expect(await dataSource.query('SELECT task_id FROM return_unit_events WHERE task_id = $1', [item.id])).toEqual([]);
+    const pickupResults = await Promise.all([update(item.id, 'return-pickup', pickup, winner.accessToken), update(item.id, 'return-pickup', pickup, winner.accessToken)]);
+    expect(pickupResults.map(({ status }) => status).sort()).toEqual([200, 409]);
+    await update(missing.id, 'return-pickup', { ...pickup, unitId: missing.unitId, outcome: 'MISSING' }, winner.accessToken).expect(400);
+    await update(missing.id, 'return-pickup', { ...body, unitId: missing.unitId, outcome: 'MISSING' }, winner.accessToken).expect(200);
+    await inspection(item.itemId, returned, winner.accessToken).expect(400);
+    await receipt(missing.id, { ...body, unitId: missing.unitId }).expect(409);
+    await receipt(item.id, { ...body, companyLocationId: unknown }).expect(409);
+    const [{ id: wrongLocation }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO company_locations(name,city,area,street) VALUES ('Other return fixture','City','Area','Street') RETURNING id",
+    );
+    await receipt(item.id, { ...body, companyLocationId: wrongLocation }).expect(409);
+    await dataSource.query(`ALTER TABLE return_unit_events ADD CONSTRAINT phase7c_injected_failure
+      CHECK (task_id <> '${item.id}'::uuid OR event_type <> 'EMPLOYEE_RECEIVED')`);
+    try {
+      await receipt(item.id, body).expect(500);
+      expect(await dataSource.query('SELECT status, completed_at FROM order_tasks WHERE id = $1', [item.id]))
+        .toEqual([{ status: 'IN_PROGRESS', completed_at: null }]);
+      expect(await dataSource.query("SELECT task_id FROM return_unit_events WHERE order_id = $1 AND event_type = 'EMPLOYEE_RECEIVED'", [orderId]))
+        .toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE return_unit_events DROP CONSTRAINT phase7c_injected_failure');
+    }
+    await dataSource.query(`ALTER TABLE order_tasks ADD CONSTRAINT phase7c_completion_failure
+      CHECK (id <> '${item.id}'::uuid OR status <> 'COMPLETED')`);
+    try {
+      await receipt(item.id, body).expect(500);
+      expect(await dataSource.query("SELECT task_id FROM return_unit_events WHERE task_id = $1 AND event_type = 'EMPLOYEE_RECEIVED'", [item.id]))
+        .toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE order_tasks DROP CONSTRAINT phase7c_completion_failure');
+    }
+    const receipts = await Promise.all([receipt(item.id, body), receipt(item.id, body)]);
+    expect(receipts.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const reports = await dataSource.query(`SELECT pickup_task_id, actor_user_id, condition_grade, insurance_decision,
+      missing_components, id FROM condition_reports WHERE order_item_id = $1 AND stage = 'RETURN'`, [item.itemId]);
+    expect(reports).toEqual([{ pickup_task_id: item.id, actor_user_id: winner.id, condition_grade: 'DAMAGED',
+      insurance_decision: 'NOT_GOOD', missing_components: ['Handle'], id: expect.any(String) }]);
+    const [scanned] = reports;
+    await api().get('/api/v1/orders/' + orderId + '/condition-inspections').auth(admin.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data.map((record: { stage: string }) => record.stage)).toEqual(['PRE_DELIVERY', 'RETURN']));
+    await expect(dataSource.query('UPDATE condition_reports SET insurance_decision = $1 WHERE id = $2', ['GOOD', scanned.id]))
+      .rejects.toThrow('append-only');
+    const evidence = await dataSource.query("SELECT task_id,unit_id,employee_id,company_location_id,actor_user_id,inspection_id,occurred_at FROM return_unit_events WHERE order_id = $1 AND event_type = 'EMPLOYEE_RECEIVED'", [orderId]);
+    expect(evidence).toEqual([{ task_id: item.id, unit_id: item.unitId, employee_id: winnerId,
+      company_location_id: companyLocationId, actor_user_id: winner.id, inspection_id: scanned.id, occurred_at: expect.any(Date) }]);
+    expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [orderId])).toEqual([{ status: 'RECEIVED' }]);
+    expect(await dataSource.query('SELECT status FROM order_tasks WHERE id = $1', [missing.id])).toEqual([{ status: 'ASSIGNED' }]);
+    expect(await dataSource.query('SELECT status FROM payments WHERE order_id = $1', [orderId])).toEqual([{ status: 'PENDING' }]);
+    expect(await dataSource.query('SELECT id FROM ledger_entries WHERE order_id = $1', [orderId])).toEqual([]);
+    expect(await dataSource.query("SELECT from_status, to_status FROM order_status_history WHERE order_id = $1 AND reason LIKE 'EMPLOYEE_RECEIVED %'", [orderId]))
+      .toEqual([{ from_status: 'RECEIVED', to_status: 'RECEIVED' }]);
+    await expect(dataSource.query('DELETE FROM return_unit_events WHERE task_id = $1', [item.id])).rejects.toThrow('append-only');
+
+    const ordinary = await dataSource.query<Array<{ taskId: string; orderId: string; itemId: string; unitId: string }>>(`
+      SELECT t.id AS "taskId", o.id AS "orderId", i.id AS "itemId", i.unit_id AS "unitId"
+      FROM orders o JOIN order_lines l ON l.order_id = o.id JOIN order_items i ON i.order_line_id = l.id
+      JOIN order_tasks t ON t.order_item_id = i.id AND t.task_type = 'RETURN_PICKUP'
+      WHERE o.order_number = 'PHASE7C-UNRELATED' ORDER BY t.id
+    `);
+    expect(ordinary).toHaveLength(2);
+    const ordinaryId = ordinary[0].orderId;
+    const adminOrder = (action: string) => api().patch('/api/v1/admin/orders/' + ordinaryId + '/' + action)
+      .auth(admin.accessToken, { type: 'bearer' }).send({ employeeId });
+    const employeeOrder = (action: string, input: object) => api().patch('/api/v1/delivery/orders/' + ordinaryId + '/' + action)
+      .auth(employee.accessToken, { type: 'bearer' }).send(input);
+    const [[grant]] = await dataSource.query<[Array<{ role_id: string; permission_id: string }>, number]>(`
+      DELETE FROM role_permissions rp USING roles r, permissions p
+      WHERE rp.role_id = r.id AND rp.permission_id = p.id AND r.name = 'EMPLOYEE' AND p.name = 'employee.task.update'
+      RETURNING rp.role_id, rp.permission_id
+    `);
+    try {
+      await adminOrder('delivery-assignment').expect(409);
+    } finally {
+      await dataSource.query('INSERT INTO role_permissions(role_id,permission_id) VALUES ($1,$2)',
+        [grant.role_id, grant.permission_id]);
+    }
+    await adminOrder('delivery-assignment').expect(200);
+    await employeeOrder('dispatch', { companyLocationId }).expect(409);
+    await dataSource.query(`UPDATE units SET shipment_status = 'RECEIVED', company_received_at = now(), company_received_by = $1
+      WHERE id = ANY($2::uuid[])`, [admin.id, ordinary.map(({ unitId }) => unitId)]);
+    const [{ id: paidPayment }] = await dataSource.query<Array<{ id: string }>>(`INSERT INTO payments(order_id,user_id,amount,payment_method)
+      SELECT id,user_id,total_amount,'ONLINE_MOCK' FROM orders WHERE id = $1 RETURNING id`, [ordinaryId]);
+    await api().post('/api/v1/payments/' + paidPayment + '/online-mock/confirm')
+      .auth(customer.accessToken, { type: 'bearer' }).set('Idempotency-Key', 'phase7e-payment').expect(200);
+    for (const { itemId } of ordinary) {
+      await api().post('/api/v1/orders/' + ordinaryId + '/items/' + itemId + '/condition-inspections')
+        .auth(employee.accessToken, { type: 'bearer' }).send(pre).expect(201);
+    }
+    await employeeOrder('dispatch', { companyLocationId }).expect(200);
+    await employeeOrder('handover', {}).expect(200);
+    await adminOrder('return-assignment').expect(200);
+    await expect(dataSource.query(`INSERT INTO return_unit_events
+      (task_id,event_type,order_id,unit_id,employee_id,company_location_id,actor_user_id)
+      VALUES ($1,'PICKED_UP',$2,$3,$4,$5,$6)`,
+    [ordinary[0].taskId, ordinaryId, ordinary[0].unitId, employeeId, companyLocationId, employee.id]))
+      .rejects.toThrow('initial inspection and explicit decision are required');
+    await expect(dataSource.query("UPDATE order_tasks SET status = 'COMPLETED' WHERE id = $1", [ordinary[0].taskId]))
+      .rejects.toThrow('matching company custody evidence is required');
+    await api().patch('/api/v1/admin/delivery/tasks/' + ordinary[0].taskId + '/company-custody')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ unitId: ordinary[0].unitId, companyLocationId }).expect(404);
+    for (const [index, { taskId, unitId }] of ordinary.entries()) {
+      await update(taskId, 'return-pickup', { unitId, companyLocationId, outcome: 'PICKED_UP',
+        inspection: { conditionGrade: 'GOOD', insuranceDecision: index === 0 ? 'GOOD' : 'NOT_GOOD' } }).expect(200);
+      await update(taskId, 'company-arrival', { unitId, companyLocationId }).expect(200);
+    }
+    expect(await dataSource.query("SELECT status FROM order_tasks WHERE id = ANY($1::uuid[])", [ordinary.map(({ taskId }) => taskId)]))
+      .toEqual([{ status: 'COMPLETED' }, { status: 'COMPLETED' }]);
+    expect(await dataSource.query("SELECT count(*)::int AS count FROM return_unit_events WHERE order_id = $1 AND event_type = 'EMPLOYEE_RECEIVED'", [ordinaryId]))
+      .toEqual([{ count: 2 }]);
+    expect(await dataSource.query('SELECT status, total_amount FROM orders WHERE id = $1', [ordinaryId]))
+      .toEqual([{ status: 'RECEIVED', total_amount: '250.00' }]);
+    expect(await dataSource.query("SELECT to_status FROM order_status_history WHERE order_id = $1 ORDER BY created_at, id", [ordinaryId]))
+      .toEqual(['ASSIGNED', 'SENT', 'RECEIVED', 'RECEIVED', 'RECEIVED', 'RECEIVED', 'RECEIVED'].map((to_status) => ({ to_status })));
+    const settlementReports = await dataSource.query<Array<{ id: string; order_item_id: string; insurance_decision: string }>>(
+      "SELECT id,order_item_id,insurance_decision FROM condition_reports WHERE stage = 'RETURN' AND order_item_id = ANY($1::uuid[])",
+      [ordinary.map(({ itemId }) => itemId)],
+    );
+    const good = settlementReports.find(({ insurance_decision }) => insurance_decision === 'GOOD')!;
+    const retained = settlementReports.find(({ insurance_decision }) => insurance_decision === 'NOT_GOOD')!;
+    const settle = (itemId: string, input: object, key: string, token = employee.accessToken) => api()
+      .post('/api/v1/orders/' + ordinaryId + '/items/' + itemId + '/insurance/settle')
+      .auth(token, { type: 'bearer' }).set('Idempotency-Key', key).send(input);
+    const refund = { conditionReportId: good.id };
+    await settle(good.order_item_id, refund, 'phase7e-refund', outsider.accessToken).expect(403);
+    await settle(good.order_item_id, { ...refund, conditionReportId: retained.id }, 'phase7e-refund').expect(409);
+    await settle(good.order_item_id, { ...refund, refundMethod: 'CASH' }, 'phase7e-refund').expect(400);
+    await settle(good.order_item_id, { ...refund, refundMethod: 'ONLINE_MOCK' }, 'phase7e-refund').expect(400);
+    const [{ transaction_reference: originalReference }] = await dataSource.query<Array<{ transaction_reference: string }>>(
+      'SELECT transaction_reference FROM payments WHERE id = $1', [paidPayment]);
+    await dataSource.query('UPDATE payments SET transaction_reference = NULL WHERE id = $1', [paidPayment]);
+    try {
+      await settle(good.order_item_id, refund, 'phase7e-refund').expect(409)
+        .expect(({ body }) => expect(body.error.message).toBe('MOCK_REFUND_CONFIRMATION_FAILED'));
+      expect(await dataSource.query('SELECT id FROM insurance_settlements WHERE order_item_id = $1', [good.order_item_id])).toEqual([]);
+    } finally {
+      await dataSource.query('UPDATE payments SET transaction_reference = $1 WHERE id = $2', [originalReference, paidPayment]);
+    }
+    await dataSource.query(`ALTER TABLE ledger_entries ADD CONSTRAINT phase7e_injected_failure
+      CHECK (order_item_id IS DISTINCT FROM '${good.order_item_id}'::uuid OR entry_type <> 'INSURANCE_REFUNDED')`);
+    try {
+      await settle(good.order_item_id, refund, 'phase7e-refund').expect(500);
+      expect(await dataSource.query('SELECT id FROM insurance_settlements WHERE order_item_id = $1', [good.order_item_id])).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE ledger_entries DROP CONSTRAINT phase7e_injected_failure');
+    }
+    const [refunded, replay] = await Promise.all([settle(good.order_item_id, refund, 'phase7e-refund').expect(200),
+      settle(good.order_item_id, refund, 'phase7e-refund').expect(200)]);
+    expect(refunded.body.data).toMatchObject({ decision: 'GOOD', amount: '25.00', currency: 'SYP',
+      refundMethod: 'ONLINE_MOCK', refundReference: expect.stringMatching(/^MOCK-REFUND-/) });
+    expect(replay.body).toEqual(refunded.body);
+    const legacyRefundHash = createHash('sha256').update(JSON.stringify([
+      'insurance-settlement', ordinaryId, good.order_item_id, good.id, 'ONLINE_MOCK', undefined,
+    ])).digest('hex');
+    await dataSource.query(`UPDATE idempotency_keys SET request_hash = $1
+      WHERE actor_user_id = $2 AND idempotency_key = 'phase7e-refund'`, [legacyRefundHash, employee.id]);
+    await settle(good.order_item_id, refund, 'phase7e-refund').expect(200)
+      .expect(({ body }) => expect(body).toEqual(refunded.body));
+    await settle(good.order_item_id, refund, 'phase7e-duplicate').expect(409);
+    await settle(retained.order_item_id, { conditionReportId: retained.id }, 'phase7e-retention').expect(200)
+      .expect(({ body }) => expect(body.data).toMatchObject({ decision: 'NOT_GOOD', amount: '25.00', refundMethod: null }));
+    expect(await dataSource.query("SELECT entry_type, amount FROM ledger_entries WHERE order_id = $1 AND insurance_settlement_id IS NOT NULL ORDER BY entry_type", [ordinaryId]))
+      .toEqual([{ entry_type: 'INSURANCE_REFUNDED', amount: '25.00' }, { entry_type: 'INSURANCE_RETAINED', amount: '25.00' }]);
+    const returnedCommand = (id: string, token = admin.accessToken) => api()
+      .patch('/api/v1/admin/orders/' + id + '/returned').auth(token, { type: 'bearer' });
+    await returnedCommand(orderId).expect(409);
+    await returnedCommand(ordinaryId, customer.accessToken).expect(403);
+    await expect(dataSource.query("UPDATE orders SET status = 'RETURNED' WHERE id = $1", [ordinaryId]))
+      .rejects.toThrow('completed evidence and Admin history required');
+    await dataSource.query(`ALTER TABLE order_status_history ADD CONSTRAINT phase7f_injected_failure
+      CHECK (order_id <> '${ordinaryId}'::uuid OR to_status <> 'RETURNED')`);
+    try {
+      await returnedCommand(ordinaryId).expect(500);
+      expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [ordinaryId])).toEqual([{ status: 'RECEIVED' }]);
+    } finally {
+      await dataSource.query('ALTER TABLE order_status_history DROP CONSTRAINT phase7f_injected_failure');
+    }
+    const transitions = await Promise.all([returnedCommand(ordinaryId), returnedCommand(ordinaryId)]);
+    expect(transitions.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await dataSource.query("SELECT changed_by FROM order_status_history WHERE order_id = $1 AND to_status = 'RETURNED'", [ordinaryId]))
+      .toEqual([{ changed_by: admin.id }]);
+    await api().get('/api/v1/orders/' + ordinaryId).auth(customer.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => {
+        expect(body.data.status).toBe('RETURNED');
+        expect(body.data.payment.status).toBe('PAID');
+        expect(body.data.lines.flatMap((line: { items: unknown[] }) => line.items)).toEqual(expect.arrayContaining([
+          expect.objectContaining({ returnTaskStatus: 'COMPLETED', returnInspectionRecorded: true,
+            settlement: expect.objectContaining({ decision: 'GOOD', amount: '25.00' }) }),
+          expect.objectContaining({ returnTaskStatus: 'COMPLETED', returnInspectionRecorded: true,
+            settlement: expect.objectContaining({ decision: 'NOT_GOOD', amount: '25.00' }) }),
+        ]));
+      });
+    await api().get('/api/v1/orders/' + ordinaryId).auth(outsider.accessToken, { type: 'bearer' }).expect(404);
+    const runtimePaths = createWorkingSwagger(app).paths;
+    for (const operation of phaseApiOperations) {
+      const [method, path] = operation.split(' ') as ['get' | 'post' | 'patch' | 'delete', string];
+      expect(runtimePaths['/api/v1' + path]?.[method]).toBeDefined();
+    }
+    expect(runtimePaths['/api/v1/admin/delivery/tasks/{taskId}/company-custody']).toBeUndefined();
+    expect(runtimePaths['/api/v1/orders/{orderId}/items/{orderItemId}/insurance/settle']?.post?.responses['200']).toBeDefined();
+    expect(runtimePaths['/api/v1/admin/orders/{orderId}/returned']?.patch?.responses['200']).toBeDefined();
+  }, 30000);
+  it('preserves assigned task relationships and removes employee-only access on deactivation', async () => {
+    const admin = await actor(68, 'ADMIN');
+    const worker = await actor(69);
+    const path = '/api/v1/admin/employees';
+    const employeeId = (await api().post(path).auth(admin.accessToken, { type: 'bearer' })
+      .send({ userId: worker.id, employeeCode: 'TASK-HISTORY', jobTitle: 'DELIVERY' })
+      .expect(201)).body.data.id as string;
+    const tasks = await seedDeliveryTasks(admin.id, worker.id, employeeId, 'PHASE4-FIXTURE', 1);
     expect(tasks).toHaveLength(2);
     await expect(dataSource.query(
       "UPDATE orders SET status = 'CLOSED' WHERE order_number = 'PHASE4-FIXTURE'",

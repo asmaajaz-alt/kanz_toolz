@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/auth.decorators';
 import { CreateDeliveryZoneAreaDto } from './dto/delivery-zone.dto';
@@ -18,14 +18,14 @@ export class DeliveryZonesController {
 
   @Post(':zoneId/areas')
   addArea(
-    @Param('zoneId') zoneId: string,
+    @Param('zoneId', ParseUUIDPipe) zoneId: string,
     @Body() input: CreateDeliveryZoneAreaDto,
   ) {
     return this.deliveryZones.addArea(zoneId, input);
   }
 
   @Delete('areas/:areaId')
-  removeArea(@Param('areaId') areaId: string) {
+  removeArea(@Param('areaId', ParseUUIDPipe) areaId: string) {
     return this.deliveryZones.removeArea(areaId);
   }
 }

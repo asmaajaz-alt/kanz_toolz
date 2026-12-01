@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import {
   DeliveryZoneAreaEntity,
   DeliveryZoneEntity,
@@ -71,8 +71,9 @@ export class DeliveryZonesService {
     return { deleted: true };
   }
 
-  async resolveAddress(city: string, area: string) {
-    const matches = await this.areas.createQueryBuilder('area')
+  async resolveAddress(city: string, area: string, manager?: EntityManager) {
+    const areas = manager?.getRepository(DeliveryZoneAreaEntity) ?? this.areas;
+    const matches = await areas.createQueryBuilder('area')
       .innerJoin(DeliveryZoneEntity, 'zone', 'zone.id = area.delivery_zone_id')
       .select([
         'zone.id AS id',

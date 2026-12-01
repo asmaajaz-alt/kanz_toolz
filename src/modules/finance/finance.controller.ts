@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -33,7 +34,7 @@ export class FinanceController {
   @Patch(':payoutId/approve')
   approve(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('payoutId') payoutId: string,
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
   ) {
     return this.finance.approvePayout(user.sub, payoutId);
   }
@@ -42,7 +43,7 @@ export class FinanceController {
   @HttpCode(HttpStatus.OK)
   confirm(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('payoutId') payoutId: string,
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
     @Body() input: ConfirmPayoutDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
