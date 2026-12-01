@@ -16,7 +16,7 @@ import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities'
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
 import { UnitEntity } from '../units/entities/units.entities';
-import { AddressEntity, UserEntity } from '../users/entities/users.entities';
+import { AddressEntity } from '../users/entities/users.entities';
 import { billableDays, estimatedRentalTotal } from './cart.pricing';
 import { CartController } from './cart.controller';
 import { CartService } from './cart.service';
@@ -103,11 +103,19 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
   });
 }
 
-function repository(rows: Row[]) {
+function repository(rows: Row[], name: string, operations: string[]) {
   return {
     create: jest.fn((value: Row) => ({ ...value })),
-    findOne: jest.fn(async ({ where }: { where: Record<string, unknown> }) =>
-      rows.find((row) => matches(row, where)) ?? null),
+    findOne: jest.fn(async ({
+      where,
+      lock,
+    }: {
+      where: Record<string, unknown>;
+      lock?: { mode: string };
+    }) => {
+      operations.push(`findOne:${name}:${lock?.mode ?? 'none'}`);
+      return rows.find((row) => matches(row, where)) ?? null;
+    }),
     find: jest.fn(async (options?: { where?: Record<string, unknown>; order?: Record<string, 'ASC' | 'DESC'> }) => {
       let result = rows.filter((row) => !options?.where || matches(row, options.where));
       const order = Object.entries(options?.order ?? {});
@@ -153,22 +161,21 @@ function createHarness() {
   const categories: Row[] = [];
   const policies: Row[] = [];
   const addresses: Row[] = [];
-  const users: Row[] = [];
   const fees: Row[] = [];
   const blocks: Array<{ unitId: string; start: Date; end: Date }> = [];
   const sql: string[] = [];
+  const operations: string[] = [];
   const repos = new Map<unknown, ReturnType<typeof repository>>([
-    [CartEntity, repository(carts)],
-    [CartLineEntity, repository(lines)],
-    [CartLineItemEntity, repository(items)],
-    [UnitEntity, repository(units)],
-    [ProductVariantEntity, repository(variants)],
-    [ProductEntity, repository(products)],
-    [CategoryEntity, repository(categories)],
-    [InsurancePolicyEntity, repository(policies)],
-    [AddressEntity, repository(addresses)],
-    [UserEntity, repository(users)],
-    [TechnicianFeeSettingEntity, repository(fees)],
+    [CartEntity, repository(carts, 'CartEntity', operations)],
+    [CartLineEntity, repository(lines, 'CartLineEntity', operations)],
+    [CartLineItemEntity, repository(items, 'CartLineItemEntity', operations)],
+    [UnitEntity, repository(units, 'UnitEntity', operations)],
+    [ProductVariantEntity, repository(variants, 'ProductVariantEntity', operations)],
+    [ProductEntity, repository(products, 'ProductEntity', operations)],
+    [CategoryEntity, repository(categories, 'CategoryEntity', operations)],
+    [InsurancePolicyEntity, repository(policies, 'InsurancePolicyEntity', operations)],
+    [AddressEntity, repository(addresses, 'AddressEntity', operations)],
+    [TechnicianFeeSettingEntity, repository(fees, 'TechnicianFeeSettingEntity', operations)],
   ]);
   const manager = {
     getRepository: (entity: unknown) => {
@@ -178,6 +185,20 @@ function createHarness() {
     },
     query: jest.fn(async (statement: string, params: unknown[] = []) => {
       sql.push(statement);
+      if (/insert\s+into\s+carts/i.test(statement)) {
+        const [userId, createdAt] = params as [string, Date];
+        if (!carts.some((cart) => cart.userId === userId && cart.status === 'ACTIVE')) {
+          sequence += 1;
+          carts.push({
+            id: `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
+            userId,
+            status: 'ACTIVE',
+            createdAt,
+            updatedAt: createdAt,
+          });
+        }
+        return [];
+      }
       if (/insert\s+into\s+unit_blocks/i.test(statement)) {
         throw new Error('cart must not insert unit_blocks');
       }
@@ -202,7 +223,10 @@ function createHarness() {
     }),
   };
   const dataSource = {
-    transaction: jest.fn((work: (current: typeof manager) => unknown) => work(manager)),
+    transaction: jest.fn((work: (current: typeof manager) => unknown) => {
+      operations.push('transaction');
+      return work(manager);
+    }),
   };
   const deliveryZones = {
     resolveAddress: jest.fn().mockRejectedValue(
@@ -231,10 +255,10 @@ function createHarness() {
     categories,
     policies,
     addresses,
-    users,
     fees,
     blocks,
     sql,
+    operations,
   };
 }
 
@@ -254,11 +278,6 @@ function seedEligible(harness: ReturnType<typeof createHarness>, overrides: Row 
     operationalStatus: 'ACTIVE',
     shipmentStatus: 'RECEIVED',
     ...overrides,
-  });
-  harness.users.push({
-    id: OWNER_ID,
-    fullName: 'Provider Owner',
-    businessName: 'Owner Tools',
   });
 }
 
@@ -295,6 +314,27 @@ describe('cart pricing', () => {
 });
 
 describe('CartService', () => {
+  it('creates one active cart when concurrent requests race to create the first cart', async () => {
+    const harness = createHarness();
+
+    const [first, second] = await Promise.all([
+      harness.service.get(CLIENT_ID),
+      harness.service.get(CLIENT_ID),
+    ]);
+
+    expect(first.id).toBe(second.id);
+    expect(harness.carts.filter((cart) =>
+      cart.userId === CLIENT_ID && cart.status === 'ACTIVE',
+    )).toHaveLength(1);
+    expect(harness.sql.filter((statement) =>
+      /insert\s+into\s+carts/i.test(statement),
+    )).toHaveLength(2);
+    expect(harness.sql.every((statement) =>
+      !/insert\s+into\s+carts/i.test(statement) ||
+      /ON\s+CONFLICT\s*\(user_id\)\s+WHERE\s+status\s*=\s*'ACTIVE'\s+DO\s+NOTHING/i.test(statement),
+    )).toBe(true);
+  });
+
   it('creates and returns an empty active cart', async () => {
     const harness = createHarness();
 
@@ -336,17 +376,38 @@ describe('CartService', () => {
           variantId: VARIANT_ID,
           conditionGrade: 'GOOD',
           dailyRentalPrice: '100.00',
-          provider: {
-            userId: OWNER_ID,
-            fullName: 'Provider Owner',
-            businessName: 'Owner Tools',
-          },
         }),
       }),
     ]);
+    expect(cart.items[0].unit).not.toHaveProperty('ownershipType');
+    expect(cart.items[0].unit).not.toHaveProperty('ownerUserId');
     expect(harness.items[0]).toMatchObject({ unitId: UNIT_ID, variantId: VARIANT_ID, quantity: 1 });
     expect(harness.blocks).toHaveLength(0);
     expect(harness.sql.some((statement) => statement.includes('unit_blocks'))).toBe(true);
+    expect(harness.sql.some((statement) => /insert\s+into\s+unit_blocks/i.test(statement))).toBe(false);
+  });
+
+  it('adds an eligible company-owned unit without exposing ownership details or booking it', async () => {
+    const harness = createHarness();
+    seedEligible(harness, {
+      ownershipType: 'COMPANY_OWNED',
+      ownerUserId: null,
+    });
+
+    const cart = await harness.service.addItem(CLIENT_ID, {
+      unitId: UNIT_ID,
+      ...period(BASE, 5),
+    });
+
+    expect(cart.items).toHaveLength(1);
+    expect(cart.items[0].unit).toMatchObject({
+      id: UNIT_ID,
+      variantId: VARIANT_ID,
+      dailyRentalPrice: '100.00',
+    });
+    expect(cart.items[0].unit).not.toHaveProperty('ownershipType');
+    expect(cart.items[0].unit).not.toHaveProperty('ownerUserId');
+    expect(harness.blocks).toHaveLength(0);
     expect(harness.sql.some((statement) => /insert\s+into\s+unit_blocks/i.test(statement))).toBe(false);
   });
 
@@ -354,7 +415,6 @@ describe('CartService', () => {
     ['unapproved', { approvalStatus: 'PENDING_REVIEW' }],
     ['inactive', { operationalStatus: 'MAINTENANCE' }],
     ['unreceived', { shipmentStatus: 'PENDING_SHIPMENT' }],
-    ['company-owned', { ownershipType: 'COMPANY_OWNED', ownerUserId: null }],
   ])('rejects an %s unit', async (_label, overrides) => {
     const harness = createHarness();
     seedEligible(harness, overrides);
@@ -364,6 +424,46 @@ describe('CartService', () => {
       ...period(BASE, 5),
     }))).resolves.toBe('UNIT_NOT_ELIGIBLE');
     expect(harness.items).toHaveLength(0);
+  });
+
+  it('locks the active cart first for every cart mutation', async () => {
+    const harness = createHarness();
+    seedEligible(harness);
+    const expectCartFirstLock = () => {
+      expect(harness.operations.slice(0, 2)).toEqual([
+        'transaction',
+        'findOne:CartEntity:pessimistic_write',
+      ]);
+    };
+
+    const added = harness.service.addItem(CLIENT_ID, {
+      unitId: UNIT_ID,
+      ...period(BASE, 5),
+    });
+    expectCartFirstLock();
+    const cart = await added;
+    harness.operations.length = 0;
+    const itemId = cart.items[0].id;
+
+    const updated = harness.service.updateItem(CLIENT_ID, itemId, {
+      rentalEnd: hoursAfter(BASE, 24).toISOString(),
+    });
+    expectCartFirstLock();
+    await updated;
+    harness.operations.length = 0;
+
+    const technician = harness.service.updateTechnician(CLIENT_ID, {
+      technicianRequested: true,
+      technicianStart: BASE.toISOString(),
+      technicianEnd: hoursAfter(BASE, 2).toISOString(),
+    });
+    expectCartFirstLock();
+    await technician;
+    harness.operations.length = 0;
+
+    const removed = harness.service.removeItem(CLIENT_ID, itemId);
+    expectCartFirstLock();
+    await removed;
   });
 
   it('rejects an inactive catalog variant', async () => {

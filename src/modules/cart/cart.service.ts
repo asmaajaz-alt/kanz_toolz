@@ -5,14 +5,14 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, QueryFailedError } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { DeliveryZonesService } from '../delivery/delivery-zones.service';
 import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
 import { UnitEntity } from '../units/entities/units.entities';
-import { AddressEntity, UserEntity } from '../users/entities/users.entities';
+import { AddressEntity } from '../users/entities/users.entities';
 import { billableDays, estimatedRentalTotal } from './cart.pricing';
 import { AddCartItemDto, UpdateCartDto, UpdateCartItemDto } from './dto/cart.dto';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from './entities/cart.entities';
@@ -26,11 +26,6 @@ export interface CartItemView {
     title: string | null;
     conditionGrade: string | null;
     dailyRentalPrice: string | null;
-    provider: {
-      userId: string;
-      fullName: string;
-      businessName: string | null;
-    } | null;
   };
   rentalStart: Date | null;
   rentalEnd: Date | null;
@@ -121,7 +116,8 @@ export class CartService {
       });
     }
     return this.dataSource.transaction(async (manager) => {
-      const { cart, line, item } = await this.ownedItem(manager, userId, itemId);
+      const cart = await this.activeCart(manager, userId);
+      const { line, item } = await this.ownedItem(manager, cart, itemId);
       const start = input.rentalStart === undefined ? line.rentalStart : new Date(input.rentalStart);
       const end = input.rentalEnd === undefined ? line.rentalEnd : new Date(input.rentalEnd);
       if (!start || !end) {
@@ -151,7 +147,8 @@ export class CartService {
 
   removeItem(userId: string, itemId: string): Promise<{ deleted: true }> {
     return this.dataSource.transaction(async (manager) => {
-      const { cart, line } = await this.ownedItem(manager, userId, itemId);
+      const cart = await this.activeCart(manager, userId);
+      const { line } = await this.ownedItem(manager, cart, itemId);
       await this.detachLine(manager, cart.id, line);
       cart.updatedAt = new Date();
       await manager.getRepository(CartEntity).save(cart);
@@ -208,45 +205,36 @@ export class CartService {
     });
     if (existing) return existing;
     const now = new Date();
-    try {
-      return await carts.save(carts.create({
-        userId,
-        status: 'ACTIVE',
-        createdAt: now,
-        updatedAt: now,
-      }));
-    } catch (error) {
-      if (!this.isUniqueViolation(error)) throw error;
-      const raced = await carts.findOne({
-        where: { userId, status: 'ACTIVE' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!raced) throw error;
-      return raced;
-    }
+    await manager.query(
+      `INSERT INTO carts (user_id, status, created_at, updated_at)
+       VALUES ($1, 'ACTIVE', $2, $2)
+       ON CONFLICT (user_id) WHERE status = 'ACTIVE' DO NOTHING`,
+      [userId, now],
+    );
+    const active = await carts.findOne({
+      where: { userId, status: 'ACTIVE' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!active) throw new Error('Failed to lock the active cart');
+    return active;
   }
 
   private async ownedItem(
     manager: EntityManager,
-    userId: string,
+    cart: CartEntity,
     itemId: string,
-  ): Promise<{ cart: CartEntity; line: CartLineEntity; item: CartLineItemEntity }> {
+  ): Promise<{ line: CartLineEntity; item: CartLineItemEntity }> {
     const item = await manager.getRepository(CartLineItemEntity).findOne({ where: { id: itemId } });
     const line = item
       ? await manager.getRepository(CartLineEntity).findOne({ where: { id: item.cartLineId } })
       : null;
-    const cart = line
-      ? await manager.getRepository(CartEntity).findOne({
-          where: { id: line.cartId, userId, status: 'ACTIVE' },
-        })
-      : null;
-    if (!item || !line || !cart) {
+    if (!item || !line || line.cartId !== cart.id) {
       throw new NotFoundException({
         code: 'CART_ITEM_NOT_FOUND',
         message: 'Cart item not found',
       });
     }
-    return { cart, line, item };
+    return { line, item };
   }
 
   private async requireRentableUnit(
@@ -266,7 +254,7 @@ export class CartService {
     }
     const catalogActive = await this.catalogActive(manager, unit.variantId);
     if (
-      unit.ownershipType !== 'PROVIDER_OWNED' ||
+      !['PROVIDER_OWNED', 'COMPANY_OWNED'].includes(unit.ownershipType) ||
       unit.approvalStatus !== 'APPROVED' ||
       unit.operationalStatus !== 'ACTIVE' ||
       unit.shipmentStatus !== 'RECEIVED' ||
@@ -397,10 +385,6 @@ export class CartService {
           where: { id: In([...new Set(lineItems.map((item) => item.unitId))]) },
         })
       : [];
-    const ownerIds = [...new Set(units.flatMap((unit) => unit.ownerUserId ? [unit.ownerUserId] : []))];
-    const owners = ownerIds.length
-      ? await manager.getRepository(UserEntity).find({ where: { id: In(ownerIds) } })
-      : [];
     const variantIds = [...new Set(lineItems.map((item) => item.variantId))];
     const policies = variantIds.length
       ? await manager.getRepository(InsurancePolicyEntity).find({
@@ -418,7 +402,6 @@ export class CartService {
       ? await manager.getRepository(TechnicianFeeSettingEntity).findOne({ where: { isActive: true } })
       : null;
     const unitsById = new Map(units.map((unit) => [unit.id, unit]));
-    const ownersById = new Map(owners.map((owner) => [owner.id, owner]));
     const policiesByVariant = new Map(policies.map((policy) => [policy.variantId, policy]));
     const zonesByAddress = new Map<string, CartItemView['deliveryZone']>();
     for (const address of addresses) {
@@ -431,7 +414,6 @@ export class CartService {
       .map((item) => {
         const line = linesById.get(item.cartLineId);
         const unit = unitsById.get(item.unitId);
-        const owner = unit?.ownerUserId ? ownersById.get(unit.ownerUserId) : undefined;
         const start = line?.rentalStart ?? null;
         const end = line?.rentalEnd ?? null;
         const days = start && end && end.getTime() > start.getTime() ? billableDays(start, end) : null;
@@ -445,13 +427,6 @@ export class CartService {
             title: unit?.title ?? null,
             conditionGrade: unit?.conditionGrade ?? null,
             dailyRentalPrice: unit?.rentalPrice ?? null,
-            provider: owner
-              ? {
-                  userId: owner.id,
-                  fullName: owner.fullName,
-                  businessName: owner.businessName,
-                }
-              : null,
           },
           rentalStart: start,
           rentalEnd: end,
@@ -487,11 +462,4 @@ export class CartService {
     }
   }
 
-  private isUniqueViolation(error: unknown): boolean {
-    return error instanceof QueryFailedError &&
-      typeof error.driverError === 'object' &&
-      error.driverError !== null &&
-      'code' in error.driverError &&
-      error.driverError.code === '23505';
-  }
 }
