@@ -1,0 +1,121 @@
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { LedgerEntryEntity } from '../finance/entities/finance.entities';
+import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
+import { CashRemittanceEntity, PaymentEntity } from '../payments/entities/payments.entities';
+import { AddressEntity, UserEntity } from '../users/entities/users.entities';
+import { EmployeeEntity } from '../employees/entities/employee.entity';
+import { CompanyLocationEntity, OrderTaskEntity } from './entities/delivery.entities';
+import { DeliveryZonesService } from './delivery-zones.service';
+import { HandoverOrderDto } from './dto/delivery-workflow.dto';
+import { lockOutboundTasks } from './delivery-tasks.service';
+
+@Injectable()
+export class DeliveryWorkflowService {
+  constructor(private readonly dataSource: DataSource, private readonly zones: DeliveryZonesService) {}
+
+  dispatch(orderId: string, userId: string, companyLocationId: string) {
+    return this.operate(orderId, userId, 'ASSIGNED', async (manager, order, tasks, _employee, now) => {
+      const company = await manager.getRepository(CompanyLocationEntity).findOne({
+        where: { id: companyLocationId, isActive: true }, lock: { mode: 'pessimistic_read' },
+      });
+      if (!company) throw new ConflictException('COMPANY_ORIGIN_REQUIRED');
+      const routes = await manager.query<Array<{ addressId: string; validUnits: boolean }>>(`
+        SELECT l.delivery_address_id AS "addressId",
+          bool_and(u.shipment_status = 'RECEIVED') AS "validUnits"
+        FROM order_lines l JOIN order_items i ON i.order_line_id = l.id JOIN units u ON u.id = i.unit_id
+        WHERE l.order_id = $1 GROUP BY l.delivery_address_id
+      `, [order.id]);
+      if (routes.length !== 1) throw new ConflictException('CUSTOMER_DESTINATION_REQUIRED');
+      const [route] = routes;
+      if (!route.validUnits) throw new ConflictException('COMPANY_CUSTODY_REQUIRED');
+      const address = await manager.getRepository(AddressEntity).findOne({
+        where: { id: route.addressId, userId: order.userId }, lock: { mode: 'pessimistic_read' },
+      });
+      if (!address) throw new ConflictException('CUSTOMER_DESTINATION_REQUIRED');
+      const zone = await this.zones.resolveAddress(address.city, address.area, manager);
+      if (zone.id !== order.deliveryZoneId) throw new ConflictException('DELIVERY_ZONE_CHANGED');
+      await manager.getRepository(OrderTaskEntity).update(tasks.map(({ id }) => id), {
+        companyLocationId: company.id, clientAddressId: address.id,
+        originLabel: company.name, originCity: company.city, originArea: company.area, originLine: company.street,
+        destinationLabel: address.label, destinationCity: address.city, destinationArea: address.area,
+        destinationLine: address.street, status: 'IN_PROGRESS', startedAt: now,
+      });
+    });
+  }
+
+  handover(orderId: string, userId: string, input: HandoverOrderDto) {
+    return this.operate(orderId, userId, 'SENT', async (manager, order, tasks, employee, now) => {
+      if (tasks.some((task) => !task.startedAt || !task.companyLocationId || !task.clientAddressId)) {
+        throw new ConflictException('DISPATCH_EVIDENCE_REQUIRED');
+      }
+      const payments = manager.getRepository(PaymentEntity);
+      const payment = await payments.findOne({
+        where: { orderId: order.id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment || payment.userId !== order.userId || payment.amount !== order.totalAmount
+        || payment.currency !== 'SYP' || order.currency !== 'SYP') {
+        throw new ConflictException('PAYMENT_ORDER_MISMATCH');
+      }
+      if (payment.paymentMethod === 'CASH') {
+        if (payment.status !== 'PENDING' || input.cashPaymentReceived !== true || input.currency !== 'SYP'
+          || input.amount == null || Number(input.amount) !== Number(payment.amount)) {
+          throw new ConflictException('FULL_CASH_COLLECTION_REQUIRED');
+        }
+        await manager.getRepository(CashRemittanceEntity).insert({
+          paymentId: payment.id, employeeId: employee.id, orderTaskId: tasks[0].id,
+          amount: payment.amount, receivedAt: now,
+        });
+        await manager.getRepository(LedgerEntryEntity).insert({
+          orderId: order.id, paymentId: payment.id, entryType: 'CHECKOUT_PAYMENT_COLLECTED',
+          amount: payment.amount, currency: 'SYP', description: 'Cash collected at customer handover', createdBy: userId,
+        });
+        await payments.update(payment.id, { status: 'PAID', paidAt: now, updatedAt: now });
+      } else if (input.cashPaymentReceived !== undefined || input.amount !== undefined || input.currency !== undefined) {
+        throw new ConflictException('CASH_COLLECTION_NOT_APPLICABLE');
+      }
+      await manager.getRepository(OrderTaskEntity).update(tasks.map(({ id }) => id), {
+        status: 'COMPLETED', completedAt: now,
+      });
+    });
+  }
+
+  private operate(
+    orderId: string,
+    userId: string,
+    from: 'ASSIGNED' | 'SENT',
+    apply: (manager: EntityManager, order: OrderEntity, tasks: OrderTaskEntity[],
+      employee: EmployeeEntity, now: Date) => Promise<void>,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const orders = manager.getRepository(OrderEntity);
+      const order = await orders.findOne({ where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+      if (!order) throw new NotFoundException('ORDER_NOT_FOUND');
+      const user = await manager.getRepository(UserEntity).findOne({
+        where: { id: userId, status: 'ACTIVE', deletedAt: IsNull() }, lock: { mode: 'pessimistic_write' },
+      });
+      const employee = await manager.getRepository(EmployeeEntity).findOne({
+        where: { userId, isActive: true, deletedAt: IsNull() }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!user?.phoneVerifiedAt || !employee) throw new ForbiddenException('EMPLOYEE_NOT_ELIGIBLE');
+      const tasks = await lockOutboundTasks(manager, orderId);
+      if (tasks.some((task) => task.assignedEmployeeId !== employee.id)) {
+        throw new ForbiddenException('OUTBOUND_TASK_NOT_ASSIGNED');
+      }
+      if (order.technicianRequested) throw new ConflictException('TECHNICIAN_COMPLETION_UNAVAILABLE');
+      const taskStatus = from === 'ASSIGNED' ? 'ASSIGNED' : 'IN_PROGRESS';
+      if (order.status !== from || tasks.some((task) => task.status !== taskStatus
+        || !task.assignedBy || !task.assignedAt)) {
+        throw new ConflictException('OUTBOUND_TRANSITION_CONFLICT');
+      }
+      const now = new Date();
+      const status = from === 'ASSIGNED' ? 'SENT' : 'RECEIVED';
+      await apply(manager, order, tasks, employee, now);
+      await orders.update(order.id, { status, updatedAt: now });
+      await manager.getRepository(OrderStatusHistoryEntity).insert({
+        orderId: order.id, fromStatus: from, toStatus: status, changedBy: userId, createdAt: now,
+      });
+      return { orderId, status, taskIds: tasks.map(({ id }) => id) };
+    });
+  }
+}

@@ -1,5 +1,5 @@
 import { Column, Entity, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
-import { conditionGrades, inspectionStages } from '../../../database/enums';
+import { conditionGrades, inspectionStages, insuranceDecisions } from '../../../database/enums';
 
 @Entity({ name: 'condition_reports' })
 export class ConditionReportEntity {
@@ -27,8 +27,26 @@ export class ConditionReportEntity {
   })
   conditionGrade!: (typeof conditionGrades)[number];
 
+  @Column({ name: 'actor_user_id', type: 'uuid', nullable: true })
+  actorUserId!: string | null;
+
+  @Column({ name: 'damage_findings', type: 'jsonb' })
+  damageFindings!: string[];
+
+  @Column({ name: 'missing_components', type: 'jsonb' })
+  missingComponents!: string[];
+
+  @Column({ name: 'pickup_task_id', type: 'uuid', nullable: true })
+  pickupTaskId!: string | null;
+
+  @Column({ name: 'insurance_decision', type: 'enum', enum: insuranceDecisions, enumName: 'insurance_decision', nullable: true })
+  insuranceDecision!: (typeof insuranceDecisions)[number] | null;
+
   @Column({ type: 'text', nullable: true })
   notes!: string | null;
+
+  @Column({ name: 'condition_description', type: 'text', nullable: true })
+  conditionDescription!: string | null;
 
   @Column({ name: 'inspected_at', type: 'timestamptz' })
   inspectedAt!: Date;

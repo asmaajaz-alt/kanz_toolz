@@ -1,149 +1,22 @@
 openapi: 3.1.0
 paths:
-  /api/v1/admin/admins:
+  /api/v1/health:
     get:
-      description: Requires SUPER_ADMIN and admin.accounts.manage. Search matches name or phone. Results are
-        ordered by ascending ID.
-      operationId: AdminController_listAdmins_v1
-      parameters:
-        - name: cursor
-          required: false
-          in: query
-          description: Opaque nextCursor from an earlier response with the same filters.
-          schema:
-            maxLength: 128
-            type: string
-        - name: limit
-          required: false
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - name: search
-          required: false
-          in: query
-          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
-          schema:
-            maxLength: 120
-            type: string
-        - name: status
-          required: false
-          in: query
-          schema:
-            type: string
-            enum:
-              - ACTIVE
-              - SUSPENDED
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - items
-                      - nextCursor
-                    properties:
-                      items:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/AdminAccountView"
-                      nextCursor:
-                        type:
-                          - string
-                          - "null"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: List Admin accounts
-      tags:
-        - Administration
-      x-permission: admin.accounts.manage
-      x-roles:
-        - SUPER_ADMIN
-    post:
-      description: Requires SUPER_ADMIN and admin.accounts.manage.
-      operationId: AdminController_createAdmin_v1
+      operationId: HealthController_check_v1
       parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateAdminRequest"
       responses:
-        "201":
+        "200":
           description: Success
           content:
             application/json:
               schema:
                 type: object
-                required:
-                  - data
                 properties:
                   data:
-                    $ref: "#/components/schemas/AdminAccountView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "409":
-          description: Phone, employee code or employee user link already exists
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "422":
-          description: Password exceeds the bcrypt byte limit
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
+                    $ref: "#/components/schemas/HealthStatus"
+                required:
+                  - data
+                additionalProperties: false
         "500":
           description: INTERNAL_ERROR
           content:
@@ -151,560 +24,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkingApiError"
         "503":
-          description: Required role configuration is unavailable
+          description: SERVICE_UNAVAILABLE with PostgreSQL and Redis states
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Create an Admin account
       tags:
-        - Administration
-      x-permission: admin.accounts.manage
-      x-roles:
-        - SUPER_ADMIN
-  /api/v1/admin/admins/{id}:
-    get:
-      description: Requires SUPER_ADMIN and admin.accounts.manage.
-      operationId: AdminController_getAdmin_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: "#/components/schemas/AdminAccountView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Read an Admin account
-      tags:
-        - Administration
-      x-permission: admin.accounts.manage
-      x-roles:
-        - SUPER_ADMIN
-    patch:
-      description: Requires SUPER_ADMIN and admin.accounts.manage.
-      operationId: AdminController_updateAdmin_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateAdminRequest"
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: "#/components/schemas/AdminAccountView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Update an Admin account
-      tags:
-        - Administration
-      x-permission: admin.accounts.manage
-      x-roles:
-        - SUPER_ADMIN
-    delete:
-      description: Requires SUPER_ADMIN and admin.accounts.manage.
-      operationId: AdminController_deleteAdmin_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "204":
-          description: Completed successfully
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Soft-delete an Admin account
-      tags:
-        - Administration
-      x-permission: admin.accounts.manage
-      x-roles:
-        - SUPER_ADMIN
-  /api/v1/admin/employees:
-    get:
-      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage. Search matches employee code or
-        job title. Results are ordered by ascending ID.
-      operationId: AdminController_listEmployees_v1
-      parameters:
-        - name: cursor
-          required: false
-          in: query
-          description: Opaque nextCursor from an earlier response with the same filters.
-          schema:
-            maxLength: 128
-            type: string
-        - name: limit
-          required: false
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - name: search
-          required: false
-          in: query
-          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
-          schema:
-            maxLength: 120
-            type: string
-        - name: isActive
-          required: false
-          in: query
-          schema:
-            type: boolean
-        - name: jobTitle
-          required: false
-          in: query
-          description: Trimmed, case-insensitive exact match.
-          schema:
-            maxLength: 100
-            type: string
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - items
-                      - nextCursor
-                    properties:
-                      items:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/EmployeeView"
-                      nextCursor:
-                        type:
-                          - string
-                          - "null"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: List employees
-      tags:
-        - Administration
-      x-permission: admin.employees.manage
-      x-roles:
-        - ADMIN
-        - SUPER_ADMIN
-    post:
-      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
-      operationId: AdminController_createEmployee_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateEmployeeRequest"
-      responses:
-        "201":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: "#/components/schemas/EmployeeView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "409":
-          description: Phone, employee code or employee user link already exists
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "503":
-          description: Required role configuration is unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Link a user as an employee
-      tags:
-        - Administration
-      x-permission: admin.employees.manage
-      x-roles:
-        - ADMIN
-        - SUPER_ADMIN
-  /api/v1/admin/employees/{id}:
-    get:
-      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
-      operationId: AdminController_getEmployee_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: "#/components/schemas/EmployeeView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Read an employee
-      tags:
-        - Administration
-      x-permission: admin.employees.manage
-      x-roles:
-        - ADMIN
-        - SUPER_ADMIN
-    patch:
-      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
-      operationId: AdminController_updateEmployee_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateEmployeeRequest"
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: "#/components/schemas/EmployeeView"
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "409":
-          description: Phone, employee code or employee user link already exists
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "503":
-          description: Required role configuration is unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Update an employee
-      tags:
-        - Administration
-      x-permission: admin.employees.manage
-      x-roles:
-        - ADMIN
-        - SUPER_ADMIN
-    delete:
-      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
-      operationId: AdminController_deactivateEmployee_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "204":
-          description: Completed successfully
-        "400":
-          description: Invalid request or cursor
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "401":
-          description: Missing, invalid or ineligible access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "403":
-          description: Insufficient role or permission, or a prohibited employee target
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "404":
-          description: Record or linked user unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-      security:
-        - bearer: []
-      summary: Deactivate an employee
-      tags:
-        - Administration
-      x-permission: admin.employees.manage
-      x-roles:
-        - ADMIN
-        - SUPER_ADMIN
+        - Health
+      summary: Check PostgreSQL and Redis connectivity.
+      security: []
   /api/v1/auth/register:
     post:
       operationId: AuthController_register_v1
@@ -1200,8 +528,7 @@ paths:
         - bearer: []
       tags:
         - Authentication
-      summary: Revoke the refresh family selected by an owned live credential. An omitted or ineligible
-        credential is a no-op.
+      summary: Revoke the refresh family selected by an owned live credential. An omitted or ineligible credential is a no-op.
   /api/v1/account/me:
     get:
       operationId: AccountController_me_v1
@@ -1477,10 +804,2615 @@ paths:
       tags:
         - Addresses
       summary: Delete an owned address without selecting a replacement default.
-  /api/v1/health:
+  /api/v1/categories:
     get:
-      operationId: HealthController_check_v1
+      operationId: CategoriesController_list_v1
       parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Categories
+  /api/v1/categories/{categoryId}:
+    get:
+      operationId: CategoriesController_getCategory_v1
+      parameters:
+        - name: categoryId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Categories
+  /api/v1/admin/categories:
+    get:
+      operationId: AdminCategoriesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Categories
+    post:
+      operationId: AdminCategoriesController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Categories
+  /api/v1/admin/categories/{categoryId}:
+    patch:
+      operationId: AdminCategoriesController_update_v1
+      parameters:
+        - name: categoryId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Categories
+  /api/v1/products:
+    get:
+      operationId: ProductsController_list_v1
+      parameters:
+        - name: categoryId
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Products
+  /api/v1/products/{productId}:
+    get:
+      operationId: ProductsController_getProduct_v1
+      parameters:
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Products
+  /api/v1/admin/products:
+    get:
+      operationId: AdminProductsController_list_v1
+      parameters:
+        - name: categoryId
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+    post:
+      operationId: AdminProductsController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+  /api/v1/admin/products/{productId}/variants:
+    get:
+      operationId: AdminProductsController_listVariants_v1
+      parameters:
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+    post:
+      operationId: AdminProductsController_createVariant_v1
+      parameters:
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVariantDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+  /api/v1/admin/products/{productId}:
+    patch:
+      operationId: AdminProductsController_update_v1
+      parameters:
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+  /api/v1/admin/variants/{variantId}:
+    patch:
+      operationId: AdminVariantsController_update_v1
+      parameters:
+        - name: variantId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVariantDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Products
+  /api/v1/units:
+    get:
+      operationId: UnitsController_listAvailable_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+    post:
+      operationId: UnitsController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUnitDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+  /api/v1/units/mine:
+    get:
+      operationId: UnitsController_listMine_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+  /api/v1/units/{unitId}:
+    get:
+      operationId: UnitsController_getById_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+    patch:
+      operationId: UnitsController_update_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUnitDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+    delete:
+      operationId: UnitsController_retire_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+  /api/v1/units/{unitId}/price-reviews:
+    post:
+      operationId: UnitsController_requestPriceChange_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUnitPriceDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Units
+  /api/v1/admin/units/pending:
+    get:
+      operationId: AdminUnitsController_listPending_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/units/{unitId}/review:
+    patch:
+      operationId: AdminUnitsController_reviewListing_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewUnitDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/units/company:
+    post:
+      operationId: AdminUnitsController_createCompanyUnit_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCompanyUnitDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/units/{unitId}/shipment/in-transit:
+    patch:
+      operationId: AdminUnitsController_markInTransit_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/units/{unitId}/receive:
+    patch:
+      operationId: AdminUnitsController_receiveUnit_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/unit-price-reviews:
+    get:
+      operationId: AdminUnitsController_listPendingPriceRequests_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/admin/unit-price-reviews/{requestId}:
+    patch:
+      operationId: AdminUnitsController_reviewPriceRequest_v1
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewUnitPriceDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Units
+  /api/v1/publication-requests:
+    post:
+      description: A client submits tool details only. Catalog classification is done by an admin during review.
+      operationId: PublicationRequestsController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePublicationRequestDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      summary: Submit a physical tool for publication
+      tags:
+        - Publication requests
+  /api/v1/publication-requests/mine:
+    get:
+      operationId: PublicationRequestsController_listMine_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: List the current client publication requests
+      tags:
+        - Publication requests
+  /api/v1/publication-requests/mine/{requestId}:
+    get:
+      operationId: PublicationRequestsController_getMine_v1
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Get one of the current client publication requests
+      tags:
+        - Publication requests
+  /api/v1/admin/publication-requests:
+    get:
+      operationId: AdminPublicationRequestsController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List publication requests
+      tags:
+        - Admin / Publication requests
+  /api/v1/admin/publication-requests/{requestId}:
+    get:
+      operationId: AdminPublicationRequestsController_get_v1
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Get a publication request
+      tags:
+        - Admin / Publication requests
+  /api/v1/admin/publication-requests/{requestId}/review:
+    patch:
+      description: Approval selects or creates the category, product, and variant, then creates one provider-owned unit in the same transaction. The unit remains unavailable until the existing shipment receipt flow is completed.
+      operationId: AdminPublicationRequestsController_review_v1
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewPublicationRequestDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Approve or reject a publication request
+      tags:
+        - Admin / Publication requests
+  /api/v1/cart:
+    get:
+      operationId: CartController_get_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Get the current client cart
+      tags:
+        - Cart
+    patch:
+      description: The schema stores at most one technician request per cart. It is kept on the earliest cart line.
+      operationId: CartController_update_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCartDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Update the cart technician request
+      tags:
+        - Cart
+  /api/v1/cart/items:
+    post:
+      description: The client selects the unit and rental period. Prices and quantity are calculated by the server. Adding an item does not book the unit.
+      operationId: CartController_addItem_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCartItemDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      summary: Add a physical unit to the cart
+      tags:
+        - Cart
+  /api/v1/cart/items/{itemId}:
+    patch:
+      operationId: CartController_updateItem_v1
+      parameters:
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCartItemDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Update a cart item rental period or delivery address
+      tags:
+        - Cart
+    delete:
+      operationId: CartController_removeItem_v1
+      parameters:
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Remove a cart item
+      tags:
+        - Cart
+  /api/v1/admin/delivery-zones:
+    get:
+      operationId: DeliveryZonesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Delivery zones
+  /api/v1/admin/delivery-zones/{zoneId}/areas:
+    post:
+      operationId: DeliveryZonesController_addArea_v1
+      parameters:
+        - name: zoneId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDeliveryZoneAreaDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Delivery zones
+  /api/v1/admin/delivery-zones/areas/{areaId}:
+    delete:
+      operationId: DeliveryZonesController_removeArea_v1
+      parameters:
+        - name: areaId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Delivery zones
+  /api/v1/admin/delivery/tasks:
+    get:
+      operationId: AdminDeliveryTasksController_list_v1
+      parameters:
+        - name: taskType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DELIVERY_TO_CLIENT
+              - RETURN_PICKUP
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - ASSIGNED
+              - IN_PROGRESS
+              - COMPLETED
+              - CANCELLED
+        - name: assignment
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - assigned
+              - unassigned
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List delivery tasks by type, status or assignment
+      tags:
+        - Admin / Delivery tasks
+  /api/v1/admin/delivery/tasks/{taskId}:
+    get:
+      operationId: AdminDeliveryTasksController_detail_v1
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Inspect a delivery task
+      tags:
+        - Admin / Delivery tasks
+  /api/v1/admin/orders/{orderId}/delivery-assignment:
+    patch:
+      operationId: AdminDeliveryTasksController_assign_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignDeliveryEmployeeDto"
+      responses:
+        "409":
+          description: Order or tasks are ineligible, or an outbound assignment already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Assign one employee to every outbound task on a pending order
+      tags:
+        - Admin / Delivery tasks
+  /api/v1/delivery/tasks:
+    get:
+      operationId: EmployeeDeliveryTasksController_list_v1
+      parameters:
+        - name: taskType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DELIVERY_TO_CLIENT
+              - RETURN_PICKUP
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - ASSIGNED
+              - IN_PROGRESS
+              - COMPLETED
+              - CANCELLED
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: List tasks assigned to the active employee
+      tags:
+        - Delivery tasks
+  /api/v1/delivery/tasks/{taskId}:
+    get:
+      operationId: EmployeeDeliveryTasksController_detail_v1
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Read one task assigned to the active employee
+      tags:
+        - Delivery tasks
+  /api/v1/delivery/orders/{orderId}/dispatch:
+    patch:
+      operationId: DeliveryWorkflowController_dispatch_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispatchOrderDto"
+      responses:
+        "200":
+          description: ""
+        "400":
+          description: Invalid path ID or request body
+        "401":
+          description: Authentication required
+        "403":
+          description: Required role, permission or assignment is missing
+        "404":
+          description: Order or task not found
+        "409":
+          description: Required state or evidence is missing, or the operation was already recorded
+      security:
+        - bearer: []
+      summary: Dispatch all outbound tasks on the assigned order
+      tags:
+        - Outbound delivery
+  /api/v1/delivery/orders/{orderId}/handover:
+    patch:
+      operationId: DeliveryWorkflowController_handover_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandoverOrderDto"
+      responses:
+        "200":
+          description: ""
+        "400":
+          description: Invalid path ID or request body
+        "401":
+          description: Authentication required
+        "403":
+          description: Required role, permission or assignment is missing
+        "404":
+          description: Order or task not found
+        "409":
+          description: Required state or evidence is missing, or the operation was already recorded
+      security:
+        - bearer: []
+      summary: Record successful handover and any full cash collection
+      tags:
+        - Outbound delivery
+  /api/v1/delivery/tasks/{taskId}/return-pickup:
+    patch:
+      operationId: ReturnCustodyController_pickup_v1
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnPickupDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReturnUnitEvidenceDto"
+        "400":
+          description: Invalid path ID or request body
+        "401":
+          description: Authentication required
+        "403":
+          description: Required role, permission or assignment is missing
+        "404":
+          description: Order or task not found
+        "409":
+          description: Required state or evidence is missing, or the operation was already recorded
+      security:
+        - bearer: []
+      summary: Record a missing unit or pick it up with its initial inspection and explicit insurance decision
+      tags:
+        - Return custody
+  /api/v1/delivery/tasks/{taskId}/company-arrival:
+    patch:
+      operationId: ReturnCustodyController_arrival_v1
+      parameters:
+        - name: taskId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnUnitDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReturnUnitEvidenceDto"
+        "400":
+          description: Invalid path ID or request body
+        "401":
+          description: Authentication required
+        "403":
+          description: Required role, permission or assignment is missing
+        "404":
+          description: Order or task not found
+        "409":
+          description: Required state or evidence is missing, or the operation was already recorded
+      security:
+        - bearer: []
+      summary: Confirm delivery to the company after pickup inspection and complete the return task
+      tags:
+        - Return custody
+  /api/v1/admin/orders/{orderId}/return-assignment:
+    patch:
+      operationId: AdminReturnCustodyController_assign_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignDeliveryEmployeeDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      employeeId:
+                        type: string
+                        format: uuid
+                      taskIds:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+        "400":
+          description: Invalid path ID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role, permission or assignment is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Order or task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Required state or evidence is missing, or the operation was already recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Assign one employee to all return tasks on the order
+      tags:
+        - Admin / Return custody
+  /api/v1/orders/{orderId}/items/{orderItemId}/condition-inspections:
+    post:
+      operationId: ConditionReportsController_create_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: orderItemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConditionReportDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderId:
+                        type: string
+                        format: uuid
+                      orderItemId:
+                        type: string
+                        format: uuid
+                      unitId:
+                        type: string
+                        format: uuid
+                      employeeId:
+                        type: string
+                        format: uuid
+                      actorUserId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      pickupTaskId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      insuranceDecision:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - GOOD
+                          - NOT_GOOD
+                      stage:
+                        type: string
+                        enum:
+                          - PRE_DELIVERY
+                          - RETURN
+                      conditionGrade:
+                        type: string
+                        enum:
+                          - EXCELLENT
+                          - GOOD
+                          - FAIR
+                          - DAMAGED
+                      damageFindings:
+                        type: array
+                        items:
+                          type: string
+                      missingComponents:
+                        type: array
+                        items:
+                          type: string
+                      conditionDescription:
+                        type:
+                          - string
+                          - "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      inspectedAt:
+                        type: string
+                        format: date-time
+                      createdAt:
+                        type: string
+                        format: date-time
+                      evidence:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            mimeType:
+                              type:
+                                - string
+                                - "null"
+                            fileSize:
+                              type:
+                                - string
+                                - "null"
+                            uploadedBy:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            createdAt:
+                              type: string
+                              format: date-time
+        "403":
+          description: Inspection permission or assigned task required
+        "404":
+          description: Order, item or report missing or outside caller scope
+        "409":
+          description: Inspection already exists or pre-delivery custody prerequisite failed
+      security:
+        - bearer: []
+      summary: Inspect the assigned item before dispatch
+      tags:
+        - Condition reports
+  /api/v1/orders/{orderId}/condition-inspections:
+    get:
+      operationId: ConditionReportsController_list_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        orderId:
+                          type: string
+                          format: uuid
+                        orderItemId:
+                          type: string
+                          format: uuid
+                        unitId:
+                          type: string
+                          format: uuid
+                        employeeId:
+                          type: string
+                          format: uuid
+                        actorUserId:
+                          type:
+                            - string
+                            - "null"
+                          format: uuid
+                        pickupTaskId:
+                          type:
+                            - string
+                            - "null"
+                          format: uuid
+                        insuranceDecision:
+                          type:
+                            - string
+                            - "null"
+                          enum:
+                            - GOOD
+                            - NOT_GOOD
+                        stage:
+                          type: string
+                          enum:
+                            - PRE_DELIVERY
+                            - RETURN
+                        conditionGrade:
+                          type: string
+                          enum:
+                            - EXCELLENT
+                            - GOOD
+                            - FAIR
+                            - DAMAGED
+                        damageFindings:
+                          type: array
+                          items:
+                            type: string
+                        missingComponents:
+                          type: array
+                          items:
+                            type: string
+                        conditionDescription:
+                          type:
+                            - string
+                            - "null"
+                        notes:
+                          type:
+                            - string
+                            - "null"
+                        inspectedAt:
+                          type: string
+                          format: date-time
+                        createdAt:
+                          type: string
+                          format: date-time
+                        evidence:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              mimeType:
+                                type:
+                                  - string
+                                  - "null"
+                              fileSize:
+                                type:
+                                  - string
+                                  - "null"
+                              uploadedBy:
+                                type:
+                                  - string
+                                  - "null"
+                                format: uuid
+                              createdAt:
+                                type: string
+                                format: date-time
+        "403":
+          description: Inspection permission or assigned task required
+        "404":
+          description: Order, item or report missing or outside caller scope
+      security:
+        - bearer: []
+      summary: List condition reports for the order within caller scope
+      tags:
+        - Condition reports
+  /api/v1/condition-inspections/{inspectionId}:
+    get:
+      operationId: ConditionReportsController_detail_v1
+      parameters:
+        - name: inspectionId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderId:
+                        type: string
+                        format: uuid
+                      orderItemId:
+                        type: string
+                        format: uuid
+                      unitId:
+                        type: string
+                        format: uuid
+                      employeeId:
+                        type: string
+                        format: uuid
+                      actorUserId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      pickupTaskId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      insuranceDecision:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - GOOD
+                          - NOT_GOOD
+                      stage:
+                        type: string
+                        enum:
+                          - PRE_DELIVERY
+                          - RETURN
+                      conditionGrade:
+                        type: string
+                        enum:
+                          - EXCELLENT
+                          - GOOD
+                          - FAIR
+                          - DAMAGED
+                      damageFindings:
+                        type: array
+                        items:
+                          type: string
+                      missingComponents:
+                        type: array
+                        items:
+                          type: string
+                      conditionDescription:
+                        type:
+                          - string
+                          - "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      inspectedAt:
+                        type: string
+                        format: date-time
+                      createdAt:
+                        type: string
+                        format: date-time
+                      evidence:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            mimeType:
+                              type:
+                                - string
+                                - "null"
+                            fileSize:
+                              type:
+                                - string
+                                - "null"
+                            uploadedBy:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            createdAt:
+                              type: string
+                              format: date-time
+        "403":
+          description: Inspection permission or assigned task required
+        "404":
+          description: Order, item or report missing or outside caller scope
+      security:
+        - bearer: []
+      summary: Read one scoped inspection and its existing evidence metadata
+      tags:
+        - Condition reports
+  /api/v1/owner/earnings:
+    get:
+      operationId: OwnerDashboardController_earnings_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Owner
+  /api/v1/orders:
+    get:
+      operationId: CustomerOrdersController_list_v1
+      parameters:
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - ASSIGNED
+              - SENT
+              - RECEIVED
+              - IN_RENTAL
+              - RETURNED
+              - QUALITY_CHECKED
+              - CLOSED
+              - CANCELLED
+        - name: cursor
+          required: false
+          in: query
+          description: Opaque cursor from the preceding page with the same status filter.
+          schema:
+            maxLength: 255
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 25
+            type: integer
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            orderNumber:
+                              type: string
+                            status:
+                              type: string
+                              enum:
+                                - PENDING
+                                - ASSIGNED
+                                - SENT
+                                - RECEIVED
+                                - IN_RENTAL
+                                - RETURNED
+                                - QUALITY_CHECKED
+                                - CLOSED
+                                - CANCELLED
+                            rentalTotal:
+                              type: string
+                              description: SYP decimal amount
+                            insuranceTotal:
+                              type: string
+                              description: SYP decimal amount
+                            deliveryZoneId:
+                              type: string
+                              format: uuid
+                            deliveryFee:
+                              type: string
+                              description: SYP decimal amount
+                            technicianRequested:
+                              type: boolean
+                            technicianFee:
+                              type: string
+                              description: SYP decimal amount
+                            totalAmount:
+                              type: string
+                              description: SYP decimal amount
+                            currency:
+                              type: string
+                              enum:
+                                - SYP
+                            createdAt:
+                              type: string
+                              format: date-time
+                            confirmedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            completedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                          required:
+                            - id
+                            - orderNumber
+                            - status
+                            - rentalTotal
+                            - insuranceTotal
+                            - deliveryZoneId
+                            - deliveryFee
+                            - technicianRequested
+                            - technicianFee
+                            - totalAmount
+                            - currency
+                            - createdAt
+                            - confirmedAt
+                            - completedAt
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - items
+                      - nextCursor
+                required:
+                  - data
+        "400":
+          description: Invalid query, cursor or order ID
+        "401":
+          description: Authentication required
+        "403":
+          description: CLIENT role required
+      security:
+        - bearer: []
+      summary: List the authenticated customer’s orders
+      tags:
+        - Orders
+  /api/v1/orders/{orderId}:
+    get:
+      operationId: CustomerOrdersController_detail_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderNumber:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - ASSIGNED
+                          - SENT
+                          - RECEIVED
+                          - IN_RENTAL
+                          - RETURNED
+                          - QUALITY_CHECKED
+                          - CLOSED
+                          - CANCELLED
+                      rentalTotal:
+                        type: string
+                        description: SYP decimal amount
+                      insuranceTotal:
+                        type: string
+                        description: SYP decimal amount
+                      deliveryZoneId:
+                        type: string
+                        format: uuid
+                      deliveryFee:
+                        type: string
+                        description: SYP decimal amount
+                      technicianRequested:
+                        type: boolean
+                      technicianFee:
+                        type: string
+                        description: SYP decimal amount
+                      totalAmount:
+                        type: string
+                        description: SYP decimal amount
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      createdAt:
+                        type: string
+                        format: date-time
+                      confirmedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      completedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            packageId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            lineName:
+                              type:
+                                - string
+                                - "null"
+                            packageType:
+                              type: string
+                              enum:
+                                - CURATED
+                                - CUSTOM
+                            rentalStart:
+                              type: string
+                              format: date-time
+                            rentalEnd:
+                              type: string
+                              format: date-time
+                            deliveryAddressId:
+                              type: string
+                              format: uuid
+                            items:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id:
+                                    type: string
+                                    format: uuid
+                                  unitId:
+                                    type: string
+                                    format: uuid
+                                  variantId:
+                                    type: string
+                                    format: uuid
+                                  status:
+                                    type: string
+                                    enum:
+                                      - PENDING
+                                      - PICKUP_PENDING
+                                      - IN_TRANSIT
+                                      - DELIVERED
+                                      - RENTED
+                                      - RETURN_PENDING
+                                      - RETURNED
+                                      - CANCELLED
+                                  rentalStart:
+                                    type: string
+                                    format: date-time
+                                  rentalEnd:
+                                    type: string
+                                    format: date-time
+                                  rentalPrice:
+                                    type: string
+                                    description: SYP decimal amount
+                                  insuranceAmount:
+                                    type: string
+                                    description: SYP decimal amount
+                                  insuranceStatus:
+                                    type: string
+                                    enum:
+                                      - PENDING
+                                      - COLLECTED
+                                      - REFUNDED
+                                      - RETAINED
+                                  returnTaskStatus:
+                                    type:
+                                      - string
+                                      - "null"
+                                    enum:
+                                      - PENDING
+                                      - ASSIGNED
+                                      - IN_PROGRESS
+                                      - COMPLETED
+                                      - CANCELLED
+                                  returnInspectionRecorded:
+                                    type: boolean
+                                  settlement:
+                                    type:
+                                      - object
+                                      - "null"
+                                    properties:
+                                      decision:
+                                        type: string
+                                        enum:
+                                          - GOOD
+                                          - NOT_GOOD
+                                      amount:
+                                        type: string
+                                        description: SYP decimal amount
+                                      refundMethod:
+                                        type:
+                                          - string
+                                          - "null"
+                                        enum:
+                                          - CASH
+                                          - ONLINE_MOCK
+                                      settledAt:
+                                        type: string
+                                        format: date-time
+                                    required:
+                                      - decision
+                                      - amount
+                                      - refundMethod
+                                      - settledAt
+                                required:
+                                  - id
+                                  - unitId
+                                  - variantId
+                                  - status
+                                  - rentalStart
+                                  - rentalEnd
+                                  - rentalPrice
+                                  - insuranceAmount
+                                  - insuranceStatus
+                                  - returnTaskStatus
+                                  - returnInspectionRecorded
+                                  - settlement
+                          required:
+                            - id
+                            - packageId
+                            - lineName
+                            - packageType
+                            - rentalStart
+                            - rentalEnd
+                            - deliveryAddressId
+                            - items
+                      history:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            fromStatus:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - PENDING
+                                - ASSIGNED
+                                - SENT
+                                - RECEIVED
+                                - IN_RENTAL
+                                - RETURNED
+                                - QUALITY_CHECKED
+                                - CLOSED
+                                - CANCELLED
+                            toStatus:
+                              type: string
+                              enum:
+                                - PENDING
+                                - ASSIGNED
+                                - SENT
+                                - RECEIVED
+                                - IN_RENTAL
+                                - RETURNED
+                                - QUALITY_CHECKED
+                                - CLOSED
+                                - CANCELLED
+                            createdAt:
+                              type: string
+                              format: date-time
+                          required:
+                            - id
+                            - fromStatus
+                            - toStatus
+                            - createdAt
+                      payment:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          status:
+                            type: string
+                            enum:
+                              - PENDING
+                              - PAID
+                              - FAILED
+                          paymentMethod:
+                            type: string
+                            enum:
+                              - CASH
+                              - ONLINE_MOCK
+                          amount:
+                            type: string
+                            description: SYP decimal amount
+                          currency:
+                            type: string
+                            enum:
+                              - SYP
+                          paidAt:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                        required:
+                          - id
+                          - status
+                          - paymentMethod
+                          - amount
+                          - currency
+                          - paidAt
+                    required:
+                      - id
+                      - orderNumber
+                      - status
+                      - rentalTotal
+                      - insuranceTotal
+                      - deliveryZoneId
+                      - deliveryFee
+                      - technicianRequested
+                      - technicianFee
+                      - totalAmount
+                      - currency
+                      - createdAt
+                      - confirmedAt
+                      - completedAt
+                      - lines
+                      - history
+                      - payment
+                required:
+                  - data
+        "400":
+          description: Invalid query, cursor or order ID
+        "401":
+          description: Authentication required
+        "403":
+          description: CLIENT role required
+        "404":
+          description: Order missing or owned by another customer
+      security:
+        - bearer: []
+      summary: Read an owned order and its status history
+      tags:
+        - Orders
+  /api/v1/admin/orders/{orderId}/returned:
+    patch:
+      operationId: OrderLifecycleController_markReturned_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - RETURNED
+        "403":
+          description: Active and verified ADMIN required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Order is outside RECEIVED or complete return evidence is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Mark an order returned after every unit has completed verified company custody
+      tags:
+        - Admin / Order lifecycle
+  /api/v1/payments/{paymentId}/online-mock/confirm:
+    post:
+      operationId: PaymentsController_confirmOnlineMock_v1
+      parameters:
+        - name: paymentId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Replay the same confirmation with the same key.
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        "200":
+          description: Payment confirmed or replayed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - id
+                      - orderId
+                      - amount
+                      - currency
+                      - paymentMethod
+                      - status
+                      - transactionReference
+                      - paidAt
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderId:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: string
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      paymentMethod:
+                        type: string
+                        enum:
+                          - ONLINE_MOCK
+                      status:
+                        type: string
+                        enum:
+                          - PAID
+                      transactionReference:
+                        type:
+                          - string
+                          - "null"
+                      paidAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+        "400":
+          description: Invalid or missing idempotency key
+        "401":
+          description: Authentication required
+        "403":
+          description: CLIENT role required
+        "404":
+          description: Payment missing or owned by another customer
+        "409":
+          description: Idempotency conflict or payment cannot be confirmed
+        "422":
+          description: Payment method or linked order is ineligible
+      security:
+        - bearer: []
+      summary: Confirm an owned ONLINE_MOCK payment
+      tags:
+        - Payments
+  /api/v1/orders/{orderId}/items/{orderItemId}/insurance/settle:
+    post:
+      operationId: InsuranceSettlementController_settle_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: orderItemId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettleInsuranceDto"
+      responses:
+        "200":
+          description: Recorded settlement or unchanged idempotent replay
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderItemId:
+                        type: string
+                        format: uuid
+                      conditionReportId:
+                        type: string
+                        format: uuid
+                      unitId:
+                        type: string
+                        format: uuid
+                      decision:
+                        type: string
+                        enum:
+                          - GOOD
+                          - NOT_GOOD
+                      amount:
+                        type: string
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      originalPaymentMethod:
+                        type: string
+                        enum:
+                          - CASH
+                          - ONLINE_MOCK
+                      refundMethod:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - CASH
+                          - ONLINE_MOCK
+                      refundReference:
+                        type:
+                          - string
+                          - "null"
+                      settledAt:
+                        type: string
+                        format: date-time
+        "400":
+          description: Invalid body, identifier or idempotency header
+        "403":
+          description: Active assigned employee with task update permission required
+        "404":
+          description: Order or item not found
+        "409":
+          description: Invalid settlement state, refund evidence, or idempotency conflict
+      security:
+        - bearer: []
+      summary: Settle the assigned unit from its immutable pickup decision using the original payment method
+      tags:
+        - Insurance settlement
+  /api/v1/admin/employee-accounts:
+    get:
+      operationId: EmployeesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+    post:
+      operationId: EmployeesController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+  /api/v1/admin/employee-accounts/{employeeId}:
+    get:
+      operationId: EmployeesController_get_v1
+      parameters:
+        - name: employeeId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+    patch:
+      operationId: EmployeesController_update_v1
+      parameters:
+        - name: employeeId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+    delete:
+      operationId: EmployeesController_remove_v1
+      parameters:
+        - name: employeeId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+  /api/v1/admin/employee-accounts/{employeeId}/status:
+    patch:
+      operationId: EmployeesController_setStatus_v1
+      parameters:
+        - name: employeeId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetEmployeeStatusDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Employees
+  /api/v1/admin/payouts:
+    get:
+      operationId: FinanceController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Payouts
+  /api/v1/admin/payouts/{payoutId}/approve:
+    patch:
+      operationId: FinanceController_approve_v1
+      parameters:
+        - name: payoutId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Payouts
+  /api/v1/admin/payouts/{payoutId}/confirm:
+    post:
+      operationId: FinanceController_confirm_v1
+      parameters:
+        - name: payoutId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPayoutDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Payouts
+  /api/v1/super-admin/admins:
+    get:
+      operationId: AdminAccountsController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+    post:
+      operationId: AdminAccountsController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminAccountDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+  /api/v1/super-admin/admins/{adminId}:
+    get:
+      operationId: AdminAccountsController_get_v1
+      parameters:
+        - name: adminId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+    patch:
+      operationId: AdminAccountsController_update_v1
+      parameters:
+        - name: adminId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminAccountDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+    delete:
+      operationId: AdminAccountsController_remove_v1
+      parameters:
+        - name: adminId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+  /api/v1/super-admin/admins/{adminId}/status:
+    patch:
+      operationId: AdminAccountsController_setStatus_v1
+      parameters:
+        - name: adminId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAdminAccountStatusDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Super Admin / Admin accounts
+  /api/v1/admin/admins:
+    get:
+      description: Requires SUPER_ADMIN and admin.accounts.manage. Search matches name or phone. Results are ordered by ascending ID.
+      operationId: AdminController_listAdmins_v1
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          description: Opaque nextCursor from an earlier response with the same filters.
+          schema:
+            maxLength: 128
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: search
+          required: false
+          in: query
+          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
+          schema:
+            maxLength: 120
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - SUSPENDED
       responses:
         "200":
           description: Success
@@ -1488,12 +3420,107 @@ paths:
             application/json:
               schema:
                 type: object
-                properties:
-                  data:
-                    $ref: "#/components/schemas/HealthStatus"
                 required:
                   - data
-                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AdminAccountView"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List Admin accounts
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    post:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_createAdmin_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: Password exceeds the bcrypt byte limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1501,15 +3528,559 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkingApiError"
         "503":
-          description: SERVICE_UNAVAILABLE with PostgreSQL and Redis states
+          description: Required role configuration is unavailable
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Create an Admin account
       tags:
-        - Health
-      summary: Check PostgreSQL and Redis connectivity.
-      security: []
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+  /api/v1/admin/admins/{id}:
+    get:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_getAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    patch:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_updateAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminAccountView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Update an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+    delete:
+      description: Requires SUPER_ADMIN and admin.accounts.manage.
+      operationId: AdminController_deleteAdmin_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: Completed successfully
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Soft-delete an Admin account
+      tags:
+        - Administration
+      x-permission: admin.accounts.manage
+      x-roles:
+        - SUPER_ADMIN
+  /api/v1/admin/employees:
+    get:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage. Search matches employee code or job title. Results are ordered by ascending ID.
+      operationId: AdminController_listEmployees_v1
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          description: Opaque nextCursor from an earlier response with the same filters.
+          schema:
+            maxLength: 128
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: search
+          required: false
+          in: query
+          description: Trimmed case-insensitive literal substring. Wildcards are treated as text.
+          schema:
+            maxLength: 120
+            type: string
+        - name: isActive
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: jobTitle
+          required: false
+          in: query
+          description: Trimmed, case-insensitive exact match.
+          schema:
+            maxLength: 100
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/EmployeeView"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List employees
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    post:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_createEmployee_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: Required role configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Link a user as an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+  /api/v1/admin/employees/{id}:
+    get:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_getEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    patch:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_updateEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmployeeView"
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Phone, employee code or employee user link already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "503":
+          description: Required role configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Update an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
+    delete:
+      description: Requires ADMIN or SUPER_ADMIN and admin.employees.manage.
+      operationId: AdminController_deactivateEmployee_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: Completed successfully
+        "400":
+          description: Invalid request or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Missing, invalid or ineligible access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Insufficient role or permission, or a prohibited employee target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Record or linked user unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Deactivate an employee
+      tags:
+        - Administration
+      x-permission: admin.employees.manage
+      x-roles:
+        - ADMIN
+        - SUPER_ADMIN
 info:
   title: Kanz Tools Working API
   description: Registered Kanz Tools HTTP API operations
@@ -1524,6 +4095,295 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
+    RegisterRequest:
+      type: object
+      properties: {}
+    VerifyOtpRequest:
+      type: object
+      properties: {}
+    ResendOtpRequest:
+      type: object
+      properties: {}
+    LoginRequest:
+      type: object
+      properties: {}
+    PhoneRequest:
+      type: object
+      properties: {}
+    ResetPasswordRequest:
+      type: object
+      properties: {}
+    RefreshTokenRequest:
+      type: object
+      properties: {}
+    LogoutRequest:
+      type: object
+      properties: {}
+    UpdateProfileRequest:
+      type: object
+      properties: {}
+    AddressInput:
+      type: object
+      properties: {}
+    UpdateAddressRequest:
+      type: object
+      properties: {}
+    CreateCategoryDto:
+      type: object
+      properties: {}
+    UpdateCategoryDto:
+      type: object
+      properties: {}
+    CreateProductDto:
+      type: object
+      properties: {}
+    CreateVariantDto:
+      type: object
+      properties: {}
+    UpdateProductDto:
+      type: object
+      properties: {}
+    UpdateVariantDto:
+      type: object
+      properties: {}
+    CreateUnitDto:
+      type: object
+      properties: {}
+    UpdateUnitDto:
+      type: object
+      properties: {}
+    RequestUnitPriceDto:
+      type: object
+      properties: {}
+    ReviewUnitDto:
+      type: object
+      properties: {}
+    CreateCompanyUnitDto:
+      type: object
+      properties: {}
+    ReviewUnitPriceDto:
+      type: object
+      properties: {}
+    CreatePublicationRequestDto:
+      type: object
+      properties: {}
+    ReviewPublicationRequestDto:
+      type: object
+      properties: {}
+    UpdateCartDto:
+      type: object
+      properties: {}
+    AddCartItemDto:
+      type: object
+      properties: {}
+    UpdateCartItemDto:
+      type: object
+      properties: {}
+    CreateDeliveryZoneAreaDto:
+      type: object
+      properties: {}
+    AssignDeliveryEmployeeDto:
+      type: object
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+      required:
+        - employeeId
+    DispatchOrderDto:
+      type: object
+      properties:
+        companyLocationId:
+          type: string
+          format: uuid
+      required:
+        - companyLocationId
+    HandoverOrderDto:
+      type: object
+      properties:
+        cashPaymentReceived:
+          type: boolean
+        amount:
+          type: string
+          example: "50000.00"
+        currency:
+          type: string
+          enum:
+            - SYP
+    ReturnUnitEvidenceDto:
+      type: object
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        companyLocationId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum:
+            - PICKED_UP
+            - MISSING
+            - EMPLOYEE_RECEIVED
+        actorUserId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - taskId
+        - orderId
+        - unitId
+        - employeeId
+        - companyLocationId
+        - eventType
+        - actorUserId
+        - occurredAt
+    ReturnInspectionDto:
+      type: object
+      properties:
+        conditionGrade:
+          type: string
+          enum:
+            - EXCELLENT
+            - GOOD
+            - FAIR
+            - DAMAGED
+          description: A missing physical unit is recorded in return pickup.
+        damageFindings:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+        missingComponents:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          maxLength: 2000
+        conditionDescription:
+          type: string
+          maxLength: 2000
+        insuranceDecision:
+          type: string
+          enum:
+            - GOOD
+            - NOT_GOOD
+      required:
+        - conditionGrade
+        - insuranceDecision
+    ReturnPickupDto:
+      type: object
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        companyLocationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+            - PICKED_UP
+            - MISSING
+        inspection:
+          description: Required for PICKED_UP and forbidden for MISSING.
+          allOf:
+            - $ref: "#/components/schemas/ReturnInspectionDto"
+      required:
+        - unitId
+        - companyLocationId
+        - outcome
+    ReturnUnitDto:
+      type: object
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        companyLocationId:
+          type: string
+          format: uuid
+      required:
+        - unitId
+        - companyLocationId
+    CreateConditionReportDto:
+      type: object
+      properties:
+        conditionGrade:
+          type: string
+          enum:
+            - EXCELLENT
+            - GOOD
+            - FAIR
+            - DAMAGED
+          description: A missing physical unit is recorded in return pickup.
+        damageFindings:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+        missingComponents:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          maxLength: 2000
+        conditionDescription:
+          type: string
+          maxLength: 2000
+        stage:
+          type: string
+          enum:
+            - PRE_DELIVERY
+      required:
+        - conditionGrade
+        - stage
+    SettleInsuranceDto:
+      type: object
+      properties:
+        conditionReportId:
+          type: string
+          format: uuid
+        cashReceivedConfirmed:
+          type: boolean
+          description: True only after the customer received the full refund in cash from company funds.
+      required:
+        - conditionReportId
+    CreateEmployeeDto:
+      type: object
+      properties: {}
+    UpdateEmployeeDto:
+      type: object
+      properties: {}
+    SetEmployeeStatusDto:
+      type: object
+      properties: {}
+    ConfirmPayoutDto:
+      type: object
+      properties: {}
+    CreateAdminAccountDto:
+      type: object
+      properties: {}
+    UpdateAdminAccountDto:
+      type: object
+      properties: {}
+    SetAdminAccountStatusDto:
+      type: object
+      properties: {}
     AdminAccountView:
       type: object
       properties:
@@ -1656,39 +4516,6 @@ components:
           maxLength: 50
           description: Stored verbatim and case-sensitive.
       additionalProperties: false
-    RegisterRequest:
-      type: object
-      properties: {}
-    VerifyOtpRequest:
-      type: object
-      properties: {}
-    ResendOtpRequest:
-      type: object
-      properties: {}
-    LoginRequest:
-      type: object
-      properties: {}
-    PhoneRequest:
-      type: object
-      properties: {}
-    ResetPasswordRequest:
-      type: object
-      properties: {}
-    RefreshTokenRequest:
-      type: object
-      properties: {}
-    LogoutRequest:
-      type: object
-      properties: {}
-    UpdateProfileRequest:
-      type: object
-      properties: {}
-    AddressInput:
-      type: object
-      properties: {}
-    UpdateAddressRequest:
-      type: object
-      properties: {}
     WorkingApiError:
       type: object
       properties:

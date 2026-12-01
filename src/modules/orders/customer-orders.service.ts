@@ -66,6 +66,20 @@ export class CustomerOrdersService {
       where: { orderLineId: In(lines.map((line) => line.id)) },
       order: { createdAt: 'ASC', id: 'ASC' },
     }) : [];
+    const progressRows = await this.dataSource.query<Array<{ itemId: string; returnTaskStatus: string | null;
+      returnInspectionRecorded: boolean; settlement: { decision: string; amount: string; refundMethod: string | null; settledAt: string } | null }>>(`
+      SELECT i.id AS "itemId", t.status AS "returnTaskStatus",
+        EXISTS (SELECT 1 FROM condition_reports r WHERE r.order_item_id = i.id AND r.stage = 'RETURN'
+          AND r.pickup_task_id = t.id AND r.insurance_decision IS NOT NULL) AS "returnInspectionRecorded",
+        CASE WHEN s.condition_report_id IS NOT NULL THEN jsonb_build_object(
+          'decision', s.decision, 'amount', s.amount::text, 'refundMethod', s.refund_method, 'settledAt', s.settled_at
+        ) END AS settlement
+      FROM order_items i JOIN order_lines l ON l.id = i.order_line_id
+      LEFT JOIN order_tasks t ON t.order_item_id = i.id AND t.task_type = 'RETURN_PICKUP'
+      LEFT JOIN insurance_settlements s ON s.order_item_id = i.id
+      WHERE l.order_id = $1
+    `, [id]);
+    const progress = new Map(progressRows.map(({ itemId, ...row }) => [itemId, row]));
     const itemsByLine = new Map<string, OrderItemEntity[]>();
     for (const item of items) {
       const group = itemsByLine.get(item.orderLineId) ?? [];
@@ -79,7 +93,8 @@ export class CustomerOrdersService {
         id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId,
         items: (itemsByLine.get(id) ?? []).map(({
           id, unitId, variantId, status, rentalStart, rentalEnd, rentalPrice, insuranceAmount, insuranceStatus,
-        }) => ({ id, unitId, variantId, status, rentalStart, rentalEnd, rentalPrice, insuranceAmount, insuranceStatus })),
+        }) => ({ id, unitId, variantId, status, rentalStart, rentalEnd, rentalPrice, insuranceAmount, insuranceStatus,
+          ...progress.get(id) })),
       })),
       history: history.map(({ id, fromStatus, toStatus, createdAt }) => ({ id, fromStatus, toStatus, createdAt })),
       payment: payment ? {

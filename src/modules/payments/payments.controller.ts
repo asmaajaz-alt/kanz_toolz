@@ -4,6 +4,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiHeader,
@@ -41,7 +42,7 @@ export class PaymentsController {
   @HttpCode(HttpStatus.OK)
   confirmOnlineMock(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('paymentId') paymentId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.payments.confirmOnlineMock(user.sub, paymentId, idempotencyKey);

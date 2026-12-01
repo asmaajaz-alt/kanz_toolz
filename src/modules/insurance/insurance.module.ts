@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { InsuranceSettlementController } from './insurance-settlement.controller';
+import { InsuranceSettlementService } from './insurance-settlement.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   InsuranceDecisionEntity,
@@ -16,5 +18,7 @@ import {
       InsuranceSettlementEntity,
     ]),
   ],
+  controllers: [InsuranceSettlementController],
+  providers: [InsuranceSettlementService],
 })
 export class InsuranceModule {}

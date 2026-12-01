@@ -12,6 +12,12 @@ import { CompanyOperationsAndSecurity1810000000000 } from './migrations/18100000
 import { ProtectLegacyPublicationRequests1810000001000 } from './migrations/1810000001000-protect-legacy-publication-requests';
 import { PublicationRequests1820000000000 } from './migrations/1820000000000-publication-requests';
 import { CartLineItems1830000000000 } from './migrations/1830000000000-cart-line-item-unit';
+import { ReturnUnitEvidence1840000000000 } from './migrations/1840000000000-return-unit-evidence';
+import { ReturnReceiptVerification1850000000000 } from './migrations/1850000000000-return-receipt-verification';
+import { ConditionInspectionEvidence1860000000000 } from './migrations/1860000000000-condition-inspection-evidence';
+import { ReturnInspectionIntegrity1870000000000 } from './migrations/1870000000000-return-inspection-integrity';
+import { InitialInspectionSettlement1880000000000 } from './migrations/1880000000000-initial-inspection-settlement';
+import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-order-return-lifecycle';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -35,5 +41,11 @@ export const AppDataSource = new DataSource({
     ProtectLegacyPublicationRequests1810000001000,
     PublicationRequests1820000000000,
     CartLineItems1830000000000,
+    ReturnUnitEvidence1840000000000,
+    ReturnReceiptVerification1850000000000,
+    ConditionInspectionEvidence1860000000000,
+    ReturnInspectionIntegrity1870000000000,
+    InitialInspectionSettlement1880000000000,
+    OrderReturnLifecycle1890000000000,
   ],
 });

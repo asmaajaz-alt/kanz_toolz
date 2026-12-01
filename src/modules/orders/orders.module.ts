@@ -10,6 +10,8 @@ import {
 } from './entities/orders.entities';
 import { CustomerOrdersController } from './customer-orders.controller';
 import { CustomerOrdersService } from './customer-orders.service';
+import { OrderLifecycleController } from './order-lifecycle.controller';
+import { OrderLifecycleService } from './order-lifecycle.service';
 import { OwnerDashboardController } from './owner-dashboard.controller';
 import { OwnerDashboardService } from './owner-dashboard.service';
 
@@ -24,8 +26,8 @@ import { OwnerDashboardService } from './owner-dashboard.service';
       OrderItemEntity,
     ]),
   ],
-  controllers: [OwnerDashboardController, CustomerOrdersController],
-  providers: [OwnerDashboardService, CustomerOrdersService],
+  controllers: [OwnerDashboardController, CustomerOrdersController, OrderLifecycleController],
+  providers: [OwnerDashboardService, CustomerOrdersService, OrderLifecycleService],
   exports: [OwnerDashboardService],
 })
 export class OrdersModule {}

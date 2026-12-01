@@ -1,6 +1,6 @@
 import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { insuranceStatuses, orderItemStatuses, orderStatuses, packageTypes, paymentMethods,
-  paymentStatuses } from '../../database/enums';
+  paymentStatuses, taskStatuses, insuranceDecisions } from '../../database/enums';
 
 const string = { type: 'string' };
 const uuid = { ...string, format: 'uuid' };
@@ -22,6 +22,9 @@ const period = { rentalStart: date, rentalEnd: date };
 const item = object({
   id: uuid, unitId: uuid, variantId: uuid, status: enumeration(orderItemStatuses), ...period,
   rentalPrice: money, insuranceAmount: money, insuranceStatus: enumeration(insuranceStatuses),
+  returnTaskStatus: nullable(enumeration(taskStatuses)), returnInspectionRecorded: { type: 'boolean' },
+  settlement: nullable(object({ decision: enumeration(insuranceDecisions), amount: money,
+    refundMethod: nullable(enumeration(paymentMethods)), settledAt: date })),
 });
 
 export const orderListEnvelope = object({

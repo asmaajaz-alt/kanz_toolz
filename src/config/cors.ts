@@ -20,7 +20,7 @@ export function configureCors(app: INestApplication, origins: string, maxAge: nu
     origin: (origin: string | undefined, done: (error: Error | null, allowed: boolean) => void) =>
       done(null, !!origin && allowed.has(origin)),
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Idempotency-Key'],
     credentials: false,
     maxAge,
   });
