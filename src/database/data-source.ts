@@ -6,8 +6,10 @@ import { IsolatePasswordResetGrants1790000001000 } from './migrations/1790000001
 import { AuthAuthorization1790000002000 } from './migrations/1790000002000-auth-authorization';
 import { AuthWriteIntegrity1790000003000 } from './migrations/1790000003000-auth-write-integrity';
 import { AdminAccessVersion1790000004000 } from './migrations/1790000004000-admin-access-version';
+import { PrepareLegacyProviderCopy1790000005000 } from './migrations/1790000005000-prepare-legacy-provider-copy';
 import { UnifiedUserOwnership1800000000000 } from './migrations/1800000000000-unified-user-ownership';
 import { CompanyOperationsAndSecurity1810000000000 } from './migrations/1810000000000-company-operations-and-security';
+import { ProtectLegacyPublicationRequests1810000001000 } from './migrations/1810000001000-protect-legacy-publication-requests';
 import { PublicationRequests1820000000000 } from './migrations/1820000000000-publication-requests';
 import { CartLineItems1830000000000 } from './migrations/1830000000000-cart-line-item-unit';
 
@@ -27,8 +29,10 @@ export const AppDataSource = new DataSource({
     AuthAuthorization1790000002000,
     AuthWriteIntegrity1790000003000,
     AdminAccessVersion1790000004000,
+    PrepareLegacyProviderCopy1790000005000,
     UnifiedUserOwnership1800000000000,
     CompanyOperationsAndSecurity1810000000000,
+    ProtectLegacyPublicationRequests1810000001000,
     PublicationRequests1820000000000,
     CartLineItems1830000000000,
   ],

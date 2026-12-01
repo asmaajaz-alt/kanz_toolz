@@ -1,0 +1,46 @@
+import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import { insuranceStatuses, orderItemStatuses, orderStatuses, packageTypes, paymentMethods,
+  paymentStatuses } from '../../database/enums';
+
+const string = { type: 'string' };
+const uuid = { ...string, format: 'uuid' };
+const date = { ...string, format: 'date-time' };
+const money = { ...string, description: 'SYP decimal amount' };
+const nullable = (schema: SchemaObject): SchemaObject => ({ ...schema, nullable: true });
+const enumeration = (values: readonly string[]): SchemaObject => ({ ...string, enum: [...values] });
+const object = (properties: Record<string, SchemaObject>): SchemaObject =>
+  ({ type: 'object', properties, required: Object.keys(properties) });
+const array = (items: SchemaObject): SchemaObject => ({ type: 'array', items });
+
+const summary = {
+  id: uuid, orderNumber: string, status: enumeration(orderStatuses), rentalTotal: money, insuranceTotal: money,
+  deliveryZoneId: uuid, deliveryFee: money, technicianRequested: { type: 'boolean' }, technicianFee: money,
+  totalAmount: money, currency: enumeration(['SYP']), createdAt: date, confirmedAt: nullable(date),
+  completedAt: nullable(date),
+};
+const period = { rentalStart: date, rentalEnd: date };
+const item = object({
+  id: uuid, unitId: uuid, variantId: uuid, status: enumeration(orderItemStatuses), ...period,
+  rentalPrice: money, insuranceAmount: money, insuranceStatus: enumeration(insuranceStatuses),
+});
+
+export const orderListEnvelope = object({
+  data: object({ items: array(object(summary)), nextCursor: nullable(string) }),
+});
+
+export const orderDetailEnvelope = object({
+  data: object({
+    ...summary,
+    lines: array(object({
+      id: uuid, packageId: nullable(uuid), lineName: nullable(string), packageType: enumeration(packageTypes),
+      ...period, deliveryAddressId: uuid, items: array(item),
+    })),
+    history: array(object({
+      id: uuid, fromStatus: nullable(enumeration(orderStatuses)), toStatus: enumeration(orderStatuses), createdAt: date,
+    })),
+    payment: nullable(object({
+      id: uuid, status: enumeration(paymentStatuses), paymentMethod: enumeration(paymentMethods),
+      amount: money, currency: enumeration(['SYP']), paidAt: nullable(date),
+    })),
+  }),
+});

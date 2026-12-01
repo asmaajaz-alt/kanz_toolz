@@ -18,16 +18,11 @@ import { Client } from 'pg';
 import Redis from 'ioredis';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { AppDataSource } from '../../database/data-source';
+import { OtpOutboxService } from './otp-outbox.service';
 import { parse } from 'yaml';
 import { AllExceptionsFilter } from '../../common/filters/all-exceptions.filter';
 import { ResponseEnvelopeInterceptor } from '../../common/interceptors/response-envelope.interceptor';
-import { InitialSchema1735689600000 } from '../../database/migrations/1735689600000-initial-schema';
-import { SchemaIntegrity1735776000000 } from '../../database/migrations/1735776000000-schema-integrity';
-import { Phase2AuthIntegrity1790000000000 } from '../../database/migrations/1790000000000-phase2-auth-integrity';
-import { IsolatePasswordResetGrants1790000001000 } from '../../database/migrations/1790000001000-isolate-password-reset-grants';
-import { AuthAuthorization1790000002000 } from '../../database/migrations/1790000002000-auth-authorization';
-import { AuthWriteIntegrity1790000003000 } from '../../database/migrations/1790000003000-auth-write-integrity';
-import { AdminAccessVersion1790000004000 } from '../../database/migrations/1790000004000-admin-access-version';
 import { developmentAccounts, seedDevelopmentAccounts } from '../../database/seeds/development-accounts';
 import { REDIS_CLIENT } from '../../redis/redis.constants';
 import { otpDigest } from './otp-digest';
@@ -73,6 +68,7 @@ describe('Database-backed authentication (e2e)', () => {
     testDatabase = `kanz_auth_e2e_${process.pid}_${Date.now()}_test`;
     process.env.NODE_ENV = 'test';
     process.env.OTP_HMAC_SECRET = 'ab'.repeat(32);
+    process.env.OTP_OUTBOX_ENCRYPTION_KEY = randomBytes(32).toString('hex');
     Object.assign(process.env, ratePolicies);
     process.env.DATABASE_HOST = dbHost;
     process.env.DATABASE_PORT = String(dbPort);
@@ -113,15 +109,7 @@ describe('Database-backed authentication (e2e)', () => {
       username: dbUser,
       password: dbPassword,
       database: testDatabase,
-      migrations: [
-        InitialSchema1735689600000,
-        SchemaIntegrity1735776000000,
-        Phase2AuthIntegrity1790000000000,
-        IsolatePasswordResetGrants1790000001000,
-        AuthAuthorization1790000002000,
-        AuthWriteIntegrity1790000003000,
-        AdminAccessVersion1790000004000,
-      ],
+      migrations: AppDataSource.options.migrations,
       synchronize: false,
     });
     await dataSource.initialize();
@@ -192,6 +180,52 @@ describe('Database-backed authentication (e2e)', () => {
     await admin.query(`DROP DATABASE IF EXISTS ${testDatabase} WITH (FORCE)`);
     await admin.end();
   }, 120000);
+
+  it('maps every runtime entity column to the migrated database', async () => {
+    const runtime = app.get(DataSource);
+    expect(runtime.migrations.map(({ name }) => name)).toEqual(dataSource.migrations.map(({ name }) => name));
+    const columns = await dataSource.query<Array<{ table_name: string; column_name: string }>>(
+      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'`,
+    );
+    const actual = new Set(columns.map(({ table_name, column_name }) => table_name + '.' + column_name));
+    const mapped = runtime.entityMetadatas.flatMap((entity) => entity.columns.map(
+      (column) => entity.tableName + '.' + column.databaseName,
+    ));
+    expect(mapped.filter((column) => !actual.has(column))).toEqual([]);
+  });
+
+  it('delivers an encrypted OTP event through the migrated outbox', async () => {
+    const phone = '+12025550991';
+    const otp = String(randomInt(100000, 1000000));
+    const [{ id }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO users (full_name, phone, password_hash)
+       VALUES ('Outbox fixture', $1, 'fixture') RETURNING id`,
+      [phone],
+    );
+    const manager = app.get(DataSource).manager;
+    await app.get(OtpOutboxService).enqueue(manager, id, otp, 'REGISTRATION');
+    const [{ encrypted }] = await dataSource.query<Array<{ encrypted: boolean }>>(
+      `SELECT payload ? 'ciphertext' AND NOT payload ? 'otp' AND NOT payload ? 'code' AS encrypted
+       FROM outbox_events WHERE aggregate_id = $1`,
+      [id],
+    );
+    expect(encrypted).toBe(true);
+
+    const deadline = Date.now() + 4000;
+    while (Date.now() < deadline) {
+      const [{ published }] = await dataSource.query<Array<{ published: boolean }>>(
+        'SELECT published_at IS NOT NULL AS published FROM outbox_events WHERE aggregate_id = $1',
+        [id],
+      );
+      if (published) {
+        expect(sentOtps.get(phone) === otp).toBe(true);
+        expect(deliveryCounts.get(phone)).toBe(1);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('Outbox fixture was not published');
+  }, 6000);
 
   const digest = (secret: string) => createHash('sha256').update(secret).digest('hex');
   const phonePrefix = `+9639${randomInt(100_000_000, 1_000_000_000)}`;
@@ -740,9 +774,113 @@ describe('Database-backed authentication (e2e)', () => {
       .send({ userId: root.id, employeeCode: 'INVALID-PRIVILEGED' }).expect(403);
   });
 
+  it('lists and reads only owned orders, preserving timestamp precision and status history', async () => {
+    const customer = await actor(96);
+    const outsider = await actor(97);
+    const admin = await actor(98, 'ADMIN');
+    await dataSource.query("DELETE FROM user_roles WHERE user_id = $1 AND role_id IN (SELECT id FROM roles WHERE name = 'CLIENT')", [admin.id]);
+    const [{ id: zone }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO delivery_zones (name, city, delivery_fee) VALUES ('Phase 6 Zone', 'Phase 6 City', 25000) RETURNING id",
+    );
+    await dataSource.query(
+      "INSERT INTO delivery_zone_areas (delivery_zone_id, city, area) VALUES ($1, 'Phase 6 City', 'Phase 6 Area')", [zone],
+    );
+    const seedOrder = async (userId: string, number: string, createdAt: string) => {
+      const [{ id }] = await dataSource.query<Array<{ id: string }>>(
+        `WITH address AS (
+           INSERT INTO addresses (user_id, city, area) VALUES ($1, 'Phase 6 City', 'Phase 6 Area') RETURNING id
+         ), booking AS (
+           INSERT INTO orders (user_id, order_number, delivery_zone_id, rental_total, insurance_total,
+             delivery_fee, total_amount, created_at)
+           VALUES ($1, $2, $4, 100, 25, 25000, 25125, $3::timestamptz) RETURNING id
+         ), line AS (
+           INSERT INTO order_lines (order_id, package_type, rental_start, rental_end, delivery_address_id)
+           SELECT booking.id, 'CUSTOM', now(), now() + interval '1 day', address.id FROM booking CROSS JOIN address
+         ) SELECT id FROM booking`,
+        [userId, number, createdAt, zone],
+      );
+      return id;
+    };
+    const first = await seedOrder(customer.id, 'PHASE6-A', '2026-01-01T10:00:00.123900Z');
+    const second = await seedOrder(customer.id, 'PHASE6-B', '2026-01-01T10:00:00.123100Z');
+    await seedOrder(outsider.id, 'PHASE6-OTHER', '2026-01-02T10:00:00Z');
+    await dataSource.query(
+      `INSERT INTO order_status_history (order_id, to_status, changed_by, reason)
+       VALUES ($1, 'PENDING', $2, 'Internal fixture')`, [first, customer.id],
+    );
+    const [{ id: payment }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO payments (order_id, user_id, amount, currency, payment_method)
+       SELECT id, user_id, total_amount, currency, 'ONLINE_MOCK' FROM orders WHERE id = $1 RETURNING id`, [first],
+    );
+    const path = '/api/v1/orders';
+    const swagger = createWorkingSwagger(app);
+    expect(swagger.paths[path]?.get?.responses['200']).toBeDefined();
+    expect(swagger.paths[path + '/{orderId}']?.get?.responses['404']).toBeDefined();
+    expect(swagger.paths['/api/v1/payments/{paymentId}/online-mock/confirm']?.post?.parameters)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Idempotency-Key', required: true })]));
+    const firstPage = await api().get(path).auth(customer.accessToken, { type: 'bearer' })
+      .query({ limit: 1, status: 'PENDING' }).expect(200);
+    expect(firstPage.body.data.items.map((row: { id: string }) => row.id)).toEqual([first]);
+    const next = await api().get(path).auth(customer.accessToken, { type: 'bearer' })
+      .query({ limit: 1, status: 'PENDING', cursor: firstPage.body.data.nextCursor }).expect(200);
+    expect(next.body.data).toMatchObject({ items: [{ id: second }], nextCursor: null });
+    await api().get(path).auth(outsider.accessToken, { type: 'bearer' })
+      .query({ cursor: firstPage.body.data.nextCursor }).expect(400);
+    await api().get(path).auth(customer.accessToken, { type: 'bearer' }).query({ cursor: 'bad' }).expect(400);
+    await api().get(path).auth(customer.accessToken, { type: 'bearer' }).query({ limit: 101 }).expect(400);
+    await api().get(path).auth(customer.accessToken, { type: 'bearer' }).query({ status: 'IN_RENTAL' }).expect(200)
+      .expect(({ body }) => expect(body.data).toEqual({ items: [], nextCursor: null }));
+    await api().get(path).auth(admin.accessToken, { type: 'bearer' }).expect(403);
+    await api().get(path).expect(401);
+    await api().get(path + '/bad').auth(customer.accessToken, { type: 'bearer' }).expect(400);
+    const unowned = await api().get(path + '/' + first).auth(outsider.accessToken, { type: 'bearer' }).expect(404);
+    const unknown = await api().get(path + '/00000000-0000-4000-8000-000000000001')
+      .auth(customer.accessToken, { type: 'bearer' }).expect(404);
+    expect(unknown.body.error.code).toBe(unowned.body.error.code);
+    const detail = await api().get(path + '/' + first).auth(customer.accessToken, { type: 'bearer' }).expect(200);
+    expect(detail.body.data).toMatchObject({
+      id: first, rentalTotal: '100.00', insuranceTotal: '25.00',
+      history: [{ fromStatus: null, toStatus: 'PENDING' }], payment: { id: payment, status: 'PENDING' },
+    });
+    expect(detail.body.data.history[0]).not.toHaveProperty('changedBy');
+    expect(detail.body.data.history[0]).not.toHaveProperty('reason');
+    await expect(dataSource.query('DELETE FROM order_status_history WHERE order_id = $1', [first]))
+      .rejects.toThrow('append-only');
+
+    const confirm = (token: string, key: string, paymentId = payment) => api()
+      .post('/api/v1/payments/' + paymentId + '/online-mock/confirm')
+      .auth(token, { type: 'bearer' }).set('Idempotency-Key', key);
+    await confirm(outsider.accessToken, 'phase6-replay').expect(404);
+    const [paid, replay] = await Promise.all([
+      confirm(customer.accessToken, 'phase6-replay').expect(200),
+      confirm(customer.accessToken, 'phase6-replay').expect(200),
+    ]);
+    expect(replay.body).toEqual(paid.body);
+    expect(paid.body.data.status).toBe('PAID');
+    const repeat = await confirm(customer.accessToken, 'phase6-another-key').expect(200);
+    expect(repeat.body).toEqual(paid.body);
+    const [{ id: cash }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO payments (order_id, user_id, amount, currency, payment_method)
+       SELECT id, user_id, total_amount, currency, 'CASH' FROM orders WHERE id = $1 RETURNING id`, [second],
+    );
+    await confirm(customer.accessToken, 'phase6-replay', cash).expect(409);
+    await confirm(customer.accessToken, 'phase6-invalid-method', cash).expect(422);
+    expect(await dataSource.query('SELECT status FROM payments WHERE id = $1', [cash])).toEqual([{ status: 'PENDING' }]);
+    const ledger = await dataSource.query<Array<{ id: string; amount: string; entry_type: string }>>(
+      'SELECT id, amount, entry_type FROM ledger_entries WHERE payment_id = $1', [payment],
+    );
+    expect(ledger).toEqual([{ id: expect.any(String), amount: paid.body.data.amount, entry_type: 'CHECKOUT_PAYMENT_COLLECTED' }]);
+    await expect(dataSource.query('UPDATE ledger_entries SET amount = 0 WHERE id = $1', [ledger[0].id]))
+      .rejects.toThrow('append-only');
+    await expect(dataSource.query('DELETE FROM ledger_entries WHERE id = $1', [ledger[0].id]))
+      .rejects.toThrow('append-only');
+    await api().get(path + '/' + first).auth(customer.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data).toMatchObject({ status: 'PENDING', payment: { status: 'PAID' } }));
+  });
+
   it('matches all registered API operations with served Swagger, static Swagger and Postman', async () => {
     const runtime = createWorkingSwagger(app);
-    const staticDoc = parse(readFileSync('Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const staticDoc = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
     const served = await api().get('/docs-json').expect(200);
     await api().get('/docs-yaml').expect(200);
     await api().get('/docs').expect(200);
@@ -1007,12 +1145,16 @@ describe('Database-backed authentication (e2e)', () => {
           SELECT unit_id, id, tstzrange(rental_start, rental_end, '[)') FROM item
         )
         INSERT INTO order_tasks (order_item_id, assigned_employee_id, task_type)
-        SELECT item.id, $3, task_type FROM item CROSS JOIN unnest(enum_range(NULL::task_type)) AS task_type
+        SELECT item.id, $3, task.task_type FROM item
+        CROSS JOIN (VALUES ('DELIVERY_TO_CLIENT'::task_type), ('RETURN_PICKUP'::task_type)) AS task(task_type)
         RETURNING id
       `, [admin.id, worker.id, employeeId]) as { id: string }[];
       return rows;
     });
-    expect(tasks).toHaveLength(4);
+    expect(tasks).toHaveLength(2);
+    await expect(dataSource.query(
+      "UPDATE orders SET status = 'CLOSED' WHERE order_number = 'PHASE4-FIXTURE'",
+    )).rejects.toThrow('ORDER_CLOSE_BLOCKED: return tasks are incomplete');
     const assigned = () => api().get(`/api/v1/test/employee-tasks/${tasks[0].id}`)
       .auth(worker.accessToken, { type: 'bearer' });
     await assigned().expect(200);
@@ -1021,7 +1163,7 @@ describe('Database-backed authentication (e2e)', () => {
     await me(worker.accessToken).expect(200);
     expect(await dataSource.query(
       'SELECT count(*)::int AS count FROM order_tasks WHERE assigned_employee_id = $1', [employeeId],
-    )).toEqual([{ count: 4 }]);
+    )).toEqual([{ count: 2 }]);
   });
 
   it('removes Provider activation while keeping existing Provider ownership visible only to its owner', async () => {
@@ -1180,11 +1322,12 @@ describe('Database-backed authentication (e2e)', () => {
       await admin.query(`CREATE DATABASE "${upgradeDatabase}"`);
       created = true;
       if (dataSource.options.type !== 'postgres') throw new Error('Expected PostgreSQL');
-      const options = { ...dataSource.options, database: upgradeDatabase };
-      upgrade = new DataSource({ ...options, migrations: [
-        InitialSchema1735689600000, SchemaIntegrity1735776000000, Phase2AuthIntegrity1790000000000,
-        IsolatePasswordResetGrants1790000001000, AuthAuthorization1790000002000,
-      ] });
+      const options = {
+        ...dataSource.options,
+        database: upgradeDatabase,
+        migrations: Object.values(AppDataSource.options.migrations ?? {}).slice(0, 7),
+      };
+      upgrade = new DataSource({ ...options, migrations: Object.values(AppDataSource.options.migrations ?? {}).slice(0, 5) });
       await upgrade.initialize();
       await upgrade.runMigrations();
       const [{ id }] = await upgrade.query(
