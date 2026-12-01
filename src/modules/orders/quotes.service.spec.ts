@@ -56,7 +56,7 @@ function createHarness() {
   };
   const sql: string[] = [];
   const dataSource = {
-    getRepository: (entity: unknown) => repository(entity),
+    getRepository: jest.fn((entity: unknown) => repository(entity)),
     query: jest.fn(async (statement: string): Promise<unknown[]> => {
       sql.push(statement);
       if (/insert\s+into\s+unit_blocks/i.test(statement)) throw new Error('quote must not insert unit_blocks');
@@ -64,7 +64,8 @@ function createHarness() {
     }),
     transaction: (work: (manager: unknown) => unknown): unknown => work(undefined),
   };
-  dataSource.transaction = (work) => work(dataSource);
+  const manager = { getRepository: repository, query: dataSource.query };
+  dataSource.transaction = (work) => work(manager);
   const deliveryZones = {
     resolveAddress: jest.fn().mockResolvedValue({ id: 'zone-1', name: 'Damascus', deliveryFee: '50000.00' }),
   };
@@ -112,6 +113,8 @@ function createHarness() {
       deliveryZones as unknown as DeliveryZonesService,
     ),
     dataSource,
+    deliveryZones,
+    manager,
     rows,
     sql,
   };
@@ -122,12 +125,16 @@ describe('QuotesService', () => {
     const harness = createHarness();
 
     const quote = await harness.service.create(CLIENT_ID);
+    expect(harness.dataSource.getRepository).not.toHaveBeenCalled();
+    expect(harness.deliveryZones.resolveAddress).toHaveBeenCalledWith(
+      'Damascus', 'Mazzeh', harness.manager,
+    );
 
     expect(quote).toMatchObject({
       cartId: 'cart-1',
       status: 'PENDING',
       currency: 'SYP',
-      expiresAt: null,
+      expiresAt: expect.any(Date),
       rentalTotal: '200.00',
       insuranceTotal: '25.00',
       deliveryFee: '50000.00',

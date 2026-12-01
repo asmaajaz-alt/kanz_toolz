@@ -1,5 +1,6 @@
 import 'reflect-metadata';
-import { BadRequestException, ParseUUIDPipe } from '@nestjs/common';
+import { ProductListQueryDto } from './dto/product.dto';
+import { BadRequestException, ParseUUIDPipe, ValidationPipe } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RequestMethod } from '@nestjs/common/enums/request-method.enum';
 import { Reflector } from '@nestjs/core';
@@ -44,7 +45,7 @@ describe('Public catalog access', () => {
   it('validates public category and product identifiers as UUIDs', () => {
     expect(pipesFor(CategoriesController, 'getCategory', 'categoryId')).toEqual([ParseUUIDPipe]);
     expect(pipesFor(ProductsController, 'getProduct', 'productId')).toEqual([ParseUUIDPipe]);
-    expect(pipesFor(ProductsController, 'list', 'categoryId')[0]).toBeInstanceOf(ParseUUIDPipe);
+    expect(Reflect.getMetadata('design:paramtypes', ProductsController.prototype, 'list')).toEqual([ProductListQueryDto]);
   });
 
   it('rejects an invalid public identifier and allows an omitted category filter', async () => {
@@ -53,11 +54,10 @@ describe('Public catalog access', () => {
     await expect(required.transform('not-a-uuid', metadata)).rejects.toBeInstanceOf(BadRequestException);
     await expect(required.transform(CATEGORY_ID, metadata)).resolves.toBe(CATEGORY_ID);
 
-    const optional = new ParseUUIDPipe({ optional: true });
-    await expect(optional.transform(undefined as unknown as string, {
-      type: 'query',
-      metatype: String,
-      data: 'categoryId',
-    })).resolves.toBeUndefined();
+    const query = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+    const queryMetadata = { type: 'query' as const, metatype: ProductListQueryDto };
+    await expect(query.transform({}, queryMetadata)).resolves.toMatchObject({ pageSize: 25 });
+    await expect(query.transform({ categoryId: CATEGORY_ID }, queryMetadata)).resolves.toMatchObject({ categoryId: CATEGORY_ID });
+    await expect(query.transform({ categoryId: 'invalid' }, queryMetadata)).rejects.toBeInstanceOf(BadRequestException);
   });
 });

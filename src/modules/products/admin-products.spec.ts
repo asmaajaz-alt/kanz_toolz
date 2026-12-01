@@ -11,7 +11,7 @@ import {
   ProductsController,
 } from './products.controller';
 import { ProductsService } from './products.service';
-import { CreateProductDto, CreateVariantDto, UpdateProductDto, UpdateVariantDto } from './dto/product.dto';
+import { CreateProductDto, CreateVariantDto, ProductListQueryDto, UpdateProductDto, UpdateVariantDto } from './dto/product.dto';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 const PRODUCT_ID = '22222222-2222-4222-8222-222222222222';
@@ -271,7 +271,7 @@ describe('Admin product access', () => {
   it('validates product, variant, and category identifiers', () => {
     expect(pipesFor(AdminProductsController, 'update', 'productId')).toEqual([ParseUUIDPipe]);
     expect(pipesFor(AdminProductsController, 'createVariant', 'productId')).toEqual([ParseUUIDPipe]);
-    expect(pipesFor(AdminProductsController, 'list', 'categoryId')[0]).toBeInstanceOf(ParseUUIDPipe);
+    expect(Reflect.getMetadata('design:paramtypes', AdminProductsController.prototype, 'list')).toEqual([ProductListQueryDto]);
     expect(pipesFor(AdminVariantsController, 'update', 'variantId')).toEqual([ParseUUIDPipe]);
   });
 });

@@ -1,3 +1,5 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { CursorQueryDto } from '../../../common/pagination/cursor-pagination';
 import {
   IsBoolean,
   IsObject,
@@ -7,6 +9,13 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+export class ProductListQueryDto extends CursorQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+}
 
 export class CreateProductDto {
   @IsUUID()

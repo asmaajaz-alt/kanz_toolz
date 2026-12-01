@@ -45,7 +45,7 @@ const schemas = {
   PasswordResetResult: shape({ revokedSessions: integer }),
   LogoutResult: shape({ loggedOut: flag }),
   AccountProfile: shape({ id: uuid, fullName: text, phone, status: { ...text, enum: ['ACTIVE', 'SUSPENDED', 'DELETED'] },
-    phoneVerifiedAt: nullable(date), provider: { anyOf: [shape({ id: uuid }), { type: 'null' }] } }),
+    phoneVerifiedAt: nullable(date), provider: { anyOf: [shape({ userId: uuid }), { type: 'null' }] } }),
   AddressRecord: shape({ id: uuid, userId: uuid, ...addressFields, createdAt: date,
     recipientName: nullableText, recipientPhone: nullableText, country: nullableText, building: nullableText,
     floor: nullableText, apartment: nullableText, latitude: nullableText, longitude: nullableText,
@@ -104,6 +104,7 @@ function useOpenApi31(value: object): void {
   const entry = value as Record<string, unknown>;
   if (entry.nullable === true && typeof entry.type === 'string') {
     entry.type = [entry.type, 'null'];
+    if (Array.isArray(entry.enum) && !entry.enum.includes(null)) entry.enum = [...entry.enum, null];
     delete entry.nullable;
   }
   for (const child of Object.values(entry)) {
@@ -164,6 +165,26 @@ export function createWorkingSwagger(app: INestApplication): OpenAPIObject {
         if (!('$ref' in parameter) && parameter.in === 'query' && parameter.name === 'limit') {
           parameter.schema = { type: 'integer', minimum: 1, maximum: 100, default: 25 };
         }
+      }
+    }
+  }
+  for (const methods of Object.values(doc.paths)) {
+    for (const operation of [methods.get, methods.patch, methods.post, methods.delete]) {
+      if (!/^(UnitsController|AdminUnitsController|EmployeesController|AdminAccountsController)_/.test(operation?.operationId ?? '') || !operation) continue;
+      const identifiers = (operation.parameters ?? []).filter((parameter) =>
+        !('$ref' in parameter) && parameter.in === 'path' && /^(unitId|requestId|employeeId|adminId)$/.test(parameter.name));
+      if (!identifiers.length) continue;
+      for (const parameter of identifiers) {
+        if (!('$ref' in parameter)) parameter.schema = uuid;
+      }
+      const hidesResource = /^UnitsController_(update|retire|requestPriceChange)_/.test(operation.operationId ?? '');
+      for (const [status, description] of Object.entries({
+        400: invalid, 401: unauthorized, 403: hidesResource ? 'FORBIDDEN or unit unavailable to the caller' : 'FORBIDDEN',
+        ...(hidesResource ? {} : { 404: 'Requested resource not found' }),
+      })) {
+        operation.responses[status] ??= { description, content: {
+          'application/json': { schema: reference('WorkingApiError') },
+        } };
       }
     }
   }

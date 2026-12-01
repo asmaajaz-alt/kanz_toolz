@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { cursorPage, parseCursor } from '../../common/pagination/cursor-pagination';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
-import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
+import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { UserEntity } from '../users/entities/users.entities';
 import { AdminDeliveryTaskQuery } from './dto/delivery-task.dto';
 import { OrderTaskEntity } from './entities/delivery.entities';
@@ -58,8 +58,8 @@ export class DeliveryTasksService {
 
   async detail(taskId: string, userId?: string) {
     if (userId) await this.requireEmployee(userId);
-    const [task] = await this.dataSource.query<DeliveryTaskView[]>(`
-      SELECT ${taskView} ${taskRelations}
+    const [task] = await this.dataSource.query<Array<DeliveryTaskView & { deliveryAddressSnapshot: DeliveryAddressSnapshot | null }>>(`
+      SELECT ${taskView}, ol.delivery_address_snapshot AS "deliveryAddressSnapshot" ${taskRelations}
       WHERE t.id = $2 AND ($1::uuid IS NULL OR ${activeAssignee})
     `, [userId ?? null, taskId]);
     if (!task) throw new NotFoundException('DELIVERY_TASK_NOT_FOUND');

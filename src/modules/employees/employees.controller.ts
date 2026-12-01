@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
 import { Roles } from '../auth/auth.decorators';
@@ -27,13 +27,13 @@ export class EmployeesController {
   }
 
   @Get(':employeeId')
-  get(@Param('employeeId') employeeId: string) {
+  get(@Param('employeeId', ParseUUIDPipe) employeeId: string) {
     return this.employees.get(employeeId);
   }
 
   @Patch(':employeeId')
   update(
-    @Param('employeeId') employeeId: string,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() input: UpdateEmployeeDto,
   ) {
     return this.employees.update(employeeId, input);
@@ -41,14 +41,14 @@ export class EmployeesController {
 
   @Patch(':employeeId/status')
   setStatus(
-    @Param('employeeId') employeeId: string,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() input: SetEmployeeStatusDto,
   ) {
     return this.employees.setStatus(employeeId, input);
   }
 
   @Delete(':employeeId')
-  remove(@Param('employeeId') employeeId: string) {
+  remove(@Param('employeeId', ParseUUIDPipe) employeeId: string) {
     return this.employees.remove(employeeId);
   }
 }

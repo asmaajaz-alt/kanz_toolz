@@ -179,10 +179,10 @@ describe('PostgreSQL migration chain (e2e)', () => {
   });
 
   it('preserves populated legacy report and custody records without verifying receipt', async () => {
-    await withDisposableDatabase(migrationClasses.filter((migration) => ![1850000000000, 1860000000000, 1870000000000, 1880000000000, 1890000000000]
+    await withDisposableDatabase(migrationClasses.filter((migration) => ![1850000000000, 1860000000000, 1870000000000, 1880000000000, 1890000000000, 1900000000000, 1910000000000]
       .some((timestamp) => (typeof migration === 'string' ? migration : migration.name).endsWith(String(timestamp)))), async (source) => {
       await source.runMigrations();
-      const [legacy] = await source.query<Array<{ taskId: string; itemId: string; employeeId: string; userId: string; reportId: string }>>(`
+      const [legacy] = await source.query<Array<{ taskId: string; itemId: string; employeeId: string; userId: string; reportId: string; quoteId: string; cartLineId: string }>>(`
         WITH customer AS (
           INSERT INTO users (full_name,phone,password_hash) VALUES ('Legacy renter','+12025550993','fixture') RETURNING id
         ), employee_user AS (
@@ -204,6 +204,17 @@ describe('PostgreSQL migration chain (e2e)', () => {
           INSERT INTO delivery_zone_areas(delivery_zone_id,city,area) SELECT id,'Legacy City','Legacy Area' FROM zone
         ), address AS (
           INSERT INTO addresses(user_id,city,area) SELECT id,'Legacy City','Legacy Area' FROM customer RETURNING id
+        ), cart AS (
+          INSERT INTO carts(user_id,status) SELECT id,'ACTIVE' FROM customer RETURNING id
+        ), cart_line AS (
+          INSERT INTO cart_lines(cart_id,rental_start,rental_end,delivery_address_id)
+          SELECT cart.id,now(),now()+interval '1 day',address.id FROM cart CROSS JOIN address RETURNING id
+        ), quote AS (
+          INSERT INTO checkout_quotes(user_id,cart_id,quote_token,rental_total,insurance_total,delivery_zone_id,delivery_fee,total_amount)
+          SELECT customer.id,cart.id,'legacy-quote',100,0,zone.id,0,100 FROM customer CROSS JOIN cart CROSS JOIN zone RETURNING id
+        ), quote_item AS (
+          INSERT INTO quote_items(quote_id,cart_line_id,variant_id,unit_id,owner_user_id,rental_price,insurance_amount,owner_amount,platform_commission)
+          SELECT quote.id,cart_line.id,unit.variant_id,unit.id,unit.owner_user_id,100,0,85,15 FROM quote CROSS JOIN cart_line CROSS JOIN unit
         ), booking AS (
           INSERT INTO orders (user_id,order_number,rental_total,insurance_total,delivery_zone_id,delivery_fee,total_amount)
           SELECT customer.id,'LEGACY-EVIDENCE',100,0,zone.id,0,100 FROM customer CROSS JOIN zone RETURNING id
@@ -233,8 +244,8 @@ describe('PostgreSQL migration chain (e2e)', () => {
           INSERT INTO condition_reports(order_item_id,employee_id,stage,condition_grade,notes)
           SELECT item.id,employee.id,'PRE_DELIVERY','GOOD','Original legacy report' FROM item CROSS JOIN employee RETURNING id
         ) SELECT tasks.id AS "taskId",item.id AS "itemId",employee.id AS "employeeId",
-               employee_user.id AS "userId",report.id AS "reportId"
-        FROM tasks CROSS JOIN item CROSS JOIN employee CROSS JOIN employee_user CROSS JOIN report
+               employee_user.id AS "userId",report.id AS "reportId", quote.id AS "quoteId", cart_line.id AS "cartLineId"
+        FROM tasks CROSS JOIN item CROSS JOIN employee CROSS JOIN employee_user CROSS JOIN report CROSS JOIN quote CROSS JOIN cart_line
         WHERE tasks.task_type = 'RETURN_PICKUP'
       `);
 
@@ -247,8 +258,14 @@ describe('PostgreSQL migration chain (e2e)', () => {
           'ReturnInspectionIntegrity1870000000000',
           'InitialInspectionSettlement1880000000000',
           'OrderReturnLifecycle1890000000000',
+          'CheckoutSnapshots1900000000000',
+          'AutomaticOrderLifecycle1910000000000',
         ]);
         expect(await current.showMigrations()).toBe(false);
+        await current.query('DELETE FROM cart_lines WHERE id = $1', [legacy.cartLineId]);
+        expect(await current.query(`SELECT q.expires_at, qi.cart_line_id, qi.rental_price, qi.delivery_address_snapshot
+          FROM checkout_quotes q JOIN quote_items qi ON qi.quote_id = q.id WHERE q.id = $1`, [legacy.quoteId]))
+          .toEqual([{ expires_at: null, cart_line_id: legacy.cartLineId, rental_price: '100.00', delivery_address_snapshot: null }]);
         expect(await current.query('SELECT event_type, actor_user_id FROM return_unit_events WHERE task_id = $1 ORDER BY event_type',
           [legacy.taskId])).toEqual([{ event_type: 'IN_CUSTODY', actor_user_id: null },
           { event_type: 'PICKED_UP', actor_user_id: null }]);

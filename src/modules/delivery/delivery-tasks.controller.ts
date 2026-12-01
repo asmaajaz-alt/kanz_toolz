@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiConflictResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiUnauthorizedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Permissions, Roles } from '../auth/auth.decorators';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AccessTokenPayload } from '../auth/interfaces';
 import { DeliveryTasksService } from './delivery-tasks.service';
 import { AdminDeliveryTaskQuery, AssignDeliveryEmployeeDto, DeliveryTaskQuery } from './dto/delivery-task.dto';
+
+const detailResponse = { description: 'Task details with its delivery address snapshot, when present' };
 
 @ApiTags('Delivery tasks')
 @ApiBearerAuth()
@@ -21,6 +23,7 @@ export class EmployeeDeliveryTasksController {
   }
 
   @Get(':taskId')
+  @ApiOkResponse(detailResponse)
   @ApiOperation({ summary: 'Read one task assigned to the active employee' })
   detail(@CurrentUser() user: AccessTokenPayload, @Param('taskId', ParseUUIDPipe) taskId: string) {
     return this.tasks.detail(taskId, user.sub);
@@ -41,6 +44,7 @@ export class AdminDeliveryTasksController {
   }
 
   @Get('delivery/tasks/:taskId')
+  @ApiOkResponse(detailResponse)
   @ApiOperation({ summary: 'Inspect a delivery task' })
   detail(@Param('taskId', ParseUUIDPipe) taskId: string) {
     return this.tasks.detail(taskId);
@@ -48,6 +52,16 @@ export class AdminDeliveryTasksController {
 
   @Patch('orders/:orderId/delivery-assignment')
   @ApiOperation({ summary: 'Assign one employee to every outbound task on a pending order' })
+  @ApiOkResponse({ description: 'Outbound tasks assigned', schema: { type: 'object', required: ['data'],
+    properties: { data: { type: 'object', required: ['orderId', 'employeeId', 'taskIds'], properties: {
+      orderId: { type: 'string', format: 'uuid' }, employeeId: { type: 'string', format: 'uuid' },
+      taskIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+    } } },
+  } })
+  @ApiBadRequestResponse({ description: 'Invalid order or employee identifier' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required' })
+  @ApiForbiddenResponse({ description: 'Admin role or employee eligibility required' })
+  @ApiNotFoundResponse({ description: 'Order or employee not found' })
   @ApiConflictResponse({ description: 'Order or tasks are ineligible, or an outbound assignment already exists' })
   assign(
     @CurrentUser() user: AccessTokenPayload,

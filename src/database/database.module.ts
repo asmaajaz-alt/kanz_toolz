@@ -21,6 +21,8 @@ import { ReturnReceiptVerification1850000000000 } from './migrations/18500000000
 import { ConditionInspectionEvidence1860000000000 } from './migrations/1860000000000-condition-inspection-evidence';
 import { ReturnInspectionIntegrity1870000000000 } from './migrations/1870000000000-return-inspection-integrity';
 import { InitialInspectionSettlement1880000000000 } from './migrations/1880000000000-initial-inspection-settlement';
+import { AutomaticOrderLifecycle1910000000000 } from './migrations/1910000000000-automatic-order-lifecycle';
+import { CheckoutSnapshots1900000000000 } from './migrations/1900000000000-checkout-snapshots';
 import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-order-return-lifecycle';
 
 @Module({
@@ -56,6 +58,8 @@ import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-or
           ReturnInspectionIntegrity1870000000000,
           InitialInspectionSettlement1880000000000,
           OrderReturnLifecycle1890000000000,
+          CheckoutSnapshots1900000000000,
+          AutomaticOrderLifecycle1910000000000,
         ],
         migrationsRun: false,
         retryAttempts: 10,

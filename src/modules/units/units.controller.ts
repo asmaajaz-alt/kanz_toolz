@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
 import { Roles } from '../auth/auth.decorators';
@@ -39,7 +39,7 @@ export class UnitsController {
   @Get(':unitId')
   getById(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
   ) {
     return this.units.getById(user.sub, unitId);
   }
@@ -47,21 +47,21 @@ export class UnitsController {
   @Patch(':unitId')
   update(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
     @Body() input: UpdateUnitDto,
   ) {
     return this.units.update(user.sub, unitId, input);
   }
 
   @Delete(':unitId')
-  retire(@CurrentUser() user: AccessTokenPayload, @Param('unitId') unitId: string) {
+  retire(@CurrentUser() user: AccessTokenPayload, @Param('unitId', ParseUUIDPipe) unitId: string) {
     return this.units.retire(user.sub, unitId);
   }
 
   @Post(':unitId/price-reviews')
   requestPriceChange(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
     @Body() input: RequestUnitPriceDto,
   ) {
     return this.units.requestPriceChange(user.sub, unitId, input);
@@ -83,7 +83,7 @@ export class AdminUnitsController {
   @Patch('units/:unitId/review')
   reviewListing(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
     @Body() input: ReviewUnitDto,
   ) {
     return this.units.reviewListing(user.sub, unitId, input);
@@ -100,7 +100,7 @@ export class AdminUnitsController {
   @Patch('units/:unitId/shipment/in-transit')
   markInTransit(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
   ) {
     return this.units.markInTransit(user.sub, unitId);
   }
@@ -108,7 +108,7 @@ export class AdminUnitsController {
   @Patch('units/:unitId/receive')
   receiveUnit(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('unitId') unitId: string,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
   ) {
     return this.units.receiveUnit(user.sub, unitId);
   }
@@ -121,7 +121,7 @@ export class AdminUnitsController {
   @Patch('unit-price-reviews/:requestId')
   reviewPriceRequest(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('requestId') requestId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
     @Body() input: ReviewUnitPriceDto,
   ) {
     return this.units.reviewPriceRequest(user.sub, requestId, input);

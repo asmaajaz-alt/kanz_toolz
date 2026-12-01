@@ -13,10 +13,10 @@ import {
 } from './entities/orders.entities';
 import { CustomerOrdersController } from './customer-orders.controller';
 import { CustomerOrdersService } from './customer-orders.service';
-import { OrderLifecycleController } from './order-lifecycle.controller';
-import { OrderLifecycleService } from './order-lifecycle.service';
 import { OwnerDashboardController } from './owner-dashboard.controller';
 import { OwnerDashboardService } from './owner-dashboard.service';
+import { CheckoutController } from './checkout.controller';
+import { CheckoutService } from './checkout.service';
 import { QuotesController } from './quotes.controller';
 import { QuotesService } from './quotes.service';
 
@@ -37,13 +37,13 @@ import { QuotesService } from './quotes.service';
     OwnerDashboardController,
     CustomerOrdersController,
     QuotesController,
-    OrderLifecycleController,
+    CheckoutController,
   ],
   providers: [
     OwnerDashboardService,
     CustomerOrdersService,
     QuotesService,
-    OrderLifecycleService,
+    CheckoutService,
   ],
   exports: [OwnerDashboardService],
 })

@@ -22,7 +22,7 @@ export class ReturnCustodyController {
   constructor(private readonly returns: ReturnCustodyService) {}
 
   @Patch(':taskId/return-pickup')
-  @ApiOperation({ summary: 'Record a missing unit or pick it up with its initial inspection and explicit insurance decision' })
+  @ApiOperation({ summary: 'Record pickup and inspection. The final successful pickup automatically records RETURNED and QUALITY_CHECKED.' })
   @ApiOkResponse({ schema: { properties: { data: { $ref: '#/components/schemas/ReturnUnitEvidenceDto' } } } })
   pickup(@CurrentUser() user: AccessTokenPayload, @Param('taskId', ParseUUIDPipe) taskId: string,
     @Body() input: ReturnPickupDto): Promise<ReturnUnitEvidenceDto> {
@@ -30,7 +30,7 @@ export class ReturnCustodyController {
   }
 
   @Patch(':taskId/company-arrival')
-  @ApiOperation({ summary: 'Confirm delivery to the company after pickup inspection and complete the return task' })
+  @ApiOperation({ summary: 'Complete physical custody tracking independently of the customer order status.' })
   @ApiOkResponse({ schema: { properties: { data: { $ref: '#/components/schemas/ReturnUnitEvidenceDto' } } } })
   arrival(@CurrentUser() user: AccessTokenPayload, @Param('taskId', ParseUUIDPipe) taskId: string,
     @Body() input: ReturnUnitDto): Promise<ReturnUnitEvidenceDto> {

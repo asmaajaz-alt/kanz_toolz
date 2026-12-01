@@ -671,13 +671,13 @@ responses unless they show a complete body inline.
       "status": "ACTIVE",
       "phoneVerifiedAt": "2026-11-29T12:15:00.000Z",
       "provider": {
-        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44"
+        "userId": "493c4d92-e994-4c0f-b4f3-a47c83266c6f"
       }
     }
   }
   ```
 
-  `provider` is `null` when the user has no Provider profile. The response
+  `provider` is `null` when the user has no owner business profile. The response
   does not include password hashes or email.
 - **Errors:** HTTP `401 UNAUTHORIZED` for missing/invalid/expired access JWT or
   a user no longer found.
@@ -711,7 +711,7 @@ responses unless they show a complete body inline.
       "status": "ACTIVE",
       "phoneVerifiedAt": "2026-11-29T12:15:00.000Z",
       "provider": {
-        "id": "b16a3b15-a670-4914-9b83-2bc32a469f44"
+        "userId": "493c4d92-e994-4c0f-b4f3-a47c83266c6f"
       }
     }
   }
@@ -1173,4 +1173,4 @@ The Postman collection includes all ten management operations. Supply test-only 
 
 ### Retired Provider workflow
 
-The POST /providers/profile route is unavailable. Current-account responses preserve an existing owner's Provider ID as the only field in the provider object.
+The POST /providers/profile route is unavailable. Current-account responses preserve an existing owner's userId as the only field in the provider object.

@@ -2,7 +2,7 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from '../cart/entities/cart.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
@@ -75,12 +75,13 @@ export class AvailabilityService {
     }
   }
 
-  private async inspect(userId: string, unitId: string, start: Date, end: Date): Promise<AvailabilityResult> {
-    const unit = await this.dataSource.getRepository(UnitEntity).findOne({ where: { id: unitId } });
+  private async inspect(userId: string, unitId: string, start: Date, end: Date,
+    manager: EntityManager | DataSource = this.dataSource): Promise<AvailabilityResult> {
+    const unit = await manager.getRepository(UnitEntity).findOne({ where: { id: unitId } });
     if (!unit) return { unitId, available: false, code: 'UNIT_NOT_FOUND' };
     if (unit.ownerUserId === userId) return { unitId, available: false, code: 'OWNER_SELF_RENTAL' };
-    if (!await this.eligible(unit)) return { unitId, available: false, code: 'UNIT_NOT_ELIGIBLE' };
-    const blocked = await this.dataSource.query(
+    if (!await this.eligible(unit, manager)) return { unitId, available: false, code: 'UNIT_NOT_ELIGIBLE' };
+    const blocked = await manager.query(
       `SELECT 1
        FROM unit_blocks
        WHERE unit_id = $1
@@ -92,26 +93,26 @@ export class AvailabilityService {
     return { unitId, available: true, code: null };
   }
 
-  evaluate(userId: string, unitId: string, start: Date, end: Date): Promise<AvailabilityResult> {
-    return this.inspect(userId, unitId, start, end);
+  evaluate(userId: string, unitId: string, start: Date, end: Date, manager?: EntityManager): Promise<AvailabilityResult> {
+    return this.inspect(userId, unitId, start, end, manager);
   }
 
-  private async eligible(unit: UnitEntity): Promise<boolean> {
+  private async eligible(unit: UnitEntity, manager: EntityManager | DataSource): Promise<boolean> {
     if (
       !['PROVIDER_OWNED', 'COMPANY_OWNED'].includes(unit.ownershipType) ||
       unit.approvalStatus !== 'APPROVED' ||
       unit.operationalStatus !== 'ACTIVE' ||
       unit.shipmentStatus !== 'RECEIVED'
     ) return false;
-    const variant = await this.dataSource.getRepository(ProductVariantEntity).findOne({
+    const variant = await manager.getRepository(ProductVariantEntity).findOne({
       where: { id: unit.variantId, isActive: true },
     });
     if (!variant) return false;
-    const product = await this.dataSource.getRepository(ProductEntity).findOne({
+    const product = await manager.getRepository(ProductEntity).findOne({
       where: { id: variant.productId, isActive: true },
     });
     if (!product) return false;
-    const category = await this.dataSource.getRepository(CategoryEntity).findOne({
+    const category = await manager.getRepository(CategoryEntity).findOne({
       where: { id: product.categoryId, isActive: true },
     });
     return Boolean(category);

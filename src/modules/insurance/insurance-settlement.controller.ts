@@ -17,7 +17,7 @@ export class InsuranceSettlementController {
   @Post(':orderId/items/:orderItemId/insurance/settle')
   @HttpCode(200)
   @ApiHeader({ name: 'Idempotency-Key', required: true })
-  @ApiOperation({ summary: 'Settle the assigned unit from its immutable pickup decision using the original payment method' })
+  @ApiOperation({ summary: 'Settle the assigned unit from its pickup decision. Close the order automatically when customer prerequisites are complete.' })
   @ApiOkResponse({ description: 'Recorded settlement or unchanged idempotent replay', schema: { properties: {
     data: { type: 'object', properties: {
       id: { type: 'string', format: 'uuid' }, orderItemId: { type: 'string', format: 'uuid' },

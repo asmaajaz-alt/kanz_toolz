@@ -89,8 +89,8 @@ export class CustomerOrdersService {
 
     return {
       ...orderSummary(order),
-      lines: lines.map(({ id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId }) => ({
-        id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId,
+      lines: lines.map(({ id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId, deliveryAddressSnapshot }) => ({
+        id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId, deliveryAddressSnapshot,
         items: (itemsByLine.get(id) ?? []).map(({
           id, unitId, variantId, status, rentalStart, rentalEnd, rentalPrice, insuranceAmount, insuranceStatus,
         }) => ({ id, unitId, variantId, status, rentalStart, rentalEnd, rentalPrice, insuranceAmount, insuranceStatus,

@@ -72,7 +72,7 @@ export class InsuranceSettlementService {
           AND e.order_id = $4 AND e.unit_id = $5 AND r.actor_user_id = $6 AND e.employee_id = $7
       `, [input.conditionReportId, itemId, item.taskId, orderId, item.unitId, actorId, actor.employeeId]);
       if (!report?.decision) throw new ConflictException('INITIAL_INSURANCE_DECISION_REQUIRED');
-      if (!['RECEIVED', 'IN_RENTAL', 'RETURNED'].includes(order.status)) throw new ConflictException('ORDER_NOT_SETTLEABLE');
+      if (!['RECEIVED', 'IN_RENTAL', 'RETURNED', 'QUALITY_CHECKED'].includes(order.status)) throw new ConflictException('ORDER_NOT_SETTLEABLE');
       const payment = await manager.getRepository(PaymentEntity).findOne({
         where: { orderId }, lock: { mode: 'pessimistic_write' },
       });
@@ -123,6 +123,7 @@ export class InsuranceSettlementService {
         VALUES ($1,$2,$3,200,$4::jsonb,$5) ON CONFLICT DO NOTHING RETURNING id
       `, [actorId, key, hash, JSON.stringify(response), now]);
       if (!recorded.length) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
+      await manager.query('SELECT advance_customer_order($1)', [orderId]);
       return response;
     });
   }

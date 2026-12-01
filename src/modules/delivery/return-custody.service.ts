@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
-import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
+import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { UnitEntity } from '../units/entities/units.entities';
 import { AddressEntity, UserEntity } from '../users/entities/users.entities';
 import { CompanyLocationEntity, OrderTaskEntity } from './entities/delivery.entities';
@@ -77,8 +77,8 @@ export class ReturnCustodyService {
   record(taskId: string, userId: string, input: ReturnUnitDto | ReturnPickupDto, eventType: ReturnUnitEvidenceDto['eventType']) {
     return this.dataSource.transaction(async (manager) => {
       const tasks = manager.getRepository(OrderTaskEntity);
-      const [reference] = await manager.query<Array<{ orderId: string; unitId: string; itemId: string; addressId: string }>>(`
-        SELECT l.order_id AS "orderId", i.unit_id AS "unitId", i.id AS "itemId", l.delivery_address_id AS "addressId"
+      const [reference] = await manager.query<Array<{ orderId: string; unitId: string; itemId: string; addressId: string | null; snapshot: DeliveryAddressSnapshot | null }>>(`
+        SELECT l.order_id AS "orderId", i.unit_id AS "unitId", i.id AS "itemId", l.delivery_address_id AS "addressId", l.delivery_address_snapshot AS snapshot
         FROM order_tasks t JOIN order_items i ON i.id = t.order_item_id
         JOIN order_lines l ON l.id = i.order_line_id WHERE t.id = $1 AND t.task_type = 'RETURN_PICKUP'
       `, [taskId]);
@@ -92,18 +92,25 @@ export class ReturnCustodyService {
       });
       const task = await tasks.findOne({ where: { id: taskId }, lock: { mode: 'pessimistic_write' } });
       if (!employee || task?.assignedEmployeeId !== employee.id) throw new ForbiddenException('RETURN_TASK_NOT_ASSIGNED');
-      if (!order || !['RECEIVED', 'IN_RENTAL'].includes(order.status) || task.taskType !== 'RETURN_PICKUP'
+      const allowedStates = eventType === 'EMPLOYEE_RECEIVED'
+        ? ['RECEIVED', 'IN_RENTAL', 'RETURNED', 'QUALITY_CHECKED', 'CLOSED'] : ['RECEIVED', 'IN_RENTAL'];
+      if (!order || !allowedStates.includes(order.status) || task.taskType !== 'RETURN_PICKUP'
         || task.orderItemId !== reference.itemId || !task.assignedBy || !task.assignedAt) {
         throw new ConflictException('RETURN_TASK_NOT_ELIGIBLE');
       }
       const outbound = await lockOutboundTasks(manager, order.id);
       this.requireHandover(outbound);
       const delivered = outbound.find((item) => item.orderItemId === reference.itemId);
-      if (delivered?.clientAddressId !== reference.addressId) throw new ConflictException('RETURN_ADDRESS_NOT_VERIFIED');
-      const address = await manager.getRepository(AddressEntity).findOne({
-        where: { id: reference.addressId, userId: order.userId }, lock: { mode: 'pessimistic_read' },
-      });
-      if (!address) throw new ConflictException('RETURN_ADDRESS_NOT_VERIFIED');
+      if (reference.snapshot) {
+        const { city, area, street } = reference.snapshot;
+        if (!delivered || delivered.destinationCity !== city || delivered.destinationArea !== area
+          || delivered.destinationLine !== street) throw new ConflictException('RETURN_ADDRESS_NOT_VERIFIED');
+      } else {
+        const address = reference.addressId && await manager.getRepository(AddressEntity).findOne({
+          where: { id: reference.addressId, userId: order.userId }, lock: { mode: 'pessimistic_read' },
+        });
+        if (!address || delivered?.clientAddressId !== address.id) throw new ConflictException('RETURN_ADDRESS_NOT_VERIFIED');
+      }
       if (reference.unitId !== input.unitId.toLowerCase()) throw new ConflictException('RETURN_UNIT_MISMATCH');
       const unit = await manager.getRepository(UnitEntity).findOne({
         where: { id: input.unitId }, lock: { mode: 'pessimistic_write' },
@@ -144,7 +151,7 @@ export class ReturnCustodyService {
       if (eventType === 'PICKED_UP' && inspection) {
         await this.reports.recordReturn(manager, task, userId, inspection);
         await tasks.update(taskId, {
-          status: 'IN_PROGRESS', startedAt: occurredAt, companyLocationId: location.id, clientAddressId: address.id,
+          status: 'IN_PROGRESS', startedAt: occurredAt, companyLocationId: location.id, clientAddressId: reference.addressId,
           originLabel: delivered.destinationLabel, originCity: delivered.destinationCity,
           originArea: delivered.destinationArea, originLine: delivered.destinationLine,
           destinationLabel: location.name, destinationCity: location.city, destinationArea: location.area,
@@ -157,6 +164,9 @@ export class ReturnCustodyService {
           orderId: order.id, fromStatus: order.status, toStatus: order.status, changedBy: userId,
           reason: eventType + ' ' + taskId, createdAt: occurredAt,
         });
+      }
+      if (eventType === 'PICKED_UP' && order.status === 'RECEIVED') {
+        await manager.query('SELECT advance_customer_order($1, $2)', [order.id, userId]);
       }
       return { taskId, orderId: order.id, unitId: unit.id, employeeId: task.assignedEmployeeId, actorUserId: userId,
         companyLocationId: location.id, eventType, occurredAt };

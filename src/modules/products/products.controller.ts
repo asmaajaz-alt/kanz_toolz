@@ -5,24 +5,21 @@ import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
 import {
   CreateProductDto,
   CreateVariantDto,
+  ProductListQueryDto,
   UpdateProductDto,
   UpdateVariantDto,
 } from './dto/product.dto';
 import { ProductsService } from './products.service';
 
 @ApiTags('Products')
-@ApiBearerAuth()
 @Controller({ path: 'products', version: '1' })
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
   @Public()
   @Get()
-  list(
-    @Query() query: CursorQueryDto,
-    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
-  ) {
-    return this.products.listProducts(query, categoryId);
+  list(@Query() query: ProductListQueryDto) {
+    return this.products.listProducts(query, query.categoryId);
   }
 
   @Public()
@@ -40,11 +37,8 @@ export class AdminProductsController {
   constructor(private readonly products: ProductsService) {}
 
   @Get()
-  list(
-    @Query() query: CursorQueryDto,
-    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
-  ) {
-    return this.products.listAllProducts(query, categoryId);
+  list(@Query() query: ProductListQueryDto) {
+    return this.products.listAllProducts(query, query.categoryId);
   }
 
   @Post()

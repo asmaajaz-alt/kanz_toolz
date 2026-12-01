@@ -7,6 +7,23 @@ import {
   quoteStatuses,
 } from '../../../database/enums';
 
+export interface DeliveryAddressSnapshot {
+  id: string;
+  label: string | null;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  country: string | null;
+  city: string;
+  area: string;
+  street: string | null;
+  building: string | null;
+  floor: string | null;
+  apartment: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  additionalDirections: string | null;
+}
+
 @Entity({ name: 'checkout_quotes' })
 export class CheckoutQuoteEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -71,6 +88,24 @@ export class QuoteItemEntity {
 
   @Column({ name: 'cart_line_id', type: 'uuid' })
   cartLineId!: string;
+
+  @Column({ name: 'rental_start', type: 'timestamptz', nullable: true })
+  rentalStart!: Date | null;
+
+  @Column({ name: 'rental_end', type: 'timestamptz', nullable: true })
+  rentalEnd!: Date | null;
+
+  @Column({ name: 'package_id_snapshot', type: 'uuid', nullable: true })
+  packageIdSnapshot!: string | null;
+
+  @Column({ name: 'package_type_snapshot', type: 'enum', enum: packageTypes, enumName: 'package_type', nullable: true })
+  packageTypeSnapshot!: (typeof packageTypes)[number] | null;
+
+  @Column({ name: 'line_name_snapshot', type: 'varchar', length: 200, nullable: true })
+  lineNameSnapshot!: string | null;
+
+  @Column({ name: 'delivery_address_snapshot', type: 'jsonb', nullable: true })
+  deliveryAddressSnapshot!: DeliveryAddressSnapshot | null;
 
   @Column({ name: 'variant_id', type: 'uuid' })
   variantId!: string;
@@ -220,8 +255,11 @@ export class OrderLineEntity {
   @Column({ name: 'rental_end', type: 'timestamptz' })
   rentalEnd!: Date;
 
-  @Column({ name: 'delivery_address_id', type: 'uuid' })
-  deliveryAddressId!: string;
+  @Column({ name: 'delivery_address_id', type: 'uuid', nullable: true })
+  deliveryAddressId!: string | null;
+
+  @Column({ name: 'delivery_address_snapshot', type: 'jsonb', nullable: true })
+  deliveryAddressSnapshot!: DeliveryAddressSnapshot | null;
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

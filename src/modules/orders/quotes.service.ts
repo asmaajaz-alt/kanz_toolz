@@ -14,7 +14,7 @@ import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities'
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
 import { AddressEntity } from '../users/entities/users.entities';
 import { UnitEntity } from '../units/entities/units.entities';
-import { CheckoutQuoteEntity, QuoteItemEntity } from './entities/orders.entities';
+import { CheckoutQuoteEntity, DeliveryAddressSnapshot, QuoteItemEntity } from './entities/orders.entities';
 
 @Injectable()
 export class QuotesService {
@@ -43,6 +43,11 @@ export class QuotesService {
         throw new UnprocessableEntityException({ code: 'QUOTE_CART_EMPTY', message: 'The cart has no items' });
       }
       const linesById = new Map(lines.map((line) => [line.id, line]));
+      const packages = await manager.query<Array<{ id: string; type: QuoteItemEntity['packageTypeSnapshot'] }>>(
+        'SELECT id, package_type AS type FROM packages WHERE id = ANY($1::uuid[])',
+        [lines.flatMap((line) => line.packageId ? [line.packageId] : [])],
+      );
+      const packageTypesById = new Map(packages.map(({ id, type }) => [id, type]));
       const units = await manager.getRepository(UnitEntity).find({
         where: { id: In([...new Set(items.map((item) => item.unitId))]) },
       });
@@ -53,6 +58,7 @@ export class QuotesService {
       const policiesByVariant = new Map(policies.map((policy) => [policy.variantId, policy]));
       const priced: Array<{
         item: CartLineItemEntity;
+        line: CartLineEntity;
         rentalAmount: string;
         insuranceAmount: string;
         ownerUserId: string | null;
@@ -67,7 +73,7 @@ export class QuotesService {
             message: 'Rental end must be after rental start',
           });
         }
-        const result = await this.availability.evaluate(userId, item.unitId, line.rentalStart, line.rentalEnd);
+        const result = await this.availability.evaluate(userId, item.unitId, line.rentalStart, line.rentalEnd, manager);
         if (!result.available) this.rejectUnit(result.code, item.unitId);
         if (await this.cartOverlap(manager, cart.id, item, line.rentalStart, line.rentalEnd)) {
           throw new ConflictException({
@@ -87,6 +93,7 @@ export class QuotesService {
         const split = splitRentalCommission(rentalAmount);
         priced.push({
           item,
+          line,
           rentalAmount,
           insuranceAmount: policy.insuranceAmount,
           ownerUserId: unit.ownerUserId,
@@ -116,7 +123,7 @@ export class QuotesService {
         totalAmount,
         currency: 'SYP',
         status: 'PENDING',
-        expiresAt: null,
+        expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
         createdAt: now,
       }));
       const quoteItems = manager.getRepository(QuoteItemEntity);
@@ -125,6 +132,12 @@ export class QuotesService {
         savedItems.push(await quoteItems.save(quoteItems.create({
           quoteId: quote.id,
           cartLineId: row.item.cartLineId,
+          rentalStart: row.line.rentalStart,
+          rentalEnd: row.line.rentalEnd,
+          packageIdSnapshot: row.line.packageId,
+          packageTypeSnapshot: (row.line.packageId && packageTypesById.get(row.line.packageId)) || 'CUSTOM',
+          lineNameSnapshot: row.line.lineName,
+          deliveryAddressSnapshot: delivery.address,
           variantId: row.item.variantId,
           unitId: row.item.unitId,
           ownerUserId: row.ownerUserId,
@@ -135,7 +148,7 @@ export class QuotesService {
           platformCommission: row.platformCommission,
         })));
       }
-      return this.view(quote, savedItems, priced);
+      return this.view(quote, savedItems.sort((a, b) => a.id.localeCompare(b.id)));
     });
   }
 
@@ -144,15 +157,10 @@ export class QuotesService {
       where: { id: quoteId, userId },
     });
     if (!quote) throw new NotFoundException({ code: 'QUOTE_NOT_FOUND', message: 'Quote not found' });
-    const items = await this.dataSource.getRepository(QuoteItemEntity).find({ where: { quoteId: quote.id } });
-    return this.view(quote, items, items.map((item) => ({
-      item,
-      rentalAmount: item.rentalPrice,
-      insuranceAmount: item.insuranceAmount,
-      ownerUserId: item.ownerUserId,
-      platformCommission: item.platformCommission,
-      ownerAmount: item.ownerAmount,
-    })));
+    const items = await this.dataSource.getRepository(QuoteItemEntity).find({
+      where: { quoteId }, order: { id: 'ASC' },
+    });
+    return this.view(quote, items);
   }
 
   private rejectUnit(code: AvailabilityResultCode, unitId: string): never {
@@ -197,7 +205,7 @@ export class QuotesService {
     manager: EntityManager,
     userId: string,
     lines: CartLineEntity[],
-  ): Promise<{ zoneId: string; fee: string }> {
+  ): Promise<{ zoneId: string; fee: string; address: DeliveryAddressSnapshot }> {
     const addressIds = [...new Set(lines.map((line) => line.deliveryAddressId))];
     if (addressIds.some((addressId) => !addressId)) {
       throw new UnprocessableEntityException({
@@ -211,27 +219,25 @@ export class QuotesService {
     if (addresses.length !== addressIds.length) {
       throw new NotFoundException({ code: 'ADDRESS_NOT_FOUND', message: 'Address not found' });
     }
-    const zones = [];
-    for (const address of addresses) {
-      try {
-        zones.push(await this.deliveryZones.resolveAddress(address.city, address.area));
-      } catch (error) {
-        if (error instanceof UnprocessableEntityException) {
-          throw new UnprocessableEntityException({
-            code: 'QUOTE_DELIVERY_UNRESOLVED',
-            message: 'Every cart line needs a delivery address in one zone',
-          });
-        }
-        throw error;
-      }
-    }
-    if (new Set(zones.map((zone) => zone.id)).size !== 1) {
+    if (addresses.length !== 1) {
       throw new UnprocessableEntityException({
         code: 'QUOTE_DELIVERY_UNRESOLVED',
-        message: 'Every cart line needs a delivery address in one zone',
+        message: 'A quote requires one delivery address for all items',
       });
     }
-    return { zoneId: zones[0].id, fee: zones[0].deliveryFee };
+    const [{ id, label, recipientName, recipientPhone, country, city, area, street, building,
+      floor, apartment, latitude, longitude, additionalDirections }] = addresses;
+    try {
+      const zone = await this.deliveryZones.resolveAddress(city, area, manager);
+      return { zoneId: zone.id, fee: zone.deliveryFee, address: { id, label, recipientName, recipientPhone,
+        country, city, area, street, building, floor, apartment, latitude, longitude, additionalDirections } };
+    } catch (error) {
+      if (!(error instanceof UnprocessableEntityException)) throw error;
+      throw new UnprocessableEntityException({
+        code: 'QUOTE_DELIVERY_UNRESOLVED',
+        message: 'The delivery address must belong to an active zone',
+      });
+    }
   }
 
   private async technicianFor(manager: EntityManager, lines: CartLineEntity[]) {
@@ -254,12 +260,7 @@ export class QuotesService {
     };
   }
 
-  private view(
-    quote: CheckoutQuoteEntity,
-    items: QuoteItemEntity[],
-    priced: Array<{ rentalAmount: string }>,
-  ) {
-    const rentals = new Map(items.map((item, index) => [item.id, priced[index]?.rentalAmount ?? item.rentalPrice]));
+  private view(quote: CheckoutQuoteEntity, items: QuoteItemEntity[]) {
     return {
       id: quote.id,
       cartId: quote.cartId,
@@ -280,10 +281,13 @@ export class QuotesService {
       items: items.map((item) => ({
         id: item.id,
         cartLineId: item.cartLineId,
+        rentalStart: item.rentalStart,
+        rentalEnd: item.rentalEnd,
+        deliveryAddress: item.deliveryAddressSnapshot,
         unitId: item.unitId,
         variantId: item.variantId,
         ownerUserId: item.ownerUserId,
-        rentalAmount: rentals.get(item.id) ?? item.rentalPrice,
+        rentalAmount: item.rentalPrice,
         insuranceAmount: item.insuranceAmount,
         commissionRate: item.commissionRate,
         platformCommission: item.platformCommission,

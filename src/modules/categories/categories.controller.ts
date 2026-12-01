@@ -6,7 +6,6 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 import { CategoriesService } from './categories.service';
 
 @ApiTags('Categories')
-@ApiBearerAuth()
 @Controller({ path: 'categories', version: '1' })
 export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}

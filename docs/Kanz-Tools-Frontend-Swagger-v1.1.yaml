@@ -811,8 +811,6 @@ paths:
       responses:
         "200":
           description: ""
-      security:
-        - bearer: []
       tags:
         - Categories
   /api/v1/categories/{categoryId}:
@@ -827,8 +825,6 @@ paths:
       responses:
         "200":
           description: ""
-      security:
-        - bearer: []
       tags:
         - Categories
   /api/v1/admin/categories:
@@ -903,15 +899,14 @@ paths:
       operationId: ProductsController_list_v1
       parameters:
         - name: categoryId
-          required: true
+          required: false
           in: query
           schema:
+            format: uuid
             type: string
       responses:
         "200":
           description: ""
-      security:
-        - bearer: []
       tags:
         - Products
   /api/v1/products/{productId}:
@@ -926,8 +921,6 @@ paths:
       responses:
         "200":
           description: ""
-      security:
-        - bearer: []
       tags:
         - Products
   /api/v1/admin/products:
@@ -935,9 +928,10 @@ paths:
       operationId: AdminProductsController_list_v1
       parameters:
         - name: categoryId
-          required: true
+          required: false
           in: query
           schema:
+            format: uuid
             type: string
       responses:
         "200":
@@ -1126,9 +1120,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -1141,6 +1160,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -1150,6 +1170,24 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN or unit unavailable to the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -1162,9 +1200,28 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN or unit unavailable to the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -1178,6 +1235,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -1187,6 +1245,24 @@ paths:
       responses:
         "201":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN or unit unavailable to the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -1217,6 +1293,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -1226,6 +1303,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1268,9 +1369,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1290,9 +1416,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1329,6 +1480,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -1338,6 +1490,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1467,6 +1643,316 @@ paths:
       summary: Approve or reject a publication request
       tags:
         - Admin / Publication requests
+  /api/v1/packages:
+    get:
+      operationId: PackagesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Packages
+  /api/v1/packages/{packageId}:
+    get:
+      operationId: PackagesController_get_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Packages
+  /api/v1/admin/packages:
+    get:
+      operationId: AdminPackagesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+    post:
+      operationId: AdminPackagesController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePackageDto"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+  /api/v1/admin/packages/{packageId}:
+    patch:
+      operationId: AdminPackagesController_update_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+  /api/v1/admin/packages/{packageId}/items:
+    post:
+      operationId: AdminPackagesController_addItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageItemInput"
+      responses:
+        "201":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+  /api/v1/admin/packages/{packageId}/items/{itemId}:
+    patch:
+      operationId: AdminPackagesController_updateItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageItemDto"
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+    delete:
+      operationId: AdminPackagesController_removeItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      tags:
+        - Admin / Packages
+  /api/v1/account/packages:
+    get:
+      operationId: CustomPackagesController_list_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+    post:
+      operationId: CustomPackagesController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePackageDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+  /api/v1/account/packages/{packageId}:
+    get:
+      operationId: CustomPackagesController_get_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+    patch:
+      operationId: CustomPackagesController_update_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+  /api/v1/account/packages/{packageId}/items:
+    post:
+      operationId: CustomPackagesController_addItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageItemInput"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+  /api/v1/account/packages/{packageId}/items/{itemId}:
+    patch:
+      operationId: CustomPackagesController_updateItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageItemDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
+    delete:
+      operationId: CustomPackagesController_removeItem_v1
+      parameters:
+        - name: packageId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Account / Packages
   /api/v1/cart:
     get:
       operationId: CartController_get_v1
@@ -1495,6 +1981,25 @@ paths:
       security:
         - bearer: []
       summary: Update the cart technician request
+      tags:
+        - Cart
+  /api/v1/cart/packages:
+    post:
+      description: The client selects one eligible physical unit for every quantity of each package item. The server prices the selected units and does not book them.
+      operationId: CartController_addPackage_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCartPackageDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      summary: Add a package to the cart
       tags:
         - Cart
   /api/v1/cart/items:
@@ -1678,7 +2183,7 @@ paths:
             type: string
       responses:
         "200":
-          description: ""
+          description: Task details with its delivery address snapshot, when present
         "500":
           description: INTERNAL_ERROR
           content:
@@ -1706,6 +2211,57 @@ paths:
             schema:
               $ref: "#/components/schemas/AssignDeliveryEmployeeDto"
       responses:
+        "200":
+          description: Outbound tasks assigned
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - orderId
+                      - employeeId
+                      - taskIds
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      employeeId:
+                        type: string
+                        format: uuid
+                      taskIds:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+        "400":
+          description: Invalid order or employee identifier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Admin role or employee eligibility required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Order or employee not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "409":
           description: Order or tasks are ineligible, or an outbound assignment already exists
           content:
@@ -1765,7 +2321,7 @@ paths:
             type: string
       responses:
         "200":
-          description: ""
+          description: Task details with its delivery address snapshot, when present
       security:
         - bearer: []
       summary: Read one task assigned to the active employee
@@ -1873,7 +2429,7 @@ paths:
           description: Required state or evidence is missing, or the operation was already recorded
       security:
         - bearer: []
-      summary: Record a missing unit or pick it up with its initial inspection and explicit insurance decision
+      summary: Record pickup and inspection. The final successful pickup automatically records RETURNED and QUALITY_CHECKED.
       tags:
         - Return custody
   /api/v1/delivery/tasks/{taskId}/company-arrival:
@@ -1912,7 +2468,7 @@ paths:
           description: Required state or evidence is missing, or the operation was already recorded
       security:
         - bearer: []
-      summary: Confirm delivery to the company after pickup inspection and complete the return task
+      summary: Complete physical custody tracking independently of the customer order status.
       tags:
         - Return custody
   /api/v1/admin/orders/{orderId}/return-assignment:
@@ -2054,6 +2610,7 @@ paths:
                         enum:
                           - GOOD
                           - NOT_GOOD
+                          - null
                       stage:
                         type: string
                         enum:
@@ -2176,6 +2733,7 @@ paths:
                           enum:
                             - GOOD
                             - NOT_GOOD
+                            - null
                         stage:
                           type: string
                           enum:
@@ -2294,6 +2852,7 @@ paths:
                         enum:
                           - GOOD
                           - NOT_GOOD
+                          - null
                       stage:
                         type: string
                         enum:
@@ -2361,6 +2920,38 @@ paths:
       summary: Read one scoped inspection and its existing evidence metadata
       tags:
         - Condition reports
+  /api/v1/availability/check:
+    post:
+      description: Uses the current eligibility rules and existing unit blocks. This check does not create a booking.
+      operationId: AvailabilityController_check_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckAvailabilityDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      summary: Check selected physical units for a rental period
+      tags:
+        - Availability
+  /api/v1/availability/cart:
+    get:
+      description: Each cart or package line is checked for its stored rental period. No booking block is created.
+      operationId: AvailabilityController_checkCart_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Check the units currently selected in the cart
+      tags:
+        - Availability
   /api/v1/owner/earnings:
     get:
       operationId: OwnerDashboardController_earnings_v1
@@ -2614,8 +3205,81 @@ paths:
                               type: string
                               format: date-time
                             deliveryAddressId:
-                              type: string
+                              type:
+                                - string
+                                - "null"
                               format: uuid
+                            deliveryAddressSnapshot:
+                              type:
+                                - object
+                                - "null"
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                label:
+                                  type:
+                                    - string
+                                    - "null"
+                                recipientName:
+                                  type:
+                                    - string
+                                    - "null"
+                                recipientPhone:
+                                  type:
+                                    - string
+                                    - "null"
+                                country:
+                                  type:
+                                    - string
+                                    - "null"
+                                city:
+                                  type: string
+                                area:
+                                  type: string
+                                street:
+                                  type:
+                                    - string
+                                    - "null"
+                                building:
+                                  type:
+                                    - string
+                                    - "null"
+                                floor:
+                                  type:
+                                    - string
+                                    - "null"
+                                apartment:
+                                  type:
+                                    - string
+                                    - "null"
+                                latitude:
+                                  type:
+                                    - string
+                                    - "null"
+                                longitude:
+                                  type:
+                                    - string
+                                    - "null"
+                                additionalDirections:
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - id
+                                - label
+                                - recipientName
+                                - recipientPhone
+                                - country
+                                - city
+                                - area
+                                - street
+                                - building
+                                - floor
+                                - apartment
+                                - latitude
+                                - longitude
+                                - additionalDirections
                             items:
                               type: array
                               items:
@@ -2670,6 +3334,7 @@ paths:
                                       - IN_PROGRESS
                                       - COMPLETED
                                       - CANCELLED
+                                      - null
                                   returnInspectionRecorded:
                                     type: boolean
                                   settlement:
@@ -2692,6 +3357,7 @@ paths:
                                         enum:
                                           - CASH
                                           - ONLINE_MOCK
+                                          - null
                                       settledAt:
                                         type: string
                                         format: date-time
@@ -2721,6 +3387,7 @@ paths:
                             - rentalStart
                             - rentalEnd
                             - deliveryAddressId
+                            - deliveryAddressSnapshot
                             - items
                       history:
                         type: array
@@ -2744,6 +3411,7 @@ paths:
                                 - QUALITY_CHECKED
                                 - CLOSED
                                 - CANCELLED
+                                - null
                             toStatus:
                               type: string
                               enum:
@@ -2835,55 +3503,491 @@ paths:
       summary: Read an owned order and its status history
       tags:
         - Orders
-  /api/v1/admin/orders/{orderId}/returned:
-    patch:
-      operationId: OrderLifecycleController_markReturned_v1
+  /api/v1/quotes:
+    post:
+      description: Snapshots server-side rental, insurance, delivery, and technician amounts for the selected units. It does not create an order, payment, or booking.
+      operationId: QuotesController_create_v1
+      parameters: []
+      responses:
+        "201":
+          description: Quote valid for 30 minutes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cartId:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - CONFIRMED
+                          - EXPIRED
+                          - CANCELLED
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      expiresAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      rentalTotal:
+                        type: string
+                        description: SYP decimal amount
+                      insuranceTotal:
+                        type: string
+                        description: SYP decimal amount
+                      deliveryZoneId:
+                        type: string
+                        format: uuid
+                      deliveryFee:
+                        type: string
+                        description: SYP decimal amount
+                      totalAmount:
+                        type: string
+                        description: SYP decimal amount
+                      technician:
+                        type: object
+                        properties:
+                          requested:
+                            type: boolean
+                          start:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          end:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          fee:
+                            type: string
+                            description: SYP decimal amount
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            cartLineId:
+                              type: string
+                              format: uuid
+                            unitId:
+                              type: string
+                              format: uuid
+                            variantId:
+                              type: string
+                              format: uuid
+                            ownerUserId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            rentalStart:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            rentalEnd:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            deliveryAddress:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                    label:
+                                      type:
+                                        - string
+                                        - "null"
+                                    recipientName:
+                                      type:
+                                        - string
+                                        - "null"
+                                    recipientPhone:
+                                      type:
+                                        - string
+                                        - "null"
+                                    country:
+                                      type:
+                                        - string
+                                        - "null"
+                                    city:
+                                      type: string
+                                    area:
+                                      type: string
+                                    street:
+                                      type:
+                                        - string
+                                        - "null"
+                                    building:
+                                      type:
+                                        - string
+                                        - "null"
+                                    floor:
+                                      type:
+                                        - string
+                                        - "null"
+                                    apartment:
+                                      type:
+                                        - string
+                                        - "null"
+                                    latitude:
+                                      type:
+                                        - string
+                                        - "null"
+                                    longitude:
+                                      type:
+                                        - string
+                                        - "null"
+                                    additionalDirections:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - label
+                                    - recipientName
+                                    - recipientPhone
+                                    - country
+                                    - city
+                                    - area
+                                    - street
+                                    - building
+                                    - floor
+                                    - apartment
+                                    - latitude
+                                    - longitude
+                                    - additionalDirections
+                                - type: "null"
+                            rentalAmount:
+                              type: string
+                              description: SYP decimal amount
+                            insuranceAmount:
+                              type: string
+                              description: SYP decimal amount
+                            commissionRate:
+                              type: string
+                            platformCommission:
+                              type: string
+                              description: SYP decimal amount
+                            ownerAmount:
+                              type: string
+                              description: SYP decimal amount
+      security:
+        - bearer: []
+      summary: Create a rental quote from the current cart
+      tags:
+        - Quotes
+  /api/v1/quotes/{quoteId}:
+    get:
+      operationId: QuotesController_get_v1
       parameters:
-        - name: orderId
+        - name: quoteId
           required: true
           in: path
           schema:
             type: string
       responses:
         "200":
-          description: ""
+          description: Owned historical quote
           content:
             application/json:
               schema:
+                type: object
                 properties:
                   data:
                     type: object
                     properties:
-                      orderId:
+                      id:
+                        type: string
+                        format: uuid
+                      cartId:
                         type: string
                         format: uuid
                       status:
                         type: string
                         enum:
-                          - RETURNED
-        "403":
-          description: Active and verified ADMIN required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "409":
-          description: Order is outside RECEIVED or complete return evidence is missing
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
-        "500":
-          description: INTERNAL_ERROR
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkingApiError"
+                          - PENDING
+                          - CONFIRMED
+                          - EXPIRED
+                          - CANCELLED
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      expiresAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      rentalTotal:
+                        type: string
+                        description: SYP decimal amount
+                      insuranceTotal:
+                        type: string
+                        description: SYP decimal amount
+                      deliveryZoneId:
+                        type: string
+                        format: uuid
+                      deliveryFee:
+                        type: string
+                        description: SYP decimal amount
+                      totalAmount:
+                        type: string
+                        description: SYP decimal amount
+                      technician:
+                        type: object
+                        properties:
+                          requested:
+                            type: boolean
+                          start:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          end:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          fee:
+                            type: string
+                            description: SYP decimal amount
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            cartLineId:
+                              type: string
+                              format: uuid
+                            unitId:
+                              type: string
+                              format: uuid
+                            variantId:
+                              type: string
+                              format: uuid
+                            ownerUserId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            rentalStart:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            rentalEnd:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            deliveryAddress:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                    label:
+                                      type:
+                                        - string
+                                        - "null"
+                                    recipientName:
+                                      type:
+                                        - string
+                                        - "null"
+                                    recipientPhone:
+                                      type:
+                                        - string
+                                        - "null"
+                                    country:
+                                      type:
+                                        - string
+                                        - "null"
+                                    city:
+                                      type: string
+                                    area:
+                                      type: string
+                                    street:
+                                      type:
+                                        - string
+                                        - "null"
+                                    building:
+                                      type:
+                                        - string
+                                        - "null"
+                                    floor:
+                                      type:
+                                        - string
+                                        - "null"
+                                    apartment:
+                                      type:
+                                        - string
+                                        - "null"
+                                    latitude:
+                                      type:
+                                        - string
+                                        - "null"
+                                    longitude:
+                                      type:
+                                        - string
+                                        - "null"
+                                    additionalDirections:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - label
+                                    - recipientName
+                                    - recipientPhone
+                                    - country
+                                    - city
+                                    - area
+                                    - street
+                                    - building
+                                    - floor
+                                    - apartment
+                                    - latitude
+                                    - longitude
+                                    - additionalDirections
+                                - type: "null"
+                            rentalAmount:
+                              type: string
+                              description: SYP decimal amount
+                            insuranceAmount:
+                              type: string
+                              description: SYP decimal amount
+                            commissionRate:
+                              type: string
+                            platformCommission:
+                              type: string
+                              description: SYP decimal amount
+                            ownerAmount:
+                              type: string
+                              description: SYP decimal amount
       security:
         - bearer: []
-      summary: Mark an order returned after every unit has completed verified company custody
+      summary: Read a rental quote owned by the current client
       tags:
-        - Admin / Order lifecycle
+        - Quotes
+  /api/v1/quotes/{quoteId}/confirm:
+    post:
+      operationId: CheckoutController_confirm_v1
+      parameters:
+        - name: quoteId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmCheckoutDto"
+      responses:
+        "201":
+          description: Created or replayed order with its pending payment
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - orderId
+                      - orderNumber
+                      - status
+                      - quoteId
+                      - payment
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      quoteId:
+                        type: string
+                        format: uuid
+                      orderNumber:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                      payment:
+                        type: object
+                        required:
+                          - id
+                          - method
+                          - amount
+                          - currency
+                          - status
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          method:
+                            type: string
+                            enum:
+                              - CASH
+                              - ONLINE_MOCK
+                          amount:
+                            type: string
+                          currency:
+                            type: string
+                            enum:
+                              - SYP
+                          status:
+                            type: string
+                            enum:
+                              - PENDING
+        "400":
+          description: Malformed quote identifier, payment method or idempotency key
+        "404":
+          description: Quote missing or outside caller scope
+        "409":
+          description: Quote expired, consumed, unavailable or idempotency conflict
+      security:
+        - bearer: []
+      summary: Confirm an owned quote and atomically create the order, booking, tasks and pending payment
+      tags:
+        - Checkout
   /api/v1/payments/{paymentId}/online-mock/confirm:
     post:
       operationId: PaymentsController_confirmOnlineMock_v1
@@ -3048,6 +4152,7 @@ paths:
                         enum:
                           - CASH
                           - ONLINE_MOCK
+                          - null
                       refundReference:
                         type:
                           - string
@@ -3065,7 +4170,7 @@ paths:
           description: Invalid settlement state, refund evidence, or idempotency conflict
       security:
         - bearer: []
-      summary: Settle the assigned unit from its immutable pickup decision using the original payment method
+      summary: Settle the assigned unit from its pickup decision. Close the order automatically when customer prerequisites are complete.
       tags:
         - Insurance settlement
   /api/v1/admin/employee-accounts:
@@ -3116,9 +4221,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -3137,6 +4267,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -3146,6 +4277,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -3164,9 +4319,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -3186,6 +4366,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -3195,6 +4376,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -3313,9 +4518,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -3328,6 +4558,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -3337,6 +4568,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -3349,9 +4604,34 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -3365,6 +4645,7 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -3374,6 +4655,30 @@ paths:
       responses:
         "200":
           description: ""
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Requested resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
       tags:
@@ -4170,7 +5475,22 @@ components:
     ReviewPublicationRequestDto:
       type: object
       properties: {}
+    CreatePackageDto:
+      type: object
+      properties: {}
+    UpdatePackageDto:
+      type: object
+      properties: {}
+    PackageItemInput:
+      type: object
+      properties: {}
+    UpdatePackageItemDto:
+      type: object
+      properties: {}
     UpdateCartDto:
+      type: object
+      properties: {}
+    AddCartPackageDto:
       type: object
       properties: {}
     AddCartItemDto:
@@ -4352,6 +5672,19 @@ components:
       required:
         - conditionGrade
         - stage
+    CheckAvailabilityDto:
+      type: object
+      properties: {}
+    ConfirmCheckoutDto:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          enum:
+            - CASH
+            - ONLINE_MOCK
+      required:
+        - paymentMethod
     SettleInsuranceDto:
       type: object
       properties:
@@ -4823,11 +6156,11 @@ components:
           anyOf:
             - type: object
               properties:
-                id:
+                userId:
                   type: string
                   format: uuid
               required:
-                - id
+                - userId
               additionalProperties: false
             - type: "null"
       required:

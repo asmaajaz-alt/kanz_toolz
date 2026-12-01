@@ -31,11 +31,16 @@ export class PaymentsService {
       .digest('hex');
     return this.dataSource.transaction(async (manager) => {
       const payments = manager.getRepository(PaymentEntity);
+      const pointer = await payments.findOneBy({ id: paymentId, userId });
+      if (!pointer) throw new NotFoundException('PAYMENT_NOT_FOUND');
+      const order = await manager.getRepository(OrderEntity).findOne({
+        where: { id: pointer.orderId }, lock: { mode: 'pessimistic_write' },
+      });
       const payment = await payments.findOne({
         where: { id: paymentId },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!payment || payment.userId !== userId) {
+      if (!payment || payment.userId !== userId || payment.orderId !== pointer.orderId) {
         throw new NotFoundException('PAYMENT_NOT_FOUND');
       }
 
@@ -56,9 +61,6 @@ export class PaymentsService {
       if (payment.paymentMethod !== 'ONLINE_MOCK') {
         throw new UnprocessableEntityException('PAYMENT_METHOD_NOT_ONLINE_MOCK');
       }
-      const order = await manager.getRepository(OrderEntity).findOne({
-        where: { id: payment.orderId },
-      });
       if (
         !order ||
         order.userId !== userId ||
@@ -93,6 +95,9 @@ export class PaymentsService {
           createdBy: userId,
           createdAt: now,
         });
+        if (order.status === 'QUALITY_CHECKED') {
+          await manager.query('SELECT advance_customer_order($1)', [order.id]);
+        }
       }
 
       const response = {

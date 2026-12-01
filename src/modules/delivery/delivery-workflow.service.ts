@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
-import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
+import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { CashRemittanceEntity, PaymentEntity } from '../payments/entities/payments.entities';
 import { AddressEntity, UserEntity } from '../users/entities/users.entities';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
@@ -20,23 +20,25 @@ export class DeliveryWorkflowService {
         where: { id: companyLocationId, isActive: true }, lock: { mode: 'pessimistic_read' },
       });
       if (!company) throw new ConflictException('COMPANY_ORIGIN_REQUIRED');
-      const routes = await manager.query<Array<{ addressId: string; validUnits: boolean }>>(`
-        SELECT l.delivery_address_id AS "addressId",
+      const routes = await manager.query<Array<{ addressId: string | null; snapshot: DeliveryAddressSnapshot | null; validUnits: boolean; inspected: boolean }>>(`
+        SELECT l.delivery_address_id AS "addressId", l.delivery_address_snapshot AS snapshot,
+          bool_and(EXISTS (SELECT 1 FROM condition_reports c WHERE c.order_item_id = i.id AND c.stage = 'PRE_DELIVERY')) AS inspected,
           bool_and(u.shipment_status = 'RECEIVED') AS "validUnits"
         FROM order_lines l JOIN order_items i ON i.order_line_id = l.id JOIN units u ON u.id = i.unit_id
-        WHERE l.order_id = $1 GROUP BY l.delivery_address_id
+        WHERE l.order_id = $1 GROUP BY l.delivery_address_id, l.delivery_address_snapshot
       `, [order.id]);
       if (routes.length !== 1) throw new ConflictException('CUSTOMER_DESTINATION_REQUIRED');
       const [route] = routes;
       if (!route.validUnits) throw new ConflictException('COMPANY_CUSTODY_REQUIRED');
-      const address = await manager.getRepository(AddressEntity).findOne({
+      if (route.snapshot && !route.inspected) throw new ConflictException('PRE_DELIVERY_INSPECTION_REQUIRED');
+      const address = route.snapshot ?? (route.addressId && await manager.getRepository(AddressEntity).findOne({
         where: { id: route.addressId, userId: order.userId }, lock: { mode: 'pessimistic_read' },
-      });
+      }));
       if (!address) throw new ConflictException('CUSTOMER_DESTINATION_REQUIRED');
       const zone = await this.zones.resolveAddress(address.city, address.area, manager);
       if (zone.id !== order.deliveryZoneId) throw new ConflictException('DELIVERY_ZONE_CHANGED');
       await manager.getRepository(OrderTaskEntity).update(tasks.map(({ id }) => id), {
-        companyLocationId: company.id, clientAddressId: address.id,
+        companyLocationId: company.id, clientAddressId: route.addressId,
         originLabel: company.name, originCity: company.city, originArea: company.area, originLine: company.street,
         destinationLabel: address.label, destinationCity: address.city, destinationArea: address.area,
         destinationLine: address.street, status: 'IN_PROGRESS', startedAt: now,
@@ -46,7 +48,9 @@ export class DeliveryWorkflowService {
 
   handover(orderId: string, userId: string, input: HandoverOrderDto) {
     return this.operate(orderId, userId, 'SENT', async (manager, order, tasks, employee, now) => {
-      if (tasks.some((task) => !task.startedAt || !task.companyLocationId || !task.clientAddressId)) {
+      const snapshotBacked = order.quoteId !== null && tasks.every((task) => task.clientAddressId === null);
+      if (tasks.some((task) => !task.startedAt || !task.companyLocationId
+        || (snapshotBacked ? !task.destinationCity || !task.destinationArea : !task.clientAddressId))) {
         throw new ConflictException('DISPATCH_EVIDENCE_REQUIRED');
       }
       const payments = manager.getRepository(PaymentEntity);
@@ -71,6 +75,8 @@ export class DeliveryWorkflowService {
           amount: payment.amount, currency: 'SYP', description: 'Cash collected at customer handover', createdBy: userId,
         });
         await payments.update(payment.id, { status: 'PAID', paidAt: now, updatedAt: now });
+      } else if (snapshotBacked && payment.status !== 'PAID') {
+        throw new ConflictException('ONLINE_PAYMENT_REQUIRED');
       } else if (input.cashPaymentReceived !== undefined || input.amount !== undefined || input.currency !== undefined) {
         throw new ConflictException('CASH_COLLECTION_NOT_APPLICABLE');
       }
