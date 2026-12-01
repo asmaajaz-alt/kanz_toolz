@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AvailabilityModule } from '../availability/availability.module';
+import { DeliveryModule } from '../delivery/delivery.module';
 import {
   CheckoutQuoteEntity,
   OrderEntity,
@@ -12,9 +14,13 @@ import { CustomerOrdersController } from './customer-orders.controller';
 import { CustomerOrdersService } from './customer-orders.service';
 import { OwnerDashboardController } from './owner-dashboard.controller';
 import { OwnerDashboardService } from './owner-dashboard.service';
+import { QuotesController } from './quotes.controller';
+import { QuotesService } from './quotes.service';
 
 @Module({
   imports: [
+    AvailabilityModule,
+    DeliveryModule,
     TypeOrmModule.forFeature([
       CheckoutQuoteEntity,
       QuoteItemEntity,
@@ -24,8 +30,8 @@ import { OwnerDashboardService } from './owner-dashboard.service';
       OrderItemEntity,
     ]),
   ],
-  controllers: [OwnerDashboardController, CustomerOrdersController],
-  providers: [OwnerDashboardService, CustomerOrdersService],
+  controllers: [OwnerDashboardController, CustomerOrdersController, QuotesController],
+  providers: [OwnerDashboardService, CustomerOrdersService, QuotesService],
   exports: [OwnerDashboardService],
 })
 export class OrdersModule {}

@@ -10,6 +10,25 @@ export function estimatedRentalTotal(dailyPrice: string, days: number): string {
   return ((cents * days) / 100).toFixed(2);
 }
 
+export function sumMoney(amounts: string[]): string {
+  const cents = amounts.reduce((total, amount) => total + toCents(amount), 0);
+  return (cents / 100).toFixed(2);
+}
+
+export function splitRentalCommission(rentalTotal: string): { platformCommission: string; ownerAmount: string } {
+  const rentalCents = toCents(rentalTotal);
+  const platformCents = Math.round(rentalCents * 15 / 100);
+  const ownerCents = rentalCents - platformCents;
+  return {
+    platformCommission: formatCents(platformCents),
+    ownerAmount: formatCents(ownerCents),
+  };
+}
+
+function formatCents(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
 function toCents(amount: string): number {
   const trimmed = amount.trim();
   const negative = trimmed.startsWith('-');

@@ -10,11 +10,12 @@ import { CategoryEntity } from '../categories/entities/categories.entities';
 import { DeliveryZonesService } from '../delivery/delivery-zones.service';
 import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
+import { PackageEntity, PackageItemEntity } from '../packages/entities/packages.entities';
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
 import { UnitEntity } from '../units/entities/units.entities';
 import { AddressEntity } from '../users/entities/users.entities';
-import { billableDays, estimatedRentalTotal } from './cart.pricing';
-import { AddCartItemDto, UpdateCartDto, UpdateCartItemDto } from './dto/cart.dto';
+import { billableDays, estimatedRentalTotal, sumMoney } from './cart.pricing';
+import { AddCartItemDto, AddCartPackageDto, UpdateCartDto, UpdateCartItemDto } from './dto/cart.dto';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from './entities/cart.entities';
 
 export interface CartItemView {
@@ -38,6 +39,12 @@ export interface CartItemView {
     name: string;
     fee: string;
   } | null;
+  lineId: string;
+  package: {
+    id: string;
+    name: string;
+    packageType: 'CURATED' | 'CUSTOM';
+  } | null;
 }
 
 export interface CartView {
@@ -49,6 +56,11 @@ export interface CartView {
     end: Date | null;
     fee: string | null;
   };
+  lines: Array<{
+    id: string;
+    package: CartItemView['package'];
+    estimatedRentalTotal: string | null;
+  }>;
   items: CartItemView[];
 }
 
@@ -104,6 +116,61 @@ export class CartService {
     });
   }
 
+  addPackage(userId: string, input: AddCartPackageDto): Promise<CartView> {
+    const start = new Date(input.rentalStart);
+    const end = new Date(input.rentalEnd);
+    this.assertPeriod(start, end);
+    return this.dataSource.transaction(async (manager) => {
+      const cart = await this.activeCart(manager, userId);
+      const packageRecord = await this.packageForCart(manager, userId, input.packageId);
+      const packageItems = await manager.getRepository(PackageItemEntity).find({
+        where: { packageId: packageRecord.id },
+      });
+      const selections = this.packageSelections(packageItems, input.units);
+      const chosen: Array<{ unit: UnitEntity }> = [];
+      for (const selection of selections) {
+        const unit = await this.requireRentableUnit(manager, userId, selection.unitId);
+        if (unit.variantId !== selection.packageItem.variantId) {
+          throw new UnprocessableEntityException({
+            code: 'PACKAGE_UNIT_VARIANT_MISMATCH',
+            message: 'The selected unit does not match the package item',
+          });
+        }
+        await this.assertAvailable(manager, cart.id, unit.id, start, end, null);
+        chosen.push({ unit });
+      }
+      const now = new Date();
+      const line = await manager.getRepository(CartLineEntity).save(
+        manager.getRepository(CartLineEntity).create({
+          cartId: cart.id,
+          packageId: packageRecord.id,
+          lineName: packageRecord.name,
+          rentalStart: start,
+          rentalEnd: end,
+          deliveryAddressId: null,
+          technicianRequested: false,
+          technicianStart: null,
+          technicianEnd: null,
+          createdAt: now,
+        }),
+      );
+      for (const selection of chosen) {
+        await manager.getRepository(CartLineItemEntity).save(
+          manager.getRepository(CartLineItemEntity).create({
+            cartLineId: line.id,
+            variantId: selection.unit.variantId,
+            unitId: selection.unit.id,
+            quantity: 1,
+            createdAt: now,
+          }),
+        );
+      }
+      cart.updatedAt = now;
+      await manager.getRepository(CartEntity).save(cart);
+      return this.present(manager, cart, userId);
+    });
+  }
+
   updateItem(userId: string, itemId: string, input: UpdateCartItemDto): Promise<CartView> {
     if (
       input.rentalStart === undefined &&
@@ -131,12 +198,19 @@ export class CartService {
         await this.requireAddress(manager, userId, input.deliveryAddressId);
         line.deliveryAddressId = input.deliveryAddressId;
       }
-      const unit = await this.requireRentableUnit(manager, userId, item.unitId);
-      await this.assertAvailable(manager, cart.id, item.unitId, start, end, item.id);
+      const lineItems = await manager.getRepository(CartLineItemEntity).find({
+        where: { cartLineId: line.id },
+      });
+      for (const sibling of lineItems) {
+        const siblingUnit = await this.requireRentableUnit(manager, userId, sibling.unitId);
+        await this.assertAvailable(manager, cart.id, sibling.unitId, start, end, sibling.id);
+        if (sibling.id === item.id) {
+          item.quantity = 1;
+          item.variantId = siblingUnit.variantId;
+        }
+      }
       line.rentalStart = start;
       line.rentalEnd = end;
-      item.quantity = 1;
-      item.variantId = unit.variantId;
       await manager.getRepository(CartLineEntity).save(line);
       await manager.getRepository(CartLineItemEntity).save(item);
       cart.updatedAt = new Date();
@@ -148,8 +222,15 @@ export class CartService {
   removeItem(userId: string, itemId: string): Promise<{ deleted: true }> {
     return this.dataSource.transaction(async (manager) => {
       const cart = await this.activeCart(manager, userId);
-      const { line } = await this.ownedItem(manager, cart, itemId);
-      await this.detachLine(manager, cart.id, line);
+      const { line, item } = await this.ownedItem(manager, cart, itemId);
+      const lineItems = await manager.getRepository(CartLineItemEntity).find({
+        where: { cartLineId: line.id },
+      });
+      if (lineItems.length > 1) {
+        await manager.getRepository(CartLineItemEntity).delete({ id: item.id, cartLineId: line.id });
+      } else {
+        await this.detachLine(manager, cart.id, line);
+      }
       cart.updatedAt = new Date();
       await manager.getRepository(CartEntity).save(cart);
       return { deleted: true };
@@ -341,6 +422,55 @@ export class CartService {
     }
   }
 
+  private async packageForCart(
+    manager: EntityManager,
+    userId: string,
+    packageId: string,
+  ): Promise<PackageEntity> {
+    const packageRecord = await manager.getRepository(PackageEntity).findOne({ where: { id: packageId } });
+    const visible = packageRecord?.packageType === 'CURATED'
+      || (packageRecord?.packageType === 'CUSTOM' && packageRecord.createdBy === userId);
+    if (!packageRecord || !visible || !packageRecord.isActive) {
+      throw new NotFoundException({ code: 'PACKAGE_NOT_FOUND', message: 'Package not found' });
+    }
+    return packageRecord;
+  }
+
+  private packageSelections(
+    packageItems: PackageItemEntity[],
+    units: AddCartPackageDto['units'],
+  ): Array<{ packageItem: PackageItemEntity; unitId: string }> {
+    if (packageItems.length === 0) {
+      throw new UnprocessableEntityException({
+        code: 'PACKAGE_EMPTY',
+        message: 'The package has no items',
+      });
+    }
+    const remaining = new Map(packageItems.map((item) => [item.id, item.quantity]));
+    const unitIds = new Set<string>();
+    const selections: Array<{ packageItem: PackageItemEntity; unitId: string }> = [];
+    for (const selection of units) {
+      const packageItem = packageItems.find((item) => item.id === selection.packageItemId);
+      const left = packageItem ? remaining.get(packageItem.id) : undefined;
+      if (!packageItem || left === undefined || left < 1 || unitIds.has(selection.unitId)) {
+        throw new UnprocessableEntityException({
+          code: 'PACKAGE_SELECTION_INVALID',
+          message: 'Select a distinct eligible unit for every package quantity',
+        });
+      }
+      remaining.set(packageItem.id, left - 1);
+      unitIds.add(selection.unitId);
+      selections.push({ packageItem, unitId: selection.unitId });
+    }
+    if ([...remaining.values()].some((left) => left !== 0)) {
+      throw new UnprocessableEntityException({
+        code: 'PACKAGE_SELECTION_INVALID',
+        message: 'Select a distinct eligible unit for every package quantity',
+      });
+    }
+    return selections;
+  }
+
   private async detachLine(
     manager: EntityManager,
     cartId: string,
@@ -401,7 +531,12 @@ export class CartService {
     const technicianFee = technicianLine
       ? await manager.getRepository(TechnicianFeeSettingEntity).findOne({ where: { isActive: true } })
       : null;
+    const packageIds = [...new Set(lines.flatMap((line) => line.packageId ? [line.packageId] : []))];
+    const packageRows = packageIds.length
+      ? await manager.getRepository(PackageEntity).find({ where: { id: In(packageIds) } })
+      : [];
     const unitsById = new Map(units.map((unit) => [unit.id, unit]));
+    const packagesById = new Map(packageRows.map((record) => [record.id, record]));
     const policiesByVariant = new Map(policies.map((policy) => [policy.variantId, policy]));
     const zonesByAddress = new Map<string, CartItemView['deliveryZone']>();
     for (const address of addresses) {
@@ -414,6 +549,7 @@ export class CartService {
       .map((item) => {
         const line = linesById.get(item.cartLineId);
         const unit = unitsById.get(item.unitId);
+        const packageRecord = line?.packageId ? packagesById.get(line.packageId) : undefined;
         const start = line?.rentalStart ?? null;
         const end = line?.rentalEnd ?? null;
         const days = start && end && end.getTime() > start.getTime() ? billableDays(start, end) : null;
@@ -437,6 +573,12 @@ export class CartService {
           insuranceAmount: policiesByVariant.get(item.variantId)?.insuranceAmount ?? null,
           deliveryAddressId: addressId,
           deliveryZone: addressId ? zonesByAddress.get(addressId) ?? null : null,
+          lineId: item.cartLineId,
+          package: packageRecord ? {
+            id: packageRecord.id,
+            name: packageRecord.name,
+            packageType: packageRecord.packageType,
+          } : null,
         };
       });
     return {
@@ -448,6 +590,23 @@ export class CartService {
         end: technicianLine?.technicianEnd ?? null,
         fee: technicianLine ? technicianFee?.fee ?? null : null,
       },
+      lines: lines.map((line) => {
+        const packageRecord = line.packageId ? packagesById.get(line.packageId) : undefined;
+        const totals = items
+          .filter((item) => item.lineId === line.id)
+          .map((item) => item.estimatedRentalTotal);
+        return {
+          id: line.id,
+          package: packageRecord ? {
+            id: packageRecord.id,
+            name: packageRecord.name,
+            packageType: packageRecord.packageType,
+          } : null,
+          estimatedRentalTotal: totals.every((total): total is string => total !== null)
+            ? sumMoney(totals)
+            : null,
+        };
+      }),
       items,
     };
   }

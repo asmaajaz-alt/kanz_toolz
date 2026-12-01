@@ -22,6 +22,7 @@ import { CartController } from './cart.controller';
 import { CartService } from './cart.service';
 import { AddCartItemDto } from './dto/cart.dto';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from './entities/cart.entities';
+import { PackageEntity, PackageItemEntity } from '../packages/entities/packages.entities';
 
 const CLIENT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -61,6 +62,12 @@ interface Row {
   cartId?: string;
   cartLineId?: string;
   unitId?: string;
+  packageId?: string | null;
+  packageType?: string;
+  createdBy?: string | null;
+  name?: string;
+  notes?: string | null;
+  lineName?: string | null;
   quantity?: number;
   rentalStart?: Date | null;
   rentalEnd?: Date | null;
@@ -162,6 +169,8 @@ function createHarness() {
   const policies: Row[] = [];
   const addresses: Row[] = [];
   const fees: Row[] = [];
+  const packages: Row[] = [];
+  const packageItems: Row[] = [];
   const blocks: Array<{ unitId: string; start: Date; end: Date }> = [];
   const sql: string[] = [];
   const operations: string[] = [];
@@ -169,6 +178,8 @@ function createHarness() {
     [CartEntity, repository(carts, 'CartEntity', operations)],
     [CartLineEntity, repository(lines, 'CartLineEntity', operations)],
     [CartLineItemEntity, repository(items, 'CartLineItemEntity', operations)],
+    [PackageEntity, repository(packages, 'PackageEntity', operations)],
+    [PackageItemEntity, repository(packageItems, 'PackageItemEntity', operations)],
     [UnitEntity, repository(units, 'UnitEntity', operations)],
     [ProductVariantEntity, repository(variants, 'ProductVariantEntity', operations)],
     [ProductEntity, repository(products, 'ProductEntity', operations)],
@@ -256,6 +267,8 @@ function createHarness() {
     policies,
     addresses,
     fees,
+    packages,
+    packageItems,
     blocks,
     sql,
     operations,
@@ -634,6 +647,90 @@ describe('CartService', () => {
     expect(cart.items[0].billableDays).toBe(1);
     expect(cart.items[0].estimatedRentalTotal).toBe('100.00');
     expect(harness.lines.filter((line) => line.technicianRequested)).toHaveLength(1);
+  });
+
+  it('adds a package as one line of selected units without booking them', async () => {
+    const harness = createHarness();
+    seedEligible(harness);
+    const secondUnitId = '66666666-6666-4666-8666-666666666666';
+    harness.units.push({
+      ...harness.units[0],
+      id: secondUnitId,
+      rentalPrice: '50.00',
+    });
+    harness.packages.push({
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Drill kit',
+      packageType: 'CURATED',
+      isActive: true,
+      createdBy: OTHER_ID,
+    });
+    harness.packageItems.push({
+      id: '88888888-8888-4888-8888-888888888888',
+      packageId: '77777777-7777-4777-8777-777777777777',
+      variantId: VARIANT_ID,
+      quantity: 2,
+    });
+
+    const pending = harness.service.addPackage(CLIENT_ID, {
+      packageId: '77777777-7777-4777-8777-777777777777',
+      ...period(BASE, 25),
+      units: [
+        { packageItemId: '88888888-8888-4888-8888-888888888888', unitId: UNIT_ID },
+        { packageItemId: '88888888-8888-4888-8888-888888888888', unitId: secondUnitId },
+      ],
+    });
+    expect(harness.operations.slice(0, 2)).toEqual([
+      'transaction',
+      'findOne:CartEntity:pessimistic_write',
+    ]);
+    const cart = await pending;
+
+    expect(cart.lines).toEqual([
+      expect.objectContaining({
+        package: { id: '77777777-7777-4777-8777-777777777777', name: 'Drill kit', packageType: 'CURATED' },
+        estimatedRentalTotal: '300.00',
+      }),
+    ]);
+    expect(cart.items).toHaveLength(2);
+    expect(cart.items.every((item) => item.quantity === 1 && item.package?.id === cart.lines[0].package?.id)).toBe(true);
+    expect(harness.lines[0]).toMatchObject({
+      packageId: '77777777-7777-4777-8777-777777777777',
+      lineName: 'Drill kit',
+    });
+    expect(harness.items.every((item) => item.quantity === 1)).toBe(true);
+    expect(harness.blocks).toHaveLength(0);
+    expect(harness.sql.some((statement) => /insert\s+into\s+unit_blocks/i.test(statement))).toBe(false);
+
+    await expect(errorCode(() => harness.service.addPackage(CLIENT_ID, {
+      packageId: '77777777-7777-4777-8777-777777777777',
+      ...period(hoursAfter(BASE, 48), 5),
+      units: [{ packageItemId: '88888888-8888-4888-8888-888888888888', unitId: UNIT_ID }],
+    }))).resolves.toBe('PACKAGE_SELECTION_INVALID');
+    harness.variants.push({
+      id: '33333333-3333-4333-8333-333333333334',
+      productId: PRODUCT_ID,
+      isActive: true,
+    });
+    harness.units.push({
+      ...harness.units[0],
+      id: '99999999-9999-4999-8999-999999999991',
+      variantId: '33333333-3333-4333-8333-333333333334',
+    });
+    await expect(errorCode(() => harness.service.addPackage(CLIENT_ID, {
+      packageId: '77777777-7777-4777-8777-777777777777',
+      ...period(hoursAfter(BASE, 48), 5),
+      units: [
+        { packageItemId: '88888888-8888-4888-8888-888888888888', unitId: '99999999-9999-4999-8999-999999999991' },
+        { packageItemId: '88888888-8888-4888-8888-888888888888', unitId: secondUnitId },
+      ],
+    }))).resolves.toBe('PACKAGE_UNIT_VARIANT_MISMATCH');
+
+    const removed = await harness.service.removeItem(CLIENT_ID, cart.items[0].id);
+    expect(removed).toEqual({ deleted: true });
+    const remaining = await harness.service.get(CLIENT_ID);
+    expect(remaining.items).toHaveLength(1);
+    expect(remaining.lines).toHaveLength(1);
   });
 
   it('rejects client prices and quantities before they reach the service', async () => {

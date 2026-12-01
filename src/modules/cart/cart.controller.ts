@@ -13,7 +13,7 @@ import { Roles } from '../auth/auth.decorators';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AccessTokenPayload } from '../auth/interfaces';
 import { CartService } from './cart.service';
-import { AddCartItemDto, UpdateCartDto, UpdateCartItemDto } from './dto/cart.dto';
+import { AddCartItemDto, AddCartPackageDto, UpdateCartDto, UpdateCartItemDto } from './dto/cart.dto';
 
 @ApiTags('Cart')
 @ApiBearerAuth()
@@ -38,6 +38,18 @@ export class CartController {
     @Body() input: UpdateCartDto,
   ) {
     return this.carts.updateTechnician(user.sub, input);
+  }
+
+  @Post('packages')
+  @ApiOperation({
+    summary: 'Add a package to the cart',
+    description: 'The client selects one eligible physical unit for every quantity of each package item. The server prices the selected units and does not book them.',
+  })
+  addPackage(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() input: AddCartPackageDto,
+  ) {
+    return this.carts.addPackage(user.sub, input);
   }
 
   @Post('items')
