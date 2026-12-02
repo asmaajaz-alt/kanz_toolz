@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsIn,
   IsNumber,
   IsOptional,
@@ -38,7 +39,18 @@ export class CreateUnitDto {
   conditionGrade?: (typeof conditionGrades)[number];
 }
 
-export class CreateCompanyUnitDto extends CreateUnitDto {}
+export class CreateCompanyUnitDto extends CreateUnitDto {
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  mediaIds?: string[];
+}
+
+export class ReplaceUnitMediaDto {
+  @IsArray()
+  @IsUUID('all', { each: true })
+  mediaIds!: string[];
+}
 
 export class UpdateUnitDto {
   @IsOptional()

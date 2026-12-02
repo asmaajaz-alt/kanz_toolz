@@ -45,7 +45,7 @@ export class PublicationRequestsService {
   async create(userId: string, input: CreatePublicationRequestDto): Promise<PublicationRequestView> {
     const mediaIds = this.uniqueMediaIds(input.mediaIds);
     return this.dataSource.transaction(async (manager) => {
-      await this.assertMediaExists(manager, mediaIds);
+      await this.assertOwnedMedia(manager, userId, mediaIds);
       const requests = manager.getRepository(PublicationRequestEntity);
       const now = new Date();
       const request = await requests.save(requests.create({
@@ -304,10 +304,17 @@ export class PublicationRequestsService {
     if (!id && !hasCreateField) throw new UnprocessableEntityException('CATALOG_DECISION_REQUIRED');
   }
 
-  private async assertMediaExists(manager: EntityManager, mediaIds: string[]): Promise<void> {
+  private async assertOwnedMedia(
+    manager: EntityManager,
+    userId: string,
+    mediaIds: string[],
+  ): Promise<void> {
     if (!mediaIds.length) return;
     const found = await manager.getRepository(MediaEntity).find({ where: { id: In(mediaIds) } });
     if (found.length !== mediaIds.length) throw new NotFoundException('MEDIA_NOT_FOUND');
+    if (found.some((item) => item.uploadedBy !== userId)) {
+      throw new ForbiddenException('MEDIA_NOT_OWNED');
+    }
   }
 
   private async saveRequestMedia(

@@ -141,6 +141,35 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(60)
   REFRESH_TOKEN_EXPIRATION_SECONDS: number = 604800;
+
+  @IsString()
+  @MinLength(1)
+  MEDIA_UPLOAD_DIR = 'storage/uploads';
+
+  @IsInt()
+  @Min(1)
+  @Max(20 * 1024 * 1024)
+  MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  MEDIA_MAX_WIDTH = 1600;
+
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  MEDIA_MAX_HEIGHT = 1600;
+
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  MEDIA_WEBP_QUALITY = 82;
+
+  @IsInt()
+  @Min(1)
+  @Max(20000)
+  MEDIA_MAX_INPUT_DIMENSION = 8000;
 }
 
 export function validateEnv(
@@ -175,6 +204,14 @@ export function validateEnv(
     );
   }
 
+  if (
+    validated.MEDIA_MAX_INPUT_DIMENSION < validated.MEDIA_MAX_WIDTH ||
+    validated.MEDIA_MAX_INPUT_DIMENSION < validated.MEDIA_MAX_HEIGHT
+  ) {
+    throw new Error(
+      'Invalid environment configuration: MEDIA_MAX_INPUT_DIMENSION must be at least the output width and height',
+    );
+  }
   parseCorsOrigins(validated.CORS_ORIGINS);
   for (const key of Object.keys(ratePolicies) as RatePolicy[]) {
     try {

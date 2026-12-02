@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 
@@ -11,7 +12,9 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
   intercept(
     _context: ExecutionContext,
     next: CallHandler,
-  ): Observable<{ data: unknown }> {
-    return next.handle().pipe(map((data: unknown) => ({ data: data ?? null })));
+  ): Observable<unknown> {
+    return next.handle().pipe(map((data: unknown) => (
+      data instanceof StreamableFile ? data : { data: data ?? null }
+    )));
   }
 }
