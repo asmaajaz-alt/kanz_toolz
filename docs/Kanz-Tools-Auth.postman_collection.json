@@ -129,6 +129,11 @@
     {
       "key": "checkoutOrderId",
       "value": ""
+    },
+    {
+      "key": "technicianId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1301,6 +1306,167 @@
                 "value": "application/json"
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Technician visits",
+      "item": [
+        {
+          "name": "Review technician visit",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Assign technician",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit/assignment",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"technicianId\":\"{{technicianId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read assigned technician visit",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/technician/orders/{{checkoutOrderId}}/visit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Record visit outcome",
+          "description": "Use COMPLETED for a successful visit or UNABLE_TO_COMPLETE to cancel the reservation and record the fee decision. A matching retry returns the original evidence and fee decision.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/technician/orders/{{checkoutOrderId}}/visit/completion",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"outcome\":\"COMPLETED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Confirm actual cash disbursement",
+          "description": "Use only after actual disbursement against a verified original CASH remittance. An uncollected CASH fee recorded as NO_REFUND_DUE returns 409 and requires no disbursement.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit/cash-refund",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cashDisbursed\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]

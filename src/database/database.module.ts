@@ -22,6 +22,8 @@ import { ConditionInspectionEvidence1860000000000 } from './migrations/186000000
 import { ReturnInspectionIntegrity1870000000000 } from './migrations/1870000000000-return-inspection-integrity';
 import { InitialInspectionSettlement1880000000000 } from './migrations/1880000000000-initial-inspection-settlement';
 import { AutomaticOrderLifecycle1910000000000 } from './migrations/1910000000000-automatic-order-lifecycle';
+import { TechnicianVisits1920000000000 } from './migrations/1920000000000-technician-visits';
+import { FailedTechnicianVisits1930000000000 } from './migrations/1930000000000-failed-technician-visits';
 import { CheckoutSnapshots1900000000000 } from './migrations/1900000000000-checkout-snapshots';
 import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-order-return-lifecycle';
 
@@ -60,6 +62,8 @@ import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-or
           OrderReturnLifecycle1890000000000,
           CheckoutSnapshots1900000000000,
           AutomaticOrderLifecycle1910000000000,
+          TechnicianVisits1920000000000,
+          FailedTechnicianVisits1930000000000,
         ],
         migrationsRun: false,
         retryAttempts: 10,

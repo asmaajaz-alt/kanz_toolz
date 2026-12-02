@@ -19,8 +19,12 @@ import Redis from 'ioredis';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
+import { TechnicianVisits1920000000000 } from '../../database/migrations/1920000000000-technician-visits';
+import { FailedTechnicianVisits1930000000000 } from '../../database/migrations/1930000000000-failed-technician-visits';
 import { OtpOutboxService } from './otp-outbox.service';
 import { parse } from 'yaml';
+import Ajv2020 from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
 import { AllExceptionsFilter } from '../../common/filters/all-exceptions.filter';
 import { ResponseEnvelopeInterceptor } from '../../common/interceptors/response-envelope.interceptor';
 import { developmentAccounts, seedDevelopmentAccounts } from '../../database/seeds/development-accounts';
@@ -1194,7 +1198,9 @@ describe('Database-backed authentication (e2e)', () => {
           .send({ unitId: row.unitId, companyLocationId }).expect(200);
       }
       await api().get(detail).auth(customer.accessToken, bearer).expect(200).expect(({ body }) => {
-        expect(body.data).toMatchObject({ status: 'CLOSED', totalAmount: candidate.totalAmount, payment: { status: 'PAID' } });
+        expect(body.data).toMatchObject({
+          status: 'CLOSED', totalAmount: candidate.totalAmount, payment: { status: 'PAID' }, technicianVisit: null,
+        });
         expect(body.data.lines).toHaveLength(2);
         expect(body.data.history.filter((event: { fromStatus: string | null; toStatus: string }) =>
           event.fromStatus !== event.toStatus).map((event: { toStatus: string }) => event.toStatus))
@@ -1218,12 +1224,59 @@ describe('Database-backed authentication (e2e)', () => {
       .send({ deliveryAddressId: techAddress }).expect(200);
     await api().patch(cart).auth(customer.accessToken, bearer).send({
       technicianRequested: true, technicianStart: techDates.rentalStart, technicianEnd: techDates.rentalEnd,
+      technicianId: customer.id,
+    }).expect(400);
+    await api().patch(cart).auth(customer.accessToken, bearer).send({
+      technicianRequested: true, technicianStart: techDates.rentalEnd, technicianEnd: techDates.rentalStart,
+    }).expect(400);
+    await api().patch(cart).auth(customer.accessToken, bearer).send({
+      technicianRequested: true, technicianStart: techDates.rentalStart, technicianEnd: techDates.rentalEnd,
     }).expect(200);
     const techQuote = (await createQuote()).body.data;
+    await api().patch(cart).auth(customer.accessToken, bearer).send({ technicianRequested: false }).expect(200);
+    await dataSource.query('UPDATE technician_fee_settings SET fee = fee + 22 WHERE is_active');
+    try {
+      await api().get(quotes + '/' + techQuote.id).auth(customer.accessToken, bearer).expect(200)
+        .expect(({ body }) => expect(body.data.technician).toEqual(techQuote.technician));
+    } finally {
+      await dataSource.query('UPDATE technician_fee_settings SET fee = $1 WHERE is_active', [fee]);
+    }
+    await dataSource.query('ALTER TABLE payments ADD CONSTRAINT checkout_technician_failure CHECK (false) NOT VALID');
+    try {
+      await confirm(techQuote.id, 'CASH', 'checkout-technician').expect(500);
+      expect(await dataSource.query(
+        'SELECT id FROM orders WHERE quote_id = $1', [techQuote.id],
+      )).toEqual([]);
+      expect(await dataSource.query(
+        'SELECT id FROM technician_reservations WHERE starts_at = $1 AND ends_at = $2',
+        [techDates.rentalStart, techDates.rentalEnd],
+      )).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE payments DROP CONSTRAINT checkout_technician_failure');
+    }
     const techOrder = (await confirm(techQuote.id, 'CASH', 'checkout-technician').expect(201)).body.data;
+    await confirm(techQuote.id, 'CASH', 'checkout-technician').expect(201).expect(({ body }) => {
+      expect(body.data).toEqual(techOrder);
+    });
     expect(await dataSource.query('SELECT fee, status FROM technician_reservations WHERE order_id = $1', [techOrder.orderId]))
       .toEqual([{ fee, status: 'PENDING' }]);
     expect(techQuote.technician).toMatchObject({ requested: true, fee });
+    expect(techOrder.payment.amount).toBe(techQuote.totalAmount);
+    expect(await dataSource.query(
+      `SELECT i.platform_commission, i.owner_amount FROM order_items i
+       JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1`, [techOrder.orderId],
+    )).toEqual([{ platform_commission: '15.00', owner_amount: '85.00' }]);
+    const techDetail = '/api/v1/orders/' + techOrder.orderId;
+    await api().get(techDetail).auth(customer.accessToken, bearer).expect(200).expect(({ body }) => {
+      expect(body.data.technicianVisit).toEqual({
+        startsAt: new Date(techDates.rentalStart).toISOString(),
+        endsAt: new Date(techDates.rentalEnd).toISOString(),
+        status: 'PENDING',
+        assignedAt: null,
+      });
+      expect(body.data.technicianFee).toBe(fee);
+    });
+    await api().get(techDetail).auth(outsider.accessToken, bearer).expect(404);
   }, 30000);
 
   it('lists and reads only owned orders, preserving timestamp precision and status history', async () => {
@@ -1585,8 +1638,8 @@ describe('Database-backed authentication (e2e)', () => {
       return request.method + ' ' + path;
     });
     const authCollectionRoutes = registered.filter((signature) =>
-      / \/api\/v1\/(auth\/|account\/|quotes(?:$|\/\{quoteId\}(?:\/confirm)?$)|orders\/\{orderId\}$|health$|admin\/(admins|employees)(\/|$))/.test(signature));
-    expect(authCollectionRoutes).toHaveLength(37);
+      / \/api\/v1\/(auth\/|account\/|quotes(?:$|\/\{quoteId\}(?:\/confirm)?$)|orders\/\{orderId\}$|health$|technician\/orders\/|admin\/(admins|employees)(\/|$)|admin\/orders\/\{orderId\}\/technician-visit)/.test(signature));
+    expect(authCollectionRoutes).toHaveLength(42);
     expect(postmanSignatures.sort()).toEqual(authCollectionRoutes.sort());
     expect(Object.entries(runtime.paths).flatMap(([path, methods]) => Object.keys(methods)
       .map((method) => method.toUpperCase() + ' ' + path)).sort()).toEqual(registered.sort());
@@ -1751,7 +1804,7 @@ describe('Database-backed authentication (e2e)', () => {
   });
 
   async function seedDeliveryTasks(ownerId: string, customerId: string, employeeId: string | null,
-    orderNumber: string, unitCount: number, technicianId: string | null = null) {
+    orderNumber: string, unitCount: number, technicianId: string | null = null, fee = 0, visitStart?: string) {
     return dataSource.transaction(async (manager) => {
       const rows = await manager.query(`
         WITH category AS (
@@ -1772,12 +1825,15 @@ describe('Database-backed authentication (e2e)', () => {
           INSERT INTO delivery_zone_areas (delivery_zone_id, city, area)
           SELECT id, $4, 'Fixture Area' FROM zone
         ), order_row AS (
-          INSERT INTO orders (order_number, user_id, rental_total, insurance_total, delivery_zone_id, delivery_fee, total_amount, technician_requested)
+          INSERT INTO orders (order_number, user_id, rental_total, insurance_total, delivery_zone_id, delivery_fee,
+            total_amount, technician_requested, technician_fee)
           SELECT $4, $2, 100 * $5::int, CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 25 * $5::int ELSE 0 END, id, 0,
-            (CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 125 ELSE 100 END) * $5::int, $6::uuid IS NOT NULL FROM zone RETURNING id
+            (CASE WHEN $4 IN ('PHASE7C-UNRELATED', 'PHASE7B-CASH') THEN 125 ELSE 100 END) * $5::int + $7::numeric,
+            $6::uuid IS NOT NULL, $7::numeric FROM zone RETURNING id
         ), reservation AS (
           INSERT INTO technician_reservations (order_id, starts_at, ends_at, fee)
-          SELECT id, now(), now() + interval '1 hour', 0 FROM order_row WHERE $6 IS NOT NULL
+          SELECT id, COALESCE($8::timestamptz, now()), COALESCE($8::timestamptz, now()) + interval '1 hour', $7
+          FROM order_row WHERE $6 IS NOT NULL
         ), line AS (
           INSERT INTO order_lines (order_id, package_type, rental_start, rental_end, delivery_address_id)
           SELECT order_row.id, 'CUSTOM', now(), now() + interval '1 day', address.id
@@ -1795,7 +1851,7 @@ describe('Database-backed authentication (e2e)', () => {
         SELECT item.id, $3, task.task_type FROM item
         CROSS JOIN (VALUES ('DELIVERY_TO_CLIENT'::task_type), ('RETURN_PICKUP'::task_type)) AS task(task_type)
         RETURNING id
-      `, [ownerId, customerId, employeeId, orderNumber, unitCount, technicianId]) as { id: string }[];
+      `, [ownerId, customerId, employeeId, orderNumber, unitCount, technicianId, fee, visitStart ?? null]) as { id: string }[];
       return rows;
     });
   }
@@ -1900,7 +1956,7 @@ describe('Database-backed authentication (e2e)', () => {
     await api().get(list).auth(winner.token, { type: 'bearer' }).expect(403);
     await api().get(list + '/' + ids[0]).auth(winner.token, { type: 'bearer' }).expect(403);
   }, 30000);
-  it('dispatches and completes Phase 7B CASH delivery atomically and blocks unresolved technician visits', async () => {
+  it('dispatches and completes Phase 7B CASH delivery atomically', async () => {
     const [{ database }] = await dataSource.query<Array<{ database: string }>>('SELECT current_database() AS database');
     if (database !== testDatabase || !/^kanz_auth_e2e_[0-9]+_[0-9]+_test$/.test(database)) throw new Error('Disposable database required');
     const admin = await actor(45, 'ADMIN');
@@ -1910,7 +1966,7 @@ describe('Database-backed authentication (e2e)', () => {
     const add = async (userId: string, employeeCode: string) => (await api().post('/api/v1/admin/employees')
       .auth(admin.accessToken, { type: 'bearer' }).send({ userId, employeeCode }).expect(201)).body.data.id as string;
     const employee = await add(worker.id, 'PHASE7B-WORKER');
-    const different = await add(other.id, 'PHASE7B-OTHER');
+    await add(other.id, 'PHASE7B-OTHER');
     const [{ id: companyLocationId }] = await dataSource.query<Array<{ id: string }>>(
       "INSERT INTO company_locations(name,city,area,street) VALUES ('Warehouse','City','Area','Street') RETURNING id",
     );
@@ -1986,18 +2042,468 @@ describe('Database-backed authentication (e2e)', () => {
     expect(await dataSource.query('SELECT cash_received_confirmed FROM insurance_settlements WHERE order_item_id = $1', [cashItem.itemId]))
       .toEqual([{ cash_received_confirmed: true }]);
     expect(await paymentStatus()).toEqual([{ status: 'PAID' }]);
+  }, 30000);
+
+  async function phase8AuditActor(label: string, role: 'CLIENT' | 'ADMIN' | 'EMPLOYEE', provider = false) {
+    const phone = '+121' + (BigInt('0x' + randomBytes(7).toString('hex')) % 10000000000n).toString().padStart(10, '0');
+    const [{ id }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO users (full_name, phone, password_hash, phone_verified_at, business_name, owner_verified,
+        business_description, business_city)
+      VALUES ($1,$2,'test fixture',now(),$3::text,$4,$3::text,$3::text) RETURNING id
+    `, [label, phone, provider ? 'Audit Provider' : null, provider]);
+    await dataSource.query('INSERT INTO user_roles SELECT $1,id FROM roles WHERE name = $2', [id, role]);
+    let employeeId: string | null = null;
+    if (role === 'EMPLOYEE') {
+      const [employee] = await dataSource.query<Array<{ id: string }>>(
+        'INSERT INTO employees (user_id,employee_code) VALUES ($1,$2) RETURNING id', [id, label],
+      );
+      employeeId = employee.id;
+    }
+    const jwt = new JwtService();
+    const sign = (expiresIn: number) => jwt.sign({ sub: id, roles: [role], permissions: [], employeeId, provider },
+      { secret: process.env.JWT_ACCESS_SECRET, expiresIn });
+    return { id, employeeId, accessToken: sign(900), expired: sign(-60) };
+  }
+
+  const phase8Operations = [
+    { method: 'get', path: '/api/v1/admin/orders/{orderId}/technician-visit', id: 'AdminTechnicianVisitsController_review_v1', role: 'ADMIN' },
+    { method: 'patch', path: '/api/v1/admin/orders/{orderId}/technician-visit/assignment', id: 'AdminTechnicianVisitsController_assign_v1', role: 'ADMIN' },
+    { method: 'post', path: '/api/v1/admin/orders/{orderId}/technician-visit/cash-refund', id: 'AdminTechnicianVisitsController_confirmCashRefund_v1', role: 'ADMIN' },
+    { method: 'get', path: '/api/v1/technician/orders/{orderId}/visit', id: 'TechnicianVisitsController_detail_v1', role: 'TECHNICIAN' },
+    { method: 'post', path: '/api/v1/technician/orders/{orderId}/visit/completion', id: 'TechnicianVisitsController_complete_v1', role: 'TECHNICIAN' },
+  ] as const;
+
+  it('Phase 8 scoped audit verifies the five route contracts, authentication and authorization', async () => {
+    const admin = await phase8AuditActor('Phase8 contract admin', 'ADMIN');
+    const technician = await phase8AuditActor('Phase8 contract technician', 'EMPLOYEE');
+    const unrelated = await phase8AuditActor('Phase8 contract unrelated', 'EMPLOYEE');
+    const employee = await phase8AuditActor('Phase8 contract employee', 'EMPLOYEE');
+    const client = await phase8AuditActor('Phase8 contract customer', 'CLIENT');
+    const provider = await phase8AuditActor('Phase8 contract provider', 'CLIENT', true);
+    const [{ id: technicianId }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO technicians (employee_id,full_name) VALUES ($1,'Contract technician'),($2,'Unrelated technician') RETURNING id
+    `, [technician.employeeId, unrelated.employeeId]);
+    await seedDeliveryTasks(admin.id, client.id, null, 'PHASE8-CONTRACT', 1, technicianId, 17, '2031-02-20T10:00:00Z');
+    await seedDeliveryTasks(admin.id, client.id, null, 'PHASE8-NO-VISIT', 1);
+    const [{ id: orderId }] = await dataSource.query<Array<{ id: string }>>("SELECT id FROM orders WHERE order_number = 'PHASE8-CONTRACT'");
+    const [{ id: noVisit }] = await dataSource.query<Array<{ id: string }>>("SELECT id FROM orders WHERE order_number = 'PHASE8-NO-VISIT'");
+    const [{ id: missing }] = await dataSource.query<Array<{ id: string }>>('SELECT gen_random_uuid() AS id');
+    const runtime = createWorkingSwagger(app);
+    const served = (await api().get('/docs-json').expect(200)).body as OpenAPIObject;
+    await api().get('/docs-yaml').expect(200).expect(({ text }) => {
+      const servedYaml = parse(text) as OpenAPIObject;
+      for (const { path, method } of phase8Operations) expect(servedYaml.paths[path]?.[method]).toEqual(runtime.paths[path]?.[method]);
+    });
+    const frontend = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
+      item: Array<{ name: string; item: Array<{ request: { url: string; method: string; auth: { bearer: Array<{ value: string }> };
+        body?: { raw: string } } }> }>;
+    };
+    const examples = collection.item.find(({ name }) => name === 'Technician visits')?.item ?? [];
+    expect(examples).toHaveLength(5);
+    const router = app.getHttpAdapter().getInstance() as { router: { stack: {
+      route?: { path: string; methods: Record<string, boolean> };
+    }[] } };
+    const validator = addFormats(new Ajv2020({ strict: false }));
+    const checkoutBodies = [{}, { technicianId }, { cashDisbursed: true }, {}, { outcome: 'COMPLETED' }];
+    const headers = { type: 'bearer' as const };
+    const send = (index: number, id: string, token?: string, body: object | string = checkoutBodies[index]) => {
+      const { method, path } = phase8Operations[index];
+      const response = api()[method](path.replace('{orderId}', id));
+      if (token) response.auth(token, headers);
+      if (method !== 'get') response.type('json').send(body);
+      return response;
+    };
+    const check = (index: number, status: number, code?: string, message?: string) =>
+      ({ body }: { body: unknown }) => {
+        const { method, path } = phase8Operations[index];
+        const response = runtime.paths[path][method]?.responses[status];
+        if (!response || '$ref' in response) throw new Error('Missing documented response ' + status);
+        const schema = response.content?.['application/json']?.schema;
+        expect(schema).toBeDefined();
+        const valid = validator.compile({ ...schema, components: runtime.components });
+        if (!valid(body)) throw new Error(validator.errorsText(valid.errors));
+        if (code) expect(body).toMatchObject({ error: { code, ...(message ? { message } : {}) } });
+      };
+
+    for (const [index, { method, path, id, role }] of phase8Operations.entries()) {
+      const operation = runtime.paths[path]?.[method];
+      expect(operation).toMatchObject({ operationId: id, security: [{ bearer: [] }] });
+      expect(frontend.paths[path]?.[method]).toEqual(operation);
+      expect(served.paths[path]?.[method]).toEqual(operation);
+      const registered = router.router.stack.find(({ route }) => route?.path === path.replace('{orderId}', ':orderId'));
+      expect(registered?.route?.methods[method]).toBe(true);
+      const example = examples.find(({ request }) => request.method === method.toUpperCase()
+        && request.url.replace('{{baseUrl}}', '').replace('{{checkoutOrderId}}', '{orderId}') === path);
+      expect(example?.request.auth.bearer[0].value).toBe(role === 'ADMIN' ? '{{adminAccessToken}}' : '{{accessToken}}');
+      if (method !== 'get') {
+        const requestBody = operation?.requestBody;
+        if (!requestBody || '$ref' in requestBody) throw new Error('Missing documented request body');
+        const body = JSON.parse(example!.request.body!.raw.replace('{{technicianId}}', technicianId));
+        expect(validator.validate(requestBody.content['application/json'].schema!, body)).toBe(true);
+      }
+
+      const authorized = role === 'ADMIN' ? admin : technician;
+      for (const token of [undefined, 'not-a-jwt', authorized.expired]) {
+        await send(index, orderId, token).expect(401).expect(check(index, 401, 'UNAUTHORIZED'));
+      }
+      for (const actor of [client, provider, ...(role === 'ADMIN' ? [employee, unrelated, technician] : [admin])]) {
+        await send(index, orderId, actor.accessToken).expect(403).expect(check(index, 403, 'FORBIDDEN'));
+      }
+      for (const order of [missing, noVisit]) {
+        await send(index, order, authorized.accessToken).expect(404)
+          .expect(check(index, 404, 'NOT_FOUND', 'TECHNICIAN_VISIT_NOT_FOUND'));
+      }
+      await send(index, 'invalid', authorized.accessToken).expect(400).expect(check(index, 400, 'BAD_REQUEST'));
+    }
+
+    await send(0, orderId, admin.accessToken).expect(200).expect(check(0, 200)).expect(({ body }) => {
+      expect(body.data).toMatchObject({ status: 'PENDING', technicianId: null, assignedAt: null, fee: '17.00',
+        startsAt: '2031-02-20T10:00:00.000Z', endsAt: '2031-02-20T11:00:00.000Z',
+        evidence: null, feeDecision: null, refund: null, history: [] });
+    });
+    for (const [index, token] of [[1, admin.accessToken], [2, admin.accessToken], [4, technician.accessToken]] as const) {
+      await send(index, orderId, token, '{').expect(400).expect(check(index, 400, 'BAD_REQUEST'));
+      await send(index, orderId, token, {}).expect(400).expect(check(index, 400, 'VALIDATION_ERROR'));
+      await send(index, orderId, token, { ...checkoutBodies[index], unexpected: true }).expect(400)
+        .expect(check(index, 400, 'VALIDATION_ERROR'));
+    }
+    await send(1, orderId, admin.accessToken, { technicianId: 'invalid' }).expect(400).expect(check(1, 400, 'VALIDATION_ERROR'));
+    await send(1, orderId, admin.accessToken, { technicianId: missing }).expect(409)
+      .expect(check(1, 409, 'CONFLICT', 'TECHNICIAN_NOT_ELIGIBLE'));
+    await send(2, orderId, admin.accessToken).expect(409).expect(check(2, 409, 'CONFLICT', 'FAILED_TECHNICIAN_VISIT_REQUIRED'));
+    for (const cashDisbursed of [false, 'true', null]) {
+      await send(2, orderId, admin.accessToken, { cashDisbursed }).expect(400).expect(check(2, 400, 'VALIDATION_ERROR'));
+    }
+    for (const field of ['actorUserId', 'orderId', 'reservationId', 'technicianId', 'submittedAt']) {
+      await send(4, orderId, technician.accessToken, { outcome: 'COMPLETED', [field]: missing }).expect(400)
+        .expect(check(4, 400, 'VALIDATION_ERROR'));
+    }
+    const assigned = await send(1, orderId, admin.accessToken).expect(200).expect(check(1, 200));
+    await send(1, orderId, admin.accessToken).expect(200).expect(({ body }) => expect(body).toEqual(assigned.body));
+    for (const token of [employee.accessToken, unrelated.accessToken]) {
+      await send(3, orderId, token).expect(404).expect(check(3, 404, 'NOT_FOUND', 'TECHNICIAN_VISIT_NOT_FOUND'));
+      await send(4, orderId, token).expect(404).expect(check(4, 404, 'NOT_FOUND', 'TECHNICIAN_VISIT_NOT_FOUND'));
+    }
+    await dataSource.query('UPDATE technicians SET is_active = false WHERE id = $1', [technicianId]);
+    await send(3, orderId, technician.accessToken).expect(404).expect(check(3, 404, 'NOT_FOUND', 'TECHNICIAN_VISIT_NOT_FOUND'));
+    await send(4, orderId, technician.accessToken).expect(404).expect(check(4, 404, 'NOT_FOUND', 'TECHNICIAN_VISIT_NOT_FOUND'));
+    await dataSource.query('UPDATE technicians SET is_active = true WHERE id = $1', [technicianId]);
+    await send(3, orderId, technician.accessToken).expect(200).expect(check(3, 200));
+    await send(4, orderId, technician.accessToken).expect(200).expect(check(4, 200));
+    await send(4, orderId, technician.accessToken, { outcome: 'UNABLE_TO_COMPLETE' }).expect(409)
+      .expect(check(4, 409, 'CONFLICT', 'TECHNICIAN_OUTCOME_ALREADY_RECORDED'));
+    expect(await dataSource.query('SELECT count(*)::int AS count FROM technician_assignment_history WHERE reservation_id IN (SELECT id FROM technician_reservations WHERE order_id = $1)',
+      [orderId])).toEqual([{ count: 1 }]);
+  }, 30000);
+
+  it('Phase 8 scoped audit verifies visit business rules and PostgreSQL state', async () => {
+    const admin = await phase8AuditActor('Phase8 business admin', 'ADMIN');
+    const worker = await phase8AuditActor('Phase8 business worker', 'EMPLOYEE');
+    const other = await phase8AuditActor('Phase8 business technician', 'EMPLOYEE');
+    const customer = await phase8AuditActor('Phase8 business customer', 'CLIENT');
+    const employee = worker.employeeId!;
+    const different = other.employeeId!;
+    const [{ id: companyLocationId }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO company_locations(name,city,area,street) VALUES ('Warehouse','City','Area','Street') RETURNING id",
+    );
+    // Delivery and payment calls are controls or prerequisites for the scoped visit operations.
+    const assign = (id: string, target: string) => api().patch('/api/v1/admin/orders/' + id + '/delivery-assignment')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ employeeId: target });
+    const delivery = (id: string, action: string, body: object) =>
+      api().patch('/api/v1/delivery/orders/' + id + '/' + action).auth(worker.accessToken, { type: 'bearer' }).send(body);
+    const cash = { cashPaymentReceived: true, amount: '250.00', currency: 'SYP' };
     const [{ id: technician }] = await dataSource.query<Array<{ id: string }>>(
       "INSERT INTO technicians(employee_id,full_name) VALUES ($1,'Fixture technician') RETURNING id", [employee],
     );
     await seedDeliveryTasks(admin.id, customer.id, null, 'PHASE7B-TECH', 2, technician);
     const [{ id: techOrder }] = await dataSource.query<Array<{ id: string }>>("SELECT id FROM orders WHERE order_number = 'PHASE7B-TECH'");
-    await assign(techOrder, different).expect(409);
     await assign(techOrder, employee).expect(200);
+    const techPath = '/api/v1/technician/orders/' + techOrder + '/visit';
+    const adminTechPath = '/api/v1/admin/orders/' + techOrder + '/technician-visit';
+    const assignTech = (id: string, token = admin.accessToken) => api().patch(adminTechPath + '/assignment')
+      .auth(token, { type: 'bearer' }).send({ technicianId: id });
+    const completeVisit = (token: string, body: object) => api().post(techPath + '/completion')
+      .auth(token, { type: 'bearer' }).send(body);
     expect(await dataSource.query('SELECT technician_id, assigned_by, status FROM technician_reservations WHERE order_id = $1',
-      [techOrder])).toEqual([{ technician_id: technician, assigned_by: admin.id, status: 'PENDING' }]);
-    await delivery(techOrder, 'dispatch', { companyLocationId }).expect(409);
+      [techOrder])).toEqual([{ technician_id: null, assigned_by: null, status: 'PENDING' }]);
+    const blocked = () => delivery(techOrder, 'dispatch', { companyLocationId }).expect(409)
+      .expect(({ body }) => expect(body.error.message).toBe('TECHNICIAN_COMPLETION_UNAVAILABLE'));
+    await blocked();
     await dataSource.query("UPDATE technician_reservations SET status = 'COMPLETED' WHERE order_id = $1", [techOrder]);
-    await delivery(techOrder, 'dispatch', { companyLocationId }).expect(409);
+    await blocked();
+    await dataSource.query("UPDATE technician_reservations SET status = 'PENDING' WHERE order_id = $1", [techOrder]);
+    const [{ id: otherTechnician }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO technicians(employee_id,full_name) VALUES ($1,'Independent technician') RETURNING id", [different],
+    );
+    await assignTech(technician, customer.accessToken).expect(403);
+    await assignTech(technician).expect(200);
+    const frozenTerms = await dataSource.query('SELECT starts_at, ends_at, fee FROM technician_reservations WHERE order_id = $1', [techOrder]);
+    await assignTech(otherTechnician).expect(200);
+    expect(await dataSource.query('SELECT starts_at, ends_at, fee FROM technician_reservations WHERE order_id = $1',
+      [techOrder])).toEqual(frozenTerms);
+    expect(await dataSource.query(`
+      SELECT DISTINCT t.assigned_employee_id FROM order_tasks t JOIN order_items i ON i.id = t.order_item_id
+      JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1 AND t.task_type = 'DELIVERY_TO_CLIENT'
+    `, [techOrder])).toEqual([{ assigned_employee_id: employee }]);
+    await expect(dataSource.query(`
+      UPDATE technician_assignment_history SET assigned_at = now()
+      WHERE reservation_id IN (SELECT id FROM technician_reservations WHERE order_id = $1)
+    `, [techOrder])).rejects.toThrow('append-only');
+    await api().get(adminTechPath).auth(admin.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data.history).toMatchObject([
+        { technicianId: technician, previousTechnicianId: null, assignedBy: admin.id },
+        { technicianId: otherTechnician, previousTechnicianId: technician, assignedBy: admin.id },
+      ]));
+    await api().get(techPath).auth(worker.accessToken, { type: 'bearer' }).expect(404);
+    await api().get(techPath).auth(other.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data).toMatchObject({ status: 'CONFIRMED', address: { city: 'PHASE7B-TECH' } }));
+    await completeVisit(worker.accessToken, { outcome: 'COMPLETED' }).expect(404);
+    await completeVisit(other.accessToken, { outcome: 'COMPLETED', submittedAt: '2020-01-01' }).expect(400);
+    await completeVisit(other.accessToken, { outcome: 'OTHER' }).expect(400);
+    await dataSource.query(`UPDATE units SET shipment_status = 'RECEIVED', company_received_at = now(), company_received_by = $1
+      WHERE id IN (SELECT i.unit_id FROM order_items i JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $2)`,
+    [admin.id, techOrder]);
+    await dataSource.query(`INSERT INTO payments(order_id,user_id,amount,payment_method)
+      SELECT id,user_id,total_amount,'CASH' FROM orders WHERE id = $1`, [techOrder]);
+    const [submitted, replay, concurrentDispatch] = await Promise.all([
+      completeVisit(other.accessToken, { outcome: 'COMPLETED' }).expect(200),
+      completeVisit(other.accessToken, { outcome: 'COMPLETED' }).expect(200),
+      delivery(techOrder, 'dispatch', { companyLocationId }),
+    ]);
+    expect(submitted.body).toEqual(replay.body);
+    expect(new Date(submitted.body.data.submittedAt).getTime()).toBeGreaterThan(Date.now() - 15000);
+    await expect(dataSource.query("UPDATE technician_visit_evidence SET outcome = 'UNABLE_TO_COMPLETE' WHERE order_id = $1",
+      [techOrder])).rejects.toThrow('append-only');
+    await assignTech(technician).expect(409);
+    if (concurrentDispatch.status !== 200) {
+      expect(concurrentDispatch.status).toBe(409);
+      expect(concurrentDispatch.body.error.message).toBe('TECHNICIAN_COMPLETION_UNAVAILABLE');
+      await delivery(techOrder, 'dispatch', { companyLocationId }).expect(200);
+    }
+    await delivery(techOrder, 'handover', { ...cash, amount: '200.00' }).expect(200);
+    expect(await dataSource.query('SELECT reservation_id FROM technician_fee_refunds WHERE order_id = $1', [techOrder])).toEqual([]);
+
+    const makeVisit = async (label: string, method: 'CASH' | 'ONLINE_MOCK', start = '2031-02-20T10:00:00Z') => {
+      await seedDeliveryTasks(admin.id, customer.id, null, label, 1, technician, 17, start);
+      const [{ id, order_id: orderId }] = await dataSource.query<Array<{ id: string; order_id: string }>>(`
+        INSERT INTO payments(order_id,user_id,amount,payment_method)
+        SELECT id,user_id,total_amount,$2 FROM orders WHERE order_number = $1 RETURNING id, order_id
+      `, [label, method]);
+      return { paymentId: id, orderId };
+    };
+    const adminVisit = (id: string) => '/api/v1/admin/orders/' + id + '/technician-visit';
+    const setTech = (id: string, target: string) => api().patch(adminVisit(id) + '/assignment')
+      .auth(admin.accessToken, { type: 'bearer' }).send({ technicianId: target });
+    const submit = (id: string, token: string, outcome: string) => api().post('/api/v1/technician/orders/' + id + '/visit/completion')
+      .auth(token, { type: 'bearer' }).send({ outcome });
+    const pay = (paymentId: string) => api().post('/api/v1/payments/' + paymentId + '/online-mock/confirm')
+      .auth(customer.accessToken, { type: 'bearer' }).set('Idempotency-Key', 'phase8-' + paymentId);
+    const cashRefund = (id: string, token = admin.accessToken, cashDisbursed = true) => api().post(adminVisit(id) + '/cash-refund')
+      .auth(token, { type: 'bearer' }).send({ cashDisbursed });
+    const [onlineA, onlineB, adjacent] = await Promise.all([
+      makeVisit('PHASE8-ONLINE-A', 'ONLINE_MOCK'), makeVisit('PHASE8-ONLINE-B', 'ONLINE_MOCK'),
+      makeVisit('PHASE8-ADJACENT', 'CASH', '2031-02-20T11:00:00Z'),
+    ]);
+    const [{ id: unlinked }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO technicians(full_name) VALUES ('Unlinked technician') RETURNING id",
+    );
+    await setTech(onlineA.orderId, unlinked).expect(409);
+    const inactiveEmployee = await phase8AuditActor('Phase8 inactive employee', 'EMPLOYEE');
+    const [{ id: linkedInactive }] = await dataSource.query<Array<{ id: string }>>(
+      "INSERT INTO technicians(employee_id,full_name) VALUES ($1,'Technician with inactive employee') RETURNING id",
+      [inactiveEmployee.employeeId],
+    );
+    await dataSource.query('UPDATE employees SET is_active = false WHERE id = $1', [inactiveEmployee.employeeId]);
+    await setTech(onlineA.orderId, linkedInactive).expect(409)
+      .expect(({ body }) => expect(body.error.message).toBe('TECHNICIAN_NOT_ELIGIBLE'));
+    await dataSource.query('UPDATE technicians SET is_active = false WHERE id = $1', [technician]);
+    await setTech(onlineA.orderId, technician).expect(409);
+    await dataSource.query('UPDATE technicians SET is_active = true WHERE id = $1', [technician]);
+    const overlap = await Promise.all([setTech(onlineA.orderId, technician), setTech(onlineB.orderId, technician)]);
+    expect(overlap.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(overlap.find(({ status }) => status === 409)?.body.error.message).toBe('TECHNICIAN_WINDOW_CONFLICT');
+    const [winner, loser] = overlap[0].status === 200 ? [onlineA, onlineB] : [onlineB, onlineA];
+    await setTech(adjacent.orderId, technician).expect(200);
+    const competingOutcome = await Promise.all([
+      setTech(adjacent.orderId, otherTechnician), submit(adjacent.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE'),
+    ]);
+    expect(competingOutcome.map(({ status }) => status)).toEqual(
+      competingOutcome[0].status === 200 ? [200, 404] : [409, 200],
+    );
+    if (competingOutcome[0].status === 200) {
+      await submit(adjacent.orderId, other.accessToken, 'UNABLE_TO_COMPLETE').expect(200);
+    }
+    const pendingTech = competingOutcome[0].status === 200 ? otherTechnician : technician;
+    const pendingActor = competingOutcome[0].status === 200 ? other : worker;
+    const [retryWaiver, concurrentWaiver] = await Promise.all([
+      submit(adjacent.orderId, pendingActor.accessToken, 'UNABLE_TO_COMPLETE').expect(200),
+      submit(adjacent.orderId, pendingActor.accessToken, 'UNABLE_TO_COMPLETE').expect(200),
+    ]);
+    expect(concurrentWaiver.body).toEqual(retryWaiver.body);
+    expect(retryWaiver.body.data.feeDecision).toMatchObject({ disposition: 'NO_REFUND_DUE', amount: '17.00' });
+    await api().get('/api/v1/orders/' + adjacent.orderId).auth(customer.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data).toMatchObject({
+        technicianVisit: { status: 'CANCELLED' },
+        payment: { status: 'PENDING', amount: '117.00', amountDue: '100.00', paidAt: null },
+      }));
+    expect(await dataSource.query(`
+      SELECT f.disposition, f.amount, f.actor_user_id, f.payment_id
+      FROM technician_failed_fee_decisions f WHERE f.order_id = $1
+    `, [adjacent.orderId])).toEqual([{ disposition: 'NO_REFUND_DUE', amount: '17.00',
+      actor_user_id: pendingActor.id, payment_id: adjacent.paymentId }]);
+    await expect(dataSource.query("UPDATE technician_failed_fee_decisions SET amount = 0 WHERE order_id = $1",
+      [adjacent.orderId])).rejects.toThrow('append-only');
+    await expect(dataSource.query("UPDATE technician_reservations SET status = 'CONFIRMED' WHERE order_id = $1",
+      [adjacent.orderId])).rejects.toThrow('cannot be reopened');
+    await setTech(adjacent.orderId, pendingTech).expect(409);
+    await cashRefund(adjacent.orderId, worker.accessToken).expect(403);
+    await cashRefund(adjacent.orderId, admin.accessToken, false).expect(400);
+    await cashRefund(adjacent.orderId).expect(409)
+      .expect(({ body }) => expect(body.error.message).toBe('NO_REFUND_DUE'));
+    const { taskIds: waivedTasks } = (await assign(adjacent.orderId, employee).expect(200)).body.data as { taskIds: string[] };
+    for (const action of ['dispatch', 'handover']) {
+      await delivery(adjacent.orderId, action, action === 'dispatch' ? { companyLocationId } : cash).expect(409)
+        .expect(({ body }) => expect(body.error.message).toBe('TECHNICIAN_COMPLETION_UNAVAILABLE'));
+    }
+    await expect(dataSource.query(`
+      INSERT INTO cash_remittances (payment_id, employee_id, order_task_id, amount, received_at)
+      VALUES ($1,$2,$3,117,clock_timestamp())
+    `, [adjacent.paymentId, employee, waivedTasks[0]])).rejects.toThrow('waived technician fee');
+    await expect(dataSource.query("UPDATE payments SET status = 'PAID', paid_at = now() WHERE id = $1",
+      [adjacent.paymentId])).rejects.toThrow('waived technician fee');
+    expect(await dataSource.query('SELECT reservation_id FROM technician_fee_refunds WHERE order_id = $1',
+      [adjacent.orderId])).toEqual([]);
+    const releasedCash = await makeVisit('PHASE8-RELEASED-CASH', 'CASH', '2031-02-20T11:00:00Z');
+    await setTech(releasedCash.orderId, pendingTech).expect(200);
+
+    await pay(winner.paymentId).expect(200);
+    await assign(winner.orderId, employee).expect(200);
+    await dataSource.query('ALTER TABLE technician_fee_refunds ADD CONSTRAINT phase8_refund_failure CHECK (false) NOT VALID');
+    try {
+      await submit(winner.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(500);
+      expect(await dataSource.query('SELECT order_id FROM technician_visit_evidence WHERE order_id = $1',
+        [winner.orderId])).toEqual([]);
+      expect(await dataSource.query('SELECT status FROM technician_reservations WHERE order_id = $1',
+        [winner.orderId])).toEqual([{ status: 'CONFIRMED' }]);
+      await setTech(loser.orderId, technician).expect(409);
+    } finally {
+      await dataSource.query('ALTER TABLE technician_fee_refunds DROP CONSTRAINT phase8_refund_failure');
+    }
+    const failed = await Promise.all([
+      submit(winner.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(200),
+      submit(winner.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(200),
+    ]);
+    expect(failed[0].body).toEqual(failed[1].body);
+    expect(failed[0].body.data.feeDecision).toMatchObject({ disposition: 'ONLINE_MOCK_REFUNDED', amount: '17.00' });
+    expect(await dataSource.query('SELECT status FROM technician_reservations WHERE order_id = $1',
+      [winner.orderId])).toEqual([{ status: 'CANCELLED' }]);
+    await submit(winner.orderId, worker.accessToken, 'COMPLETED').expect(409);
+    await setTech(winner.orderId, otherTechnician).expect(409);
+    for (const action of ['dispatch', 'handover']) {
+      await delivery(winner.orderId, action, action === 'dispatch' ? { companyLocationId } : {}).expect(409)
+        .expect(({ body }) => expect(body.error.message).toBe('TECHNICIAN_COMPLETION_UNAVAILABLE'));
+    }
+    const assertRefund = async (order: typeof winner) => {
+      expect(await dataSource.query(`
+        SELECT r.amount, r.method, r.payment_id, r.refund_reference, p.status, p.amount AS original_amount
+        FROM technician_fee_refunds r JOIN payments p ON p.id = r.payment_id WHERE r.order_id = $1
+      `, [order.orderId])).toEqual([{ amount: '17.00', method: 'ONLINE_MOCK', payment_id: order.paymentId,
+        refund_reference: expect.stringMatching(/^MOCK-REFUND-/), status: 'PAID', original_amount: '117.00' }]);
+    };
+    await assertRefund(winner);
+    await cashRefund(winner.orderId).expect(409)
+      .expect(({ body }) => expect(body.error).toMatchObject({ code: 'CONFLICT', message: 'CASH_REFUND_NOT_APPLICABLE' }));
+    await setTech(loser.orderId, technician).expect(200);
+    const pendingFailure = await submit(loser.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(200);
+    expect(pendingFailure.body.data.feeDecision).toMatchObject({ disposition: 'ONLINE_MOCK_REFUND_PENDING', amount: '17.00' });
+    expect(await dataSource.query('SELECT status FROM technician_reservations WHERE order_id = $1',
+      [loser.orderId])).toEqual([{ status: 'CANCELLED' }]);
+    const releasedMock = await makeVisit('PHASE8-RELEASED-MOCK', 'CASH');
+    await setTech(releasedMock.orderId, technician).expect(200);
+    await cashRefund(loser.orderId).expect(409)
+      .expect(({ body }) => expect(body.error).toMatchObject({ code: 'CONFLICT', message: 'ORIGINAL_PAID_PAYMENT_REQUIRED' }));
+    expect(await dataSource.query('SELECT reservation_id FROM technician_fee_refunds WHERE order_id = $1',
+      [loser.orderId])).toEqual([]);
+    await dataSource.query('ALTER TABLE technician_fee_refunds ADD CONSTRAINT phase8_pending_mock_failure CHECK (false) NOT VALID');
+    try {
+      await pay(loser.paymentId).expect(500);
+      expect(await dataSource.query('SELECT status, paid_at FROM payments WHERE id = $1',
+        [loser.paymentId])).toEqual([{ status: 'PENDING', paid_at: null }]);
+      expect(await dataSource.query('SELECT amount FROM ledger_entries WHERE payment_id = $1',
+        [loser.paymentId])).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE technician_fee_refunds DROP CONSTRAINT phase8_pending_mock_failure');
+    }
+    await pay(loser.paymentId).expect(200);
+    await pay(loser.paymentId).expect(200);
+    await assertRefund(loser);
+    await submit(loser.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(200)
+      .expect(({ body }) => expect(body).toEqual(pendingFailure.body));
+    await api().get(adminVisit(loser.orderId)).auth(admin.accessToken, { type: 'bearer' }).expect(200)
+      .expect(({ body }) => expect(body.data).toMatchObject({
+        status: 'CANCELLED', evidence: { outcome: 'UNABLE_TO_COMPLETE' },
+        feeDecision: { disposition: 'ONLINE_MOCK_REFUND_PENDING' }, refund: { amount: '17.00', method: 'ONLINE_MOCK' },
+      }));
+
+    // Import prior collection evidence for the cash refund test. A failed new
+    // technician order cannot collect cash through the normal handover route.
+    const collected = await makeVisit('PHASE8-COLLECTED-CASH', 'CASH', '2031-02-20T13:00:00Z');
+    const { taskIds } = (await assign(collected.orderId, employee).expect(200)).body.data as { taskIds: string[] };
+    await dataSource.transaction(async (manager) => {
+      await manager.query(`
+        INSERT INTO cash_remittances (payment_id, employee_id, order_task_id, amount, received_at)
+        VALUES ($1,$2,$3,117,clock_timestamp())
+      `, [collected.paymentId, employee, taskIds[0]]);
+      await manager.query(`
+        INSERT INTO ledger_entries (order_id, payment_id, entry_type, amount, created_by)
+        VALUES ($1,$2,'CHECKOUT_PAYMENT_COLLECTED',117,$3)
+      `, [collected.orderId, collected.paymentId, worker.id]);
+      await manager.query("UPDATE payments SET status = 'PAID', paid_at = now() WHERE id = $1", [collected.paymentId]);
+    });
+    await setTech(collected.orderId, technician).expect(200);
+    await submit(collected.orderId, worker.accessToken, 'UNABLE_TO_COMPLETE').expect(200)
+      .expect(({ body }) => expect(body.data.feeDecision).toMatchObject({ disposition: 'CASH_REFUND_PENDING', amount: '17.00' }));
+    const releasedCollected = await makeVisit('PHASE8-RELEASED-COLLECTED', 'CASH', '2031-02-20T13:00:00Z');
+    await setTech(releasedCollected.orderId, technician).expect(200);
+    const collectionRows = () => dataSource.query(`
+      SELECT p.status, p.amount, p.paid_at, r.amount AS remitted_amount, o.rental_total, o.insurance_total,
+        o.delivery_fee, o.technician_fee, o.status AS order_status
+      FROM payments p JOIN cash_remittances r ON r.payment_id = p.id JOIN orders o ON o.id = p.order_id
+      WHERE p.id = $1
+    `, [collected.paymentId]);
+    const originalCollection = await collectionRows();
+    const [cashFirst, cashReplay] = await Promise.all([
+      cashRefund(collected.orderId).expect(200), cashRefund(collected.orderId).expect(200),
+    ]);
+    expect(cashFirst.body).toEqual(cashReplay.body);
+    expect(cashFirst.body.data).toMatchObject({ amount: '17.00', method: 'CASH', refundReference: null });
+    const cashResponse = createWorkingSwagger(app).paths[phase8Operations[2].path].post!.responses['200'];
+    if (!cashResponse || '$ref' in cashResponse) throw new Error('Expected inline CASH refund schema');
+    const cashValidator = addFormats(new Ajv2020({ strict: false }));
+    expect(cashValidator.validate(cashResponse.content!['application/json'].schema!, cashFirst.body)).toBe(true);
+    expect(await collectionRows()).toEqual(originalCollection);
+    expect(await dataSource.query(`
+      SELECT actor_user_id, amount, payment_id FROM technician_fee_refunds WHERE order_id = $1
+    `, [collected.orderId])).toEqual([{ actor_user_id: admin.id, amount: '17.00', payment_id: collected.paymentId }]);
+
+    const sameWindow = '2031-02-20T14:00:00Z';
+    const [alreadyCompleted, cancelled, available] = await Promise.all([
+      makeVisit('PHASE8-COMPLETED', 'CASH', sameWindow), makeVisit('PHASE8-CANCELLED', 'CASH', sameWindow),
+      makeVisit('PHASE8-AVAILABLE', 'CASH', sameWindow),
+    ]);
+    await setTech(alreadyCompleted.orderId, technician).expect(200);
+    await submit(alreadyCompleted.orderId, worker.accessToken, 'COMPLETED').expect(200);
+    await setTech(cancelled.orderId, technician).expect(200);
+    await dataSource.query("UPDATE technician_reservations SET status = 'CANCELLED' WHERE order_id = $1", [cancelled.orderId]);
+    await setTech(available.orderId, technician).expect(200);
+    const rollback = dataSource.createQueryRunner();
+    try {
+      await expect(new FailedTechnicianVisits1930000000000().down(rollback)).rejects.toThrow('while fee decisions exist');
+      await expect(new TechnicianVisits1920000000000().down(rollback)).rejects.toThrow('while assignment, evidence or refund history exists');
+    } finally {
+      await rollback.release();
+    }
   }, 30000);
   it('verifies Phase 7C custody and Phase 7D inspections, Phase 7E settlement and Phase 7F return with authorization and rollback', async () => {
     const [{ database }] = await dataSource.query<Array<{ database: string }>>('SELECT current_database() AS database');

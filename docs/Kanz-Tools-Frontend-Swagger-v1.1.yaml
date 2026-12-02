@@ -1,5 +1,670 @@
 openapi: 3.1.0
 paths:
+  /api/v1/admin/orders/{orderId}/technician-visit:
+    get:
+      operationId: AdminTechnicianVisitsController_review_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      startsAt:
+                        type: string
+                        format: date-time
+                      endsAt:
+                        type: string
+                        format: date-time
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - CONFIRMED
+                          - COMPLETED
+                          - CANCELLED
+                      id:
+                        type: string
+                        format: uuid
+                      technicianId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      assignedBy:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      assignedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      fee:
+                        type: string
+                      history:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            previousTechnicianId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            technicianId:
+                              type: string
+                              format: uuid
+                            assignedBy:
+                              type: string
+                              format: uuid
+                            assignedAt:
+                              type: string
+                              format: date-time
+                          required:
+                            - previousTechnicianId
+                            - technicianId
+                            - assignedBy
+                            - assignedAt
+                          additionalProperties: false
+                      evidence:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          outcome:
+                            type: string
+                            enum:
+                              - COMPLETED
+                              - UNABLE_TO_COMPLETE
+                          submittedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - outcome
+                          - submittedAt
+                        additionalProperties: false
+                      refund:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          amount:
+                            type: string
+                          method:
+                            type: string
+                            enum:
+                              - CASH
+                              - ONLINE_MOCK
+                          refundReference:
+                            type:
+                              - string
+                              - "null"
+                          refundedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - amount
+                          - method
+                          - refundReference
+                          - refundedAt
+                        additionalProperties: false
+                      feeDecision:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          disposition:
+                            type: string
+                            enum:
+                              - NO_REFUND_DUE
+                              - CASH_REFUND_PENDING
+                              - ONLINE_MOCK_REFUND_PENDING
+                              - ONLINE_MOCK_REFUNDED
+                          amount:
+                            type: string
+                          decidedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - disposition
+                          - amount
+                          - decidedAt
+                        additionalProperties: false
+                    required:
+                      - orderId
+                      - startsAt
+                      - endsAt
+                      - status
+                      - id
+                      - technicianId
+                      - assignedBy
+                      - assignedAt
+                      - fee
+                      - history
+                      - evidence
+                      - refund
+                      - feeDecision
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid UUID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Visit missing or outside caller scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Review a technician reservation, assignments, evidence and refund
+      tags:
+        - Admin / Technician visits
+  /api/v1/admin/orders/{orderId}/technician-visit/assignment:
+    patch:
+      operationId: AdminTechnicianVisitsController_assign_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                technicianId:
+                  type: string
+                  format: uuid
+              required:
+                - technicianId
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      technicianId:
+                        type: string
+                        format: uuid
+                      assignedAt:
+                        type: string
+                        format: date-time
+                      status:
+                        type: string
+                        enum:
+                          - CONFIRMED
+                    required:
+                      - orderId
+                      - technicianId
+                      - assignedAt
+                      - status
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid UUID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Visit missing or outside caller scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: TECHNICIAN_VISIT_NOT_ASSIGNABLE, TECHNICIAN_NOT_ELIGIBLE or TECHNICIAN_WINDOW_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Assign or reassign a technician independently of delivery
+      tags:
+        - Admin / Technician visits
+  /api/v1/admin/orders/{orderId}/technician-visit/cash-refund:
+    post:
+      operationId: AdminTechnicianVisitsController_confirmCashRefund_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cashDisbursed:
+                  type: boolean
+                  enum:
+                    - true
+              required:
+                - cashDisbursed
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      amount:
+                        type: string
+                      method:
+                        type: string
+                        enum:
+                          - CASH
+                          - ONLINE_MOCK
+                      refundReference:
+                        type:
+                          - string
+                          - "null"
+                      refundedAt:
+                        type: string
+                        format: date-time
+                    required:
+                      - amount
+                      - method
+                      - refundReference
+                      - refundedAt
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid UUID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Visit missing or outside caller scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: FAILED_TECHNICIAN_VISIT_REQUIRED, NO_REFUND_DUE, ORIGINAL_PAID_PAYMENT_REQUIRED, ORIGINAL_CASH_COLLECTION_REQUIRED or CASH_REFUND_NOT_APPLICABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Confirm actual full cash disbursement for a failed visit
+      tags:
+        - Admin / Technician visits
+  /api/v1/technician/orders/{orderId}/visit:
+    get:
+      operationId: TechnicianVisitsController_detail_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      orderId:
+                        type: string
+                        format: uuid
+                      startsAt:
+                        type: string
+                        format: date-time
+                      endsAt:
+                        type: string
+                        format: date-time
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - CONFIRMED
+                          - COMPLETED
+                          - CANCELLED
+                      outcome:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - COMPLETED
+                          - UNABLE_TO_COMPLETE
+                          - null
+                      submittedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      address:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          label:
+                            type:
+                              - string
+                              - "null"
+                          recipientName:
+                            type:
+                              - string
+                              - "null"
+                          recipientPhone:
+                            type:
+                              - string
+                              - "null"
+                          country:
+                            type:
+                              - string
+                              - "null"
+                          city:
+                            type:
+                              - string
+                              - "null"
+                          area:
+                            type:
+                              - string
+                              - "null"
+                          street:
+                            type:
+                              - string
+                              - "null"
+                          building:
+                            type:
+                              - string
+                              - "null"
+                          floor:
+                            type:
+                              - string
+                              - "null"
+                          apartment:
+                            type:
+                              - string
+                              - "null"
+                          latitude:
+                            type:
+                              - string
+                              - "null"
+                          longitude:
+                            type:
+                              - string
+                              - "null"
+                          additionalDirections:
+                            type:
+                              - string
+                              - "null"
+                        additionalProperties: false
+                    required:
+                      - orderId
+                      - startsAt
+                      - endsAt
+                      - status
+                      - outcome
+                      - submittedAt
+                      - address
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid UUID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Visit missing or outside caller scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read a visit assigned to the caller’s active technician profile
+      tags:
+        - Technician visits
+  /api/v1/technician/orders/{orderId}/visit/completion:
+    post:
+      operationId: TechnicianVisitsController_complete_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                    - COMPLETED
+                    - UNABLE_TO_COMPLETE
+              required:
+                - outcome
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      outcome:
+                        type: string
+                        enum:
+                          - COMPLETED
+                          - UNABLE_TO_COMPLETE
+                      submittedAt:
+                        type: string
+                        format: date-time
+                      feeDecision:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          disposition:
+                            type: string
+                            enum:
+                              - NO_REFUND_DUE
+                              - CASH_REFUND_PENDING
+                              - ONLINE_MOCK_REFUND_PENDING
+                              - ONLINE_MOCK_REFUNDED
+                          amount:
+                            type: string
+                          decidedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - disposition
+                          - amount
+                          - decidedAt
+                        additionalProperties: false
+                    required:
+                      - outcome
+                      - submittedAt
+                      - feeDecision
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid UUID or request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Visit missing or outside caller scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: TECHNICIAN_OUTCOME_ALREADY_RECORDED, TECHNICIAN_VISIT_NOT_CONFIRMED, ORIGINAL_TECHNICIAN_PAYMENT_REQUIRED, ORIGINAL_CASH_COLLECTION_REQUIRED or MOCK_REFUND_CONFIRMATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Record the assigned technician’s immutable visit outcome
+      tags:
+        - Technician visits
   /api/v1/health:
     get:
       operationId: HealthController_check_v1
@@ -3176,6 +3841,34 @@ paths:
                           - string
                           - "null"
                         format: date-time
+                      technicianVisit:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          startsAt:
+                            type: string
+                            format: date-time
+                          endsAt:
+                            type: string
+                            format: date-time
+                          status:
+                            type: string
+                            enum:
+                              - PENDING
+                              - CONFIRMED
+                              - COMPLETED
+                              - CANCELLED
+                          assignedAt:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                        required:
+                          - startsAt
+                          - endsAt
+                          - status
+                          - assignedAt
                       lines:
                         type: array
                         items:
@@ -3463,6 +4156,11 @@ paths:
                               - string
                               - "null"
                             format: date-time
+                          amountDue:
+                            type:
+                              - string
+                              - "null"
+                            description: Pending net SYP amount after any failed technician fee decision
                         required:
                           - id
                           - status
@@ -3470,6 +4168,7 @@ paths:
                           - amount
                           - currency
                           - paidAt
+                          - amountDue
                     required:
                       - id
                       - orderNumber
@@ -3485,6 +4184,7 @@ paths:
                       - createdAt
                       - confirmedAt
                       - completedAt
+                      - technicianVisit
                       - lines
                       - history
                       - payment

@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
 import { PaymentEntity, IdempotencyKeyEntity } from './entities/payments.entities';
 import { OrderEntity } from '../orders/entities/orders.entities';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
+import { refundFailedTechnicianVisit } from '../technicians/technician-refunds';
 
 @Injectable()
 export class PaymentsService {
@@ -99,6 +100,8 @@ export class PaymentsService {
           await manager.query('SELECT advance_customer_order($1)', [order.id]);
         }
       }
+
+      if (order.technicianRequested) await refundFailedTechnicianVisit(manager, order, payment);
 
       const response = {
         id: payment.id,

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DataSource, In } from 'typeorm';
 import { encodeCursor, parseCursor } from '../../common/pagination/cursor-pagination';
 import { PaymentEntity } from '../payments/entities/payments.entities';
+import { TechnicianReservationEntity } from '../technicians/entities/technicians.entities';
 import { OrderEntity, OrderItemEntity, OrderLineEntity, OrderStatusHistoryEntity } from './entities/orders.entities';
 import { OrderListQuery } from './order-list-query';
 
@@ -53,14 +54,24 @@ export class CustomerOrdersService {
     const order = await this.dataSource.getRepository(OrderEntity).findOne({ where: { id, userId } });
     if (!order) throw new NotFoundException({ code: 'ORDER_NOT_FOUND', message: 'Order not found.' });
 
-    const [lines, history, payment] = await Promise.all([
+    const [lines, history, payment, technicianVisit] = await Promise.all([
       this.dataSource.getRepository(OrderLineEntity).find({
         where: { orderId: id }, order: { createdAt: 'ASC', id: 'ASC' },
       }),
       this.dataSource.getRepository(OrderStatusHistoryEntity).find({
         where: { orderId: id }, order: { createdAt: 'ASC', id: 'ASC' },
       }),
-      this.dataSource.getRepository(PaymentEntity).findOne({ where: { orderId: id, userId } }),
+      this.dataSource.query<Array<Pick<PaymentEntity, 'id' | 'status' | 'paymentMethod' | 'amount' | 'currency' | 'paidAt'>
+        & { amountDue: string | null }>>(`
+        SELECT p.id, p.status, p.payment_method AS "paymentMethod", p.amount, p.currency, p.paid_at AS "paidAt",
+          CASE WHEN p.status = 'PENDING' THEN p.amount - COALESCE(f.amount, 0) END AS "amountDue"
+        FROM payments p LEFT JOIN technician_failed_fee_decisions f ON f.payment_id = p.id
+        WHERE p.order_id = $1 AND p.user_id = $2
+      `, [id, userId]).then(([payment]) => payment ?? null),
+      order.technicianRequested ? this.dataSource.getRepository(TechnicianReservationEntity).findOne({
+        where: { orderId: id },
+        select: { startsAt: true, endsAt: true, status: true, assignedAt: true },
+      }) : null,
     ]);
     const items = lines.length ? await this.dataSource.getRepository(OrderItemEntity).find({
       where: { orderLineId: In(lines.map((line) => line.id)) },
@@ -89,6 +100,7 @@ export class CustomerOrdersService {
 
     return {
       ...orderSummary(order),
+      technicianVisit,
       lines: lines.map(({ id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId, deliveryAddressSnapshot }) => ({
         id, packageId, lineName, packageType, rentalStart, rentalEnd, deliveryAddressId, deliveryAddressSnapshot,
         items: (itemsByLine.get(id) ?? []).map(({
@@ -97,14 +109,7 @@ export class CustomerOrdersService {
           ...progress.get(id) })),
       })),
       history: history.map(({ id, fromStatus, toStatus, createdAt }) => ({ id, fromStatus, toStatus, createdAt })),
-      payment: payment ? {
-        id: payment.id,
-        status: payment.status,
-        paymentMethod: payment.paymentMethod,
-        amount: payment.amount,
-        currency: payment.currency,
-        paidAt: payment.paidAt,
-      } : null,
+      payment,
     };
   }
 }

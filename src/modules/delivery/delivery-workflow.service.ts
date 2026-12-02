@@ -108,7 +108,17 @@ export class DeliveryWorkflowService {
       if (tasks.some((task) => task.assignedEmployeeId !== employee.id)) {
         throw new ForbiddenException('OUTBOUND_TASK_NOT_ASSIGNED');
       }
-      if (order.technicianRequested) throw new ConflictException('TECHNICIAN_COMPLETION_UNAVAILABLE');
+      if (order.technicianRequested) {
+        const [{ completed }] = await manager.query<Array<{ completed: boolean }>>(`
+          SELECT EXISTS (
+            SELECT 1 FROM technician_reservations r
+            JOIN technician_visit_evidence e ON e.reservation_id = r.id
+              AND e.order_id = r.order_id AND e.technician_id = r.technician_id
+            WHERE r.order_id = $1 AND r.status = 'COMPLETED' AND e.outcome = 'COMPLETED'
+          ) AS completed
+        `, [order.id]);
+        if (!completed) throw new ConflictException('TECHNICIAN_COMPLETION_UNAVAILABLE');
+      }
       const taskStatus = from === 'ASSIGNED' ? 'ASSIGNED' : 'IN_PROGRESS';
       if (order.status !== from || tasks.some((task) => task.status !== taskStatus
         || !task.assignedBy || !task.assignedAt)) {

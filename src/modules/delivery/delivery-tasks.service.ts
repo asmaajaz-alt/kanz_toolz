@@ -101,27 +101,6 @@ export class DeliveryTasksService {
       }
 
       const assignedAt = new Date();
-      if (order.technicianRequested) {
-        const [visit] = await manager.query<Array<{ id: string; technicianId: string | null;
-          assignedBy: string | null; assignedAt: Date | null; status: string }>>(`
-          SELECT id, technician_id AS "technicianId", assigned_by AS "assignedBy",
-            assigned_at AS "assignedAt", status FROM technician_reservations
-          WHERE order_id = $1 FOR UPDATE
-        `, [orderId]);
-        const [technician] = await manager.query<Array<{ id: string }>>(
-          'SELECT id FROM technicians WHERE employee_id = $1 AND is_active FOR SHARE', [employeeId],
-        );
-        if (!visit || !technician || visit.status === 'CANCELLED') {
-          throw new ConflictException('TECHNICIAN_ASSIGNMENT_REQUIRED');
-        }
-        if (!visit.technicianId && order.status === 'PENDING' && visit.status === 'PENDING'
-          && !visit.assignedBy && !visit.assignedAt) {
-          await manager.query(`UPDATE technician_reservations SET technician_id = $1, assigned_by = $2,
-            assigned_at = $3 WHERE id = $4`, [technician.id, adminId, assignedAt, visit.id]);
-        } else if (visit.technicianId !== technician.id || !visit.assignedBy || !visit.assignedAt) {
-          throw new ConflictException('TECHNICIAN_ASSIGNMENT_CONFLICT');
-        }
-      }
       const tasks = await lockOutboundTasks(manager, orderId);
       const taskIds = tasks.map((task) => task.id);
       if (tasks.some((task) => task.assignedEmployeeId !== null)) {

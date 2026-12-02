@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
 import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
+import { confirmMockRefund } from '../payments/confirm-mock-refund';
 import { SettleInsuranceDto } from './settle-insurance.dto';
 
 export interface SettlementView {
@@ -94,7 +95,7 @@ export class InsuranceSettlementService {
       }
       let refundReference: string | null = null;
       if (refund && payment.paymentMethod === 'ONLINE_MOCK') {
-        refundReference = this.confirmMockRefund(payment, item.amount, key);
+        refundReference = confirmMockRefund(payment, item.amount, key);
       }
       const now = new Date();
       const [{ id }] = await manager.query<Array<{ id: string }>>(`
@@ -128,11 +129,4 @@ export class InsuranceSettlementService {
     });
   }
 
-  private confirmMockRefund(payment: PaymentEntity, amount: string, key: string): string {
-    if (payment.paymentMethod !== 'ONLINE_MOCK' || payment.currency !== 'SYP' || !payment.transactionReference?.trim()
-      || !key.trim() || !/^\d{1,10}\.\d{2}$/.test(amount) || Number(amount) > Number(payment.amount)) {
-      throw new ConflictException('MOCK_REFUND_CONFIRMATION_FAILED');
-    }
-    return 'MOCK-REFUND-' + randomUUID();
-  }
 }

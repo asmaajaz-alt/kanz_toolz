@@ -1,6 +1,6 @@
 import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { insuranceStatuses, orderItemStatuses, orderStatuses, packageTypes, paymentMethods,
-  paymentStatuses, taskStatuses, insuranceDecisions } from '../../database/enums';
+  paymentStatuses, taskStatuses, insuranceDecisions, technicianReservationStatuses } from '../../database/enums';
 
 const string = { type: 'string' };
 const uuid = { ...string, format: 'uuid' };
@@ -41,6 +41,9 @@ export const orderListEnvelope = object({
 export const orderDetailEnvelope = object({
   data: object({
     ...summary,
+    technicianVisit: nullable(object({
+      startsAt: date, endsAt: date, status: enumeration(technicianReservationStatuses), assignedAt: nullable(date),
+    })),
     lines: array(object({
       id: uuid, packageId: nullable(uuid), lineName: nullable(string), packageType: enumeration(packageTypes),
       ...period, deliveryAddressId: nullable(uuid), deliveryAddressSnapshot: nullable(deliveryAddressSnapshotSchema), items: array(item),
@@ -51,6 +54,7 @@ export const orderDetailEnvelope = object({
     payment: nullable(object({
       id: uuid, status: enumeration(paymentStatuses), paymentMethod: enumeration(paymentMethods),
       amount: money, currency: enumeration(['SYP']), paidAt: nullable(date),
+      amountDue: nullable({ type: 'string', description: 'Pending net SYP amount after any failed technician fee decision' }),
     })),
   }),
 });
