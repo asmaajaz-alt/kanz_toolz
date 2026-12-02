@@ -1,5 +1,7 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { OrderEntity } from '../orders/entities/orders.entities';
 import { PaymentEntity } from '../payments/entities/payments.entities';
 import { TechnicianReservationEntity } from './entities/technicians.entities';
@@ -24,7 +26,11 @@ const eligibleTechnicians = `
 
 @Injectable()
 export class TechnicianVisitsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async review(orderId: string) {
     const manager = this.dataSource.manager;
@@ -45,13 +51,14 @@ export class TechnicianVisitsService {
   }
 
   async assign(orderId: string, technicianId: string, actorId: string) {
+    const notices: SavedNotification[] = [];
     try {
-      return await this.inVisitTransaction(orderId, async (manager, _order, visit) => {
+      const result = await this.inVisitTransaction(orderId, async (manager, _order, visit) => {
         if (await this.evidence(manager, visit.id) || !['PENDING', 'CONFIRMED'].includes(visit.status)) {
           throw new ConflictException('TECHNICIAN_VISIT_NOT_ASSIGNABLE');
         }
-        const [candidate] = await manager.query<Array<{ id: string }>>(`
-          SELECT t.id ${eligibleTechnicians} AND t.id = $1 FOR SHARE OF t, e, u
+        const [candidate] = await manager.query<Array<{ id: string; userId: string }>>(`
+          SELECT t.id, u.id AS "userId" ${eligibleTechnicians} AND t.id = $1 FOR SHARE OF t, e, u
         `, [technicianId]);
         if (!candidate) throw new ConflictException('TECHNICIAN_NOT_ELIGIBLE');
         if (visit.status === 'CONFIRMED' && visit.technicianId === candidate.id && visit.assignedAt && visit.assignedBy) {
@@ -67,8 +74,22 @@ export class TechnicianVisitsService {
             (reservation_id, technician_id, assigned_by, previous_technician_id, assigned_at)
           SELECT $1, $2, $3, $4, assigned_at FROM assignment RETURNING assigned_at AS "assignedAt"
         `, [visit.id, candidate.id, actorId, visit.technicianId]);
+        if (this.activity) {
+          await this.activity.record(manager, {
+            actorId, action: 'TECHNICIAN_ASSIGNED', entityType: 'order', entityId: visit.orderId,
+          });
+        }
+        if (this.notifications) {
+          notices.push(await this.notifications.save(manager, {
+            userId: candidate.userId, title: 'Technician visit assigned',
+            body: 'A technician visit was assigned to you.',
+            notificationType: 'TECHNICIAN_ASSIGNED', referenceType: 'order', referenceId: visit.orderId,
+          }));
+        }
         return { orderId: visit.orderId, technicianId: candidate.id, assignedAt, status: 'CONFIRMED' };
       });
+      await this.notifications?.deliver(notices);
+      return result;
     } catch (error) {
       if (error instanceof QueryFailedError && (error.driverError as { constraint?: string }).constraint === 'technician_confirmed_windows') {
         throw new ConflictException('TECHNICIAN_WINDOW_CONFLICT');
@@ -100,6 +121,7 @@ export class TechnicianVisitsService {
   }
 
   complete(orderId: string, userId: string, outcome: Outcome) {
+    const notices: SavedNotification[] = [];
     return this.inVisitTransaction(orderId, async (manager, order, visit) => {
       const [technician] = await manager.query<Array<{ id: string }>>(`
         SELECT t.id ${eligibleTechnicians} AND u.id = $1 AND t.id = $2 FOR SHARE OF t, e, u
@@ -125,7 +147,22 @@ export class TechnicianVisitsService {
       await manager.query(`
         UPDATE technician_reservations SET status = $2, updated_at = clock_timestamp() WHERE id = $1
       `, [visit.id, failed ? 'CANCELLED' : 'COMPLETED']);
+      if (this.activity) {
+        await this.activity.record(manager, {
+          actorId: userId, action: 'TECHNICIAN_COMPLETED', entityType: 'order', entityId: order.id,
+        });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: order.userId, title: 'Technician visit completed',
+          body: 'The technician visit for your order was completed.',
+          notificationType: 'TECHNICIAN_COMPLETED', referenceType: 'order', referenceId: order.id,
+        }));
+      }
       return { ...evidence, feeDecision };
+    }).then(async (result) => {
+      await this.notifications?.deliver(notices);
+      return result;
     });
   }
 

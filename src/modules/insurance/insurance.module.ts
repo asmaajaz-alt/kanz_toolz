@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { InsuranceSettlementController } from './insurance-settlement.controller';
 import { InsuranceSettlementService } from './insurance-settlement.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -11,6 +13,8 @@ import {
 
 @Module({
   imports: [
+    ActivityLogsModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([
       InsurancePolicyEntity,
       InsuranceDecisionEntity,

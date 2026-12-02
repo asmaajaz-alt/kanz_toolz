@@ -1,0 +1,79 @@
+erDiagram
+  users ||--o{ user_roles : has
+  roles ||--o{ user_roles : grants
+  roles ||--o{ role_permissions : includes
+  permissions ||--o{ role_permissions : named
+  users ||--o{ refresh_tokens : rotates
+  users ||--o{ password_reset_grants : resets
+  users ||--o| employees : may_be
+  users ||--o{ addresses : owns
+  employees ||--o| technicians : may_be
+
+  categories ||--o{ products : contains
+  products ||--o{ product_variants : has
+  products ||--o{ product_media : shows
+  product_variants ||--o{ variant_media : shows
+  media ||--o{ product_media : file
+  media ||--o{ variant_media : file
+  product_variants ||--o{ units : physical
+  users ||--o{ units : owns
+  units ||--o{ unit_media : images
+  media ||--o{ unit_media : file
+  units ||--o{ unit_price_history : priced
+  units ||--o{ price_review_requests : price_change
+  users ||--o{ publication_requests : submits
+  publication_requests ||--o| units : approves
+  publication_requests ||--o{ publication_request_media : attaches
+  media ||--o{ publication_request_media : file
+
+  packages ||--o{ package_items : contains
+  product_variants ||--o{ package_items : variant
+  users ||--o{ carts : has
+  carts ||--o{ cart_lines : lines
+  packages ||--o{ cart_lines : selected
+  cart_lines ||--o{ cart_line_items : units
+  units ||--o{ cart_line_items : chosen
+
+  users ||--o{ checkout_quotes : quotes
+  checkout_quotes ||--o{ quote_items : items
+  units ||--o{ quote_items : quoted
+  checkout_quotes ||--o| orders : confirms
+  users ||--o{ orders : places
+  orders ||--o{ order_status_history : history
+  orders ||--o{ order_lines : lines
+  order_lines ||--o{ order_items : items
+  units ||--o{ order_items : rented
+  order_items ||--o{ unit_blocks : reserves
+
+  delivery_zones ||--o{ delivery_zone_areas : areas
+  order_items ||--o{ order_tasks : tasks
+  employees ||--o{ order_tasks : assigned
+  company_locations ||--o{ order_tasks : location
+  order_tasks ||--o{ return_unit_events : evidence
+  order_items ||--o{ condition_reports : inspected
+  condition_reports ||--o{ condition_report_media : photos
+
+  orders ||--o{ payments : paid
+  payments ||--o{ cash_remittances : cash
+  users ||--o{ idempotency_keys : retries
+  order_items ||--o{ insurance_settlements : settled
+  condition_reports ||--o{ insurance_settlements : decision
+  users ||--o{ payouts : owner
+  orders ||--o{ payouts : order
+  payouts ||--o{ payout_items : items
+  payouts ||--o{ payout_confirmations : confirmed
+  orders ||--o{ ledger_entries : ledger
+
+  orders ||--o| technician_reservations : visit
+  technicians ||--o{ technician_reservations : assigned
+  technician_reservations ||--o{ technician_assignment_history : history
+  technician_reservations ||--o| technician_visit_evidence : outcome
+  technician_reservations ||--o| technician_failed_fee_decisions : fee
+
+  users ||--o{ reviews : writes
+  order_items ||--o{ reviews : tool_review
+  units ||--o{ reviews : rated
+  users ||--o{ notifications : inbox
+  users ||--o{ fcm_device_tokens : web_push
+  users ||--o{ activity_logs : actor
+  users ||--o{ outbox_events : otp_only

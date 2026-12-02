@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
 import { Roles } from '../auth/auth.decorators';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -7,6 +7,7 @@ import { AccessTokenPayload } from '../auth/interfaces';
 import {
   CreateUnitDto,
   CreateCompanyUnitDto,
+  ReplaceUnitMediaDto,
   RequestUnitPriceDto,
   ReviewUnitDto,
   ReviewUnitPriceDto,
@@ -90,11 +91,28 @@ export class AdminUnitsController {
   }
 
   @Post('units/company')
+  @ApiOperation({
+    summary: 'Create a company-owned unit',
+    description: 'Optional mediaIds link images already uploaded by this admin. Omitting the field creates the unit without images.',
+  })
   createCompanyUnit(
     @CurrentUser() user: AccessTokenPayload,
     @Body() input: CreateCompanyUnitDto,
   ) {
     return this.units.createCompanyUnit(user.sub, input);
+  }
+
+  @Patch('units/:unitId/media')
+  @ApiOperation({
+    summary: 'Replace images on a company-owned unit',
+    description: 'Replaces the unit media links. An empty mediaIds array removes every association. Images remain optional.',
+  })
+  replaceMedia(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
+    @Body() input: ReplaceUnitMediaDto,
+  ) {
+    return this.units.replaceCompanyMedia(user.sub, unitId, input);
   }
 
   @Patch('units/:unitId/shipment/in-transit')

@@ -1,0 +1,18 @@
+erDiagram
+  packages ||--o{ package_items : contains
+  product_variants ||--o{ package_items : variant
+  users ||--o{ carts : owns
+  carts ||--o{ cart_lines : lines
+  packages ||--o{ cart_lines : package
+  cart_lines ||--o{ cart_line_items : selections
+  units ||--o{ cart_line_items : unit
+  users ||--o{ checkout_quotes : requests
+  checkout_quotes ||--o{ quote_items : snapshots
+  units ||--o{ quote_items : unit
+  checkout_quotes ||--o| orders : confirms
+  users ||--o{ orders : customer
+  orders ||--o{ order_status_history : transitions
+  orders ||--o{ order_lines : lines
+  order_lines ||--o{ order_items : items
+  units ||--o{ order_items : rented_unit
+  order_items ||--o{ unit_blocks : reservation
