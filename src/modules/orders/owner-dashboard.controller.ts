@@ -5,6 +5,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { Roles } from '../auth/auth.decorators';
 import { AccessTokenPayload } from '../auth/interfaces';
 import { OwnerDashboardService } from './owner-dashboard.service';
+import { ownerEarnings, PayoutOperation, PayoutPagination } from '../finance/payout.openapi';
 
 @ApiTags('Owner')
 @ApiBearerAuth()
@@ -14,6 +15,8 @@ export class OwnerDashboardController {
   constructor(private readonly dashboard: OwnerDashboardService) {}
 
   @Get('earnings')
+  @PayoutPagination()
+  @PayoutOperation('Read the authenticated client’s own aggregate payouts and history', ownerEarnings)
   earnings(@CurrentUser() user: AccessTokenPayload, @Query() query: CursorQueryDto) {
     return this.dashboard.getEarnings(user.sub, query);
   }

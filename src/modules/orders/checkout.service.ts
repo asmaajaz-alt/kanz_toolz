@@ -5,6 +5,7 @@ import { AvailabilityService } from '../availability/availability.service';
 import { DeliveryZonesService } from '../delivery/delivery-zones.service';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
+import { collectOnlineMockPayment } from '../payments/collect-online-mock-payment';
 import {
   CheckoutQuoteEntity, OrderEntity, OrderItemEntity, OrderLineEntity, OrderStatusHistoryEntity, QuoteItemEntity,
 } from './entities/orders.entities';
@@ -109,6 +110,7 @@ export class CheckoutService {
         orderId: order.id, userId, amount: quote.totalAmount, currency: quote.currency,
         paymentMethod, status: 'PENDING',
       }));
+      if (paymentMethod === 'ONLINE_MOCK') await collectOnlineMockPayment(manager, payment, now);
       await manager.getRepository(OrderStatusHistoryEntity).insert({
         orderId: order.id, toStatus: 'PENDING', changedBy: userId,
       });

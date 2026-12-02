@@ -5,11 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID, createHash } from 'crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   CursorQueryDto,
   cursorPage,
-  cursorPredicate,
   parseCursor,
 } from '../../common/pagination/cursor-pagination';
 import { IdempotencyKeyEntity } from '../payments/entities/payments.entities';
@@ -26,16 +25,20 @@ export class FinanceService {
 
   async listPayouts(query: CursorQueryDto) {
     const cursor = parseCursor(query.cursor);
-    const builder = this.dataSource.getRepository(PayoutEntity)
+    const payouts = this.dataSource.getRepository(PayoutEntity);
+    const builder = payouts
       .createQueryBuilder('payout')
       .orderBy('payout.createdAt', 'DESC')
       .addOrderBy('payout.id', 'DESC')
       .take(query.pageSize + 1);
     if (cursor) {
-      builder.andWhere(cursorPredicate('payout'), {
-        cursorCreatedAt: cursor.createdAt,
-        cursorId: cursor.id,
-      });
+      const anchor = await payouts.findOneBy({ id: cursor.id });
+      if (!anchor || anchor.createdAt.getTime() !== cursor.createdAt.getTime()) {
+        throw new BadRequestException({ code: 'INVALID_CURSOR', message: 'The pagination cursor is invalid.' });
+      }
+      builder.andWhere(`(payout.created_at, payout.id) < (
+        SELECT anchor.created_at, anchor.id FROM payouts anchor WHERE anchor.id = :cursorId
+      )`, { cursorId: anchor.id });
     }
     const page = cursorPage(await builder.getMany(), query.pageSize);
     return { items: page.items, nextCursor: page.nextCursor };
@@ -55,6 +58,7 @@ export class FinanceService {
       if (payout.status !== 'PENDING') {
         throw new ConflictException('PAYOUT_NOT_PENDING');
       }
+      await this.requireOriginalCollection(manager, payout.orderId);
       payout.status = 'APPROVED';
       payout.approvedBy = adminUserId;
       payout.approvedAt = new Date();
@@ -69,11 +73,17 @@ export class FinanceService {
     input: ConfirmPayoutDto,
     idempotencyKey: string | undefined,
   ) {
-    if (!idempotencyKey || idempotencyKey.length > 255) {
+    if (!idempotencyKey?.trim() || idempotencyKey.length > 255) {
       throw new BadRequestException({
         code: 'IDEMPOTENCY_KEY_REQUIRED',
         message: 'A valid Idempotency-Key header is required',
       });
+    }
+    if (input.method === 'ONLINE_MOCK' && input.cashReceivedConfirmed !== undefined) {
+      throw new BadRequestException('CASH_CONFIRMATION_NOT_APPLICABLE');
+    }
+    if (input.method === 'CASH' && input.cashReceivedConfirmed === false) {
+      throw new BadRequestException('CASH_RECEIPT_CONFIRMATION_REQUIRED');
     }
     const requestHash = createHash('sha256')
       .update(`PAYOUT_CONFIRM:${payoutId}:${input.method}`)
@@ -99,18 +109,26 @@ export class FinanceService {
         return priorRequest.responseBody;
       }
 
-      if (payout.payoutMethod !== input.method) {
+      if (payout.payoutMethod !== null && payout.payoutMethod !== input.method) {
         throw new ConflictException('PAYOUT_METHOD_MISMATCH');
       }
+      const collectedPaymentId = payout.status === 'PAID' ? null : await this.requireOriginalCollection(manager, payout.orderId);
       if (payout.status !== 'APPROVED' && payout.status !== 'PAID') {
         throw new ConflictException('PAYOUT_NOT_APPROVED');
       }
       if (payout.status === 'APPROVED') {
+        if (payout.amount === '0.00') {
+          throw new ConflictException({ code: 'PAYOUT_AMOUNT_NOT_POSITIVE', message: 'A payout disbursement requires a positive amount.' });
+        }
+        if (input.method === 'CASH' && input.cashReceivedConfirmed !== true) {
+          throw new BadRequestException('CASH_RECEIPT_CONFIRMATION_REQUIRED');
+        }
         const now = new Date();
         const reference = input.method === 'ONLINE_MOCK'
           ? `MOCK-PAYOUT-${randomUUID()}`
           : null;
         payout.status = 'PROCESSING';
+        payout.payoutMethod = input.method;
         payout.updatedAt = now;
         await payouts.save(payout);
         await manager.getRepository(PayoutConfirmationEntity).save({
@@ -134,7 +152,7 @@ export class FinanceService {
         await manager.getRepository(LedgerEntryEntity).save({
           orderId: payout.orderId,
           orderItemId: null,
-          paymentId: null,
+          paymentId: collectedPaymentId,
           payoutId: payout.id,
           insuranceSettlementId: null,
           ownerUserId: payout.ownerUserId,
@@ -181,5 +199,16 @@ export class FinanceService {
       }
       return response;
     });
+  }
+
+  private async requireOriginalCollection(manager: EntityManager, orderId: string): Promise<string> {
+    const [{ id }] = await manager.query<Array<{ id: string | null }>>(
+      'SELECT verified_supplier_payout_collection($1) AS id', [orderId],
+    );
+    if (!id) throw new ConflictException({
+      code: 'ORIGINAL_CUSTOMER_COLLECTION_REQUIRED',
+      message: 'Verified full original customer collection is required.',
+    });
+    return id;
   }
 }

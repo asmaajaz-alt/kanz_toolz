@@ -7,18 +7,29 @@ import {
   PayoutEntity,
 } from './entities/finance.entities';
 import { FinanceService } from './finance.service';
+import { splitRentalCommission } from '../cart/cart.pricing';
 
 describe('FinanceService', () => {
+  it.each([
+    ['0.00', '0.00', '0.00'],
+    ['0.03', '0.00', '0.03'],
+    ['0.10', '0.02', '0.08'],
+    ['100.00', '15.00', '85.00'],
+    ['9999999999.99', '1500000000.00', '8499999999.99'],
+  ])('splits the frozen rental amount %s at cent precision', (amount, platformCommission, ownerAmount) => {
+    expect(splitRentalCommission(amount)).toEqual({ platformCommission, ownerAmount });
+  });
   function createService(options?: {
     payoutMethod?: 'CASH' | 'BANK_TRANSFER' | 'ONLINE_MOCK';
     payoutStatus?: 'PENDING' | 'APPROVED' | 'PROCESSING' | 'PAID' | 'FAILED';
     priorRequest?: Record<string, unknown> | null;
+    amount?: string;
   }) {
     const payout = {
       id: 'payout-1',
       ownerUserId: 'owner-1',
       orderId: 'order-1',
-      amount: '125.00',
+      amount: options?.amount ?? '125.00',
       currency: 'SYP',
       payoutMethod: options?.payoutMethod ?? 'ONLINE_MOCK',
       status: options?.payoutStatus ?? 'APPROVED',
@@ -137,5 +148,13 @@ describe('FinanceService', () => {
     await expect(service.approvePayout('admin-1', 'payout-1'))
       .rejects.toBeInstanceOf(ConflictException);
     expect(payouts.save).not.toHaveBeenCalled();
+  });
+
+  it('does not record a disbursement for a zero-value supplier entitlement', async () => {
+    const { service, confirmations, ledger } = createService({ amount: '0.00' });
+    await expect(service.confirmPayout('admin-1', 'payout-1', { method: 'ONLINE_MOCK' }, 'zero-payout'))
+      .rejects.toMatchObject({ response: { code: 'PAYOUT_AMOUNT_NOT_POSITIVE' } });
+    expect(confirmations.save).not.toHaveBeenCalled();
+    expect(ledger.save).not.toHaveBeenCalled();
   });
 });

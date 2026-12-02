@@ -134,6 +134,16 @@
       "key": "technicianId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "payoutId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payoutConfirmationKey",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1240,7 +1250,7 @@
         },
         {
           "name": "Confirm rental quote",
-          "description": "201 creates or replays an order. Payment is pending. Reuse the same key only with the same quote and payment method.",
+          "description": "201 creates or replays an order. ONLINE_MOCK is collected in checkout and CASH remains pending until handover. Reuse the same key only with the same quote and payment method.",
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/v1/quotes/{{quoteId}}/confirm",
@@ -1468,6 +1478,121 @@
               }
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "Owner payouts",
+      "item": [
+        {
+          "name": "Read own aggregate earnings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/owner/earnings",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "List payout obligations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/payouts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Approve payout",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/payouts/{{payoutId}}/approve",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Confirm an approved payout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/payouts/{{payoutId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{payoutConfirmationKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"method\":\"ONLINE_MOCK\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "After verified customer collection, choose the supplier payout method independently. Use ONLINE_MOCK to simulate a payout. For CASH, send {\"method\":\"CASH\",\"cashReceivedConfirmed\":true} only after the owner has received the full amount."
         }
       ]
     }

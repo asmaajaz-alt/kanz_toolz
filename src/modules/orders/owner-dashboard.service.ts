@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
   CursorQueryDto,
@@ -10,7 +10,7 @@ export interface OwnerPayoutRow {
   id: string;
   amount: string;
   currency: string;
-  payoutMethod: string;
+  payoutMethod: string | null;
   status: string;
   paymentReference: string | null;
   createdAt: Date;
@@ -36,8 +36,17 @@ export class OwnerDashboardService {
     const parameters: unknown[] = [userId];
     let cursorSql = '';
     if (cursor) {
-      parameters.push(cursor.createdAt, cursor.id);
-      cursorSql = `AND (p.created_at < $2 OR (p.created_at = $2 AND p.id < $3))`;
+      const [anchor] = await this.dataSource.query<Array<{ createdAt: Date }>>(
+        'SELECT created_at AS "createdAt" FROM payouts WHERE owner_user_id = $1 AND id = $2',
+        [userId, cursor.id],
+      );
+      if (!anchor || anchor.createdAt.getTime() !== cursor.createdAt.getTime()) {
+        throw new BadRequestException({ code: 'INVALID_CURSOR', message: 'The pagination cursor is invalid.' });
+      }
+      parameters.push(cursor.id);
+      cursorSql = `AND (p.created_at, p.id) < (
+        SELECT anchor.created_at, anchor.id FROM payouts anchor WHERE anchor.owner_user_id = $1 AND anchor.id = $2
+      )`;
     }
     parameters.push(query.pageSize + 1);
     const rows = await this.dataSource.query(

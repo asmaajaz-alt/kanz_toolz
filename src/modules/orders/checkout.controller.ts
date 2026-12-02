@@ -23,16 +23,16 @@ export class CheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 
   @Post(':quoteId/confirm')
-  @ApiOperation({ summary: 'Confirm an owned quote and atomically create the order, booking, tasks and pending payment' })
+  @ApiOperation({ summary: 'Confirm an owned quote, collect ONLINE_MOCK immediately or leave CASH pending for handover' })
   @ApiHeader({ name: 'Idempotency-Key', required: true, schema: { type: 'string', maxLength: 255 } })
-  @ApiCreatedResponse({ description: 'Created or replayed order with its pending payment', schema: {
+  @ApiCreatedResponse({ description: 'Created or replayed order with its checkout payment status', schema: {
     type: 'object', required: ['data'], properties: { data: { type: 'object',
       required: ['orderId', 'orderNumber', 'status', 'quoteId', 'payment'], properties: {
         orderId: { type: 'string', format: 'uuid' }, quoteId: { type: 'string', format: 'uuid' },
         orderNumber: { type: 'string' }, status: { type: 'string', enum: ['PENDING'] },
         payment: { type: 'object', required: ['id', 'method', 'amount', 'currency', 'status'], properties: {
           id: { type: 'string', format: 'uuid' }, method: { type: 'string', enum: ['CASH', 'ONLINE_MOCK'] },
-          amount: { type: 'string' }, currency: { type: 'string', enum: ['SYP'] }, status: { type: 'string', enum: ['PENDING'] },
+          amount: { type: 'string' }, currency: { type: 'string', enum: ['SYP'] }, status: { type: 'string', enum: ['PENDING', 'PAID'] },
         } },
       },
     } },

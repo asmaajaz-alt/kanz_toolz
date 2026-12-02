@@ -3620,12 +3620,143 @@ paths:
   /api/v1/owner/earnings:
     get:
       operationId: OwnerDashboardController_earnings_v1
-      parameters: []
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
       responses:
         "200":
-          description: ""
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      totals:
+                        type: object
+                        properties:
+                          pending:
+                            type: string
+                            description: SYP decimal amount
+                          approved:
+                            type: string
+                            description: SYP decimal amount
+                          processing:
+                            type: string
+                            description: SYP decimal amount
+                          paid:
+                            type: string
+                            description: SYP decimal amount
+                          failed:
+                            type: string
+                            description: SYP decimal amount
+                        required:
+                          - pending
+                          - approved
+                          - processing
+                          - paid
+                          - failed
+                        additionalProperties: false
+                      payouts:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            amount:
+                              type: string
+                              description: SYP decimal amount
+                            currency:
+                              type: string
+                              enum:
+                                - SYP
+                            payoutMethod:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - CASH
+                                - BANK_TRANSFER
+                                - ONLINE_MOCK
+                                - null
+                            status:
+                              type: string
+                              enum:
+                                - PENDING
+                                - APPROVED
+                                - PROCESSING
+                                - PAID
+                                - FAILED
+                            paymentReference:
+                              type:
+                                - string
+                                - "null"
+                            createdAt:
+                              type: string
+                              format: date-time
+                          required:
+                            - id
+                            - amount
+                            - currency
+                            - payoutMethod
+                            - status
+                            - paymentReference
+                            - createdAt
+                          additionalProperties: false
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - totals
+                      - payouts
+                      - nextCursor
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid request, cursor or parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
+      summary: Read the authenticated client’s own aggregate payouts and history
       tags:
         - Owner
   /api/v1/orders:
@@ -4621,7 +4752,7 @@ paths:
               $ref: "#/components/schemas/ConfirmCheckoutDto"
       responses:
         "201":
-          description: Created or replayed order with its pending payment
+          description: Created or replayed order with its checkout payment status
           content:
             application/json:
               schema:
@@ -4677,6 +4808,7 @@ paths:
                             type: string
                             enum:
                               - PENDING
+                              - PAID
         "400":
           description: Malformed quote identifier, payment method or idempotency key
         "404":
@@ -4685,7 +4817,7 @@ paths:
           description: Quote expired, consumed, unavailable or idempotency conflict
       security:
         - bearer: []
-      summary: Confirm an owned quote and atomically create the order, booking, tasks and pending payment
+      summary: Confirm an owned quote, collect ONLINE_MOCK immediately or leave CASH pending for handover
       tags:
         - Checkout
   /api/v1/payments/{paymentId}/online-mock/confirm:
@@ -5113,10 +5245,138 @@ paths:
   /api/v1/admin/payouts:
     get:
       operationId: FinanceController_list_v1
-      parameters: []
+      parameters:
+        - name: cursor
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
       responses:
         "200":
-          description: ""
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            amount:
+                              type: string
+                              description: SYP decimal amount
+                            currency:
+                              type: string
+                              enum:
+                                - SYP
+                            payoutMethod:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - CASH
+                                - BANK_TRANSFER
+                                - ONLINE_MOCK
+                                - null
+                            status:
+                              type: string
+                              enum:
+                                - PENDING
+                                - APPROVED
+                                - PROCESSING
+                                - PAID
+                                - FAILED
+                            paymentReference:
+                              type:
+                                - string
+                                - "null"
+                            createdAt:
+                              type: string
+                              format: date-time
+                            ownerUserId:
+                              type: string
+                              format: uuid
+                            orderId:
+                              type: string
+                              format: uuid
+                            approvedBy:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            approvedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            paidAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
+                          required:
+                            - id
+                            - amount
+                            - currency
+                            - payoutMethod
+                            - status
+                            - paymentReference
+                            - createdAt
+                            - ownerUserId
+                            - orderId
+                            - approvedBy
+                            - approvedAt
+                            - paidAt
+                            - updatedAt
+                          additionalProperties: false
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid request, cursor or parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -5125,6 +5385,7 @@ paths:
                 $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
+      summary: List existing payout obligations as Admin
       tags:
         - Admin / Payouts
   /api/v1/admin/payouts/{payoutId}/approve:
@@ -5136,9 +5397,124 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
       responses:
         "200":
-          description: ""
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: string
+                        description: SYP decimal amount
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      payoutMethod:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - CASH
+                          - BANK_TRANSFER
+                          - ONLINE_MOCK
+                          - null
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - APPROVED
+                          - PROCESSING
+                          - PAID
+                          - FAILED
+                      paymentReference:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                      ownerUserId:
+                        type: string
+                        format: uuid
+                      orderId:
+                        type: string
+                        format: uuid
+                      approvedBy:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      approvedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      paidAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
+                    required:
+                      - id
+                      - amount
+                      - currency
+                      - payoutMethod
+                      - status
+                      - paymentReference
+                      - createdAt
+                      - ownerUserId
+                      - orderId
+                      - approvedBy
+                      - approvedAt
+                      - paidAt
+                      - updatedAt
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid request, cursor or parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: PAYOUT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: ORIGINAL_CUSTOMER_COLLECTION_REQUIRED, PAYOUT_NOT_PENDING or LEGACY_PAYOUT_READ_ONLY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -5147,6 +5523,7 @@ paths:
                 $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
+      summary: Approve a pending payout after verified original customer collection
       tags:
         - Admin / Payouts
   /api/v1/admin/payouts/{payoutId}/confirm:
@@ -5158,20 +5535,124 @@ paths:
           in: path
           schema:
             type: string
+            format: uuid
         - name: idempotency-key
           required: true
           in: header
           schema:
             type: string
+            minLength: 1
+            maxLength: 255
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ConfirmPayoutDto"
+              oneOf:
+                - type: object
+                  properties:
+                    method:
+                      type: string
+                      enum:
+                        - CASH
+                    cashReceivedConfirmed:
+                      type: boolean
+                      enum:
+                        - true
+                      description: Required before recording a new cash disbursement. Attests the owner already received the full amount.
+                  required:
+                    - method
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    method:
+                      type: string
+                      enum:
+                        - ONLINE_MOCK
+                  required:
+                    - method
+                  additionalProperties: false
       responses:
         "200":
-          description: ""
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      payoutId:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - PAID
+                      amount:
+                        type: string
+                        description: SYP decimal amount
+                      currency:
+                        type: string
+                        enum:
+                          - SYP
+                      method:
+                        type: string
+                        enum:
+                          - CASH
+                          - ONLINE_MOCK
+                      paymentReference:
+                        type:
+                          - string
+                          - "null"
+                      paidAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                    required:
+                      - payoutId
+                      - status
+                      - amount
+                      - currency
+                      - method
+                      - paymentReference
+                      - paidAt
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Invalid request, cursor or parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: Required role missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: PAYOUT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: ORIGINAL_CUSTOMER_COLLECTION_REQUIRED, PAYOUT_NOT_APPROVED, PAYOUT_METHOD_MISMATCH, PAYOUT_AMOUNT_NOT_POSITIVE, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_RESULT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -5180,6 +5661,7 @@ paths:
                 $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
+      summary: Select the supplier payout method and record disbursement after verified original customer collection
       tags:
         - Admin / Payouts
   /api/v1/super-admin/admins:
@@ -6403,9 +6885,6 @@ components:
       type: object
       properties: {}
     SetEmployeeStatusDto:
-      type: object
-      properties: {}
-    ConfirmPayoutDto:
       type: object
       properties: {}
     CreateAdminAccountDto:

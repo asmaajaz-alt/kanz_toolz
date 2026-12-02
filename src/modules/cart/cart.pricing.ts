@@ -16,8 +16,10 @@ export function sumMoney(amounts: string[]): string {
 }
 
 export function splitRentalCommission(rentalTotal: string): { platformCommission: string; ownerAmount: string } {
-  const rentalCents = toCents(rentalTotal);
-  const platformCents = Math.round(rentalCents * 15 / 100);
+  const rentalCents = BigInt(toCents(rentalTotal));
+  const scaled = rentalCents * 15n + 50n;
+  // BigInt truncates toward zero. Floor the adjusted numerator to preserve half-up rounding.
+  const platformCents = (scaled < 0n ? scaled - 99n : scaled) / 100n;
   const ownerCents = rentalCents - platformCents;
   return {
     platformCommission: formatCents(platformCents),
@@ -25,8 +27,9 @@ export function splitRentalCommission(rentalTotal: string): { platformCommission
   };
 }
 
-function formatCents(cents: number): string {
-  return (cents / 100).toFixed(2);
+function formatCents(cents: bigint): string {
+  const amount = cents < 0n ? -cents : cents;
+  return `${cents < 0n ? '-' : ''}${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
 }
 
 function toCents(amount: string): number {

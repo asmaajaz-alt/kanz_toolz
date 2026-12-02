@@ -5,11 +5,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { randomUUID, createHash } from 'crypto';
+import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
 import { PaymentEntity, IdempotencyKeyEntity } from './entities/payments.entities';
 import { OrderEntity } from '../orders/entities/orders.entities';
-import { LedgerEntryEntity } from '../finance/entities/finance.entities';
+import { collectOnlineMockPayment } from './collect-online-mock-payment';
 import { refundFailedTechnicianVisit } from '../technicians/technician-refunds';
 
 @Injectable()
@@ -76,26 +76,7 @@ export class PaymentsService {
       }
 
       if (payment.status === 'PENDING') {
-        const now = new Date();
-        payment.status = 'PAID';
-        payment.paidAt = now;
-        payment.transactionReference = `MOCK-${randomUUID()}`;
-        payment.updatedAt = now;
-        await payments.save(payment);
-        await manager.getRepository(LedgerEntryEntity).save({
-          orderId: order.id,
-          orderItemId: null,
-          paymentId: payment.id,
-          payoutId: null,
-          insuranceSettlementId: null,
-          ownerUserId: null,
-          entryType: 'CHECKOUT_PAYMENT_COLLECTED',
-          amount: payment.amount,
-          currency: payment.currency,
-          description: 'Online mock checkout payment',
-          createdBy: userId,
-          createdAt: now,
-        });
+        await collectOnlineMockPayment(manager, payment, new Date());
         if (order.status === 'QUALITY_CHECKED') {
           await manager.query('SELECT advance_customer_order($1)', [order.id]);
         }

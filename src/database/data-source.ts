@@ -20,6 +20,7 @@ import { InitialInspectionSettlement1880000000000 } from './migrations/188000000
 import { AutomaticOrderLifecycle1910000000000 } from './migrations/1910000000000-automatic-order-lifecycle';
 import { TechnicianVisits1920000000000 } from './migrations/1920000000000-technician-visits';
 import { FailedTechnicianVisits1930000000000 } from './migrations/1930000000000-failed-technician-visits';
+import { SupplierPayoutObligations1940000000000 } from './migrations/1940000000000-supplier-payout-obligations';
 import { CheckoutSnapshots1900000000000 } from './migrations/1900000000000-checkout-snapshots';
 import { OrderReturnLifecycle1890000000000 } from './migrations/1890000000000-order-return-lifecycle';
 
@@ -55,5 +56,6 @@ export const AppDataSource = new DataSource({
     AutomaticOrderLifecycle1910000000000,
     TechnicianVisits1920000000000,
     FailedTechnicianVisits1930000000000,
+    SupplierPayoutObligations1940000000000,
   ],
 });

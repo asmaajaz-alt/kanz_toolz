@@ -974,7 +974,11 @@ describe('Database-backed authentication (e2e)', () => {
     );
     const [{ id: otherUnit }] = await dataSource.query<Array<{ id: string }>>(
       `INSERT INTO units(owner_user_id,variant_id,rental_price,approval_status,shipment_status,company_received_at)
-       VALUES ($1,$2,100,'APPROVED','RECEIVED',now()) RETURNING id`, [outsider.id, variantId],
+       VALUES ($1,$2,100,'APPROVED','RECEIVED',now()) RETURNING id`, [admin.id, variantId],
+    );
+    const [{ id: companyUnit }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO units(variant_id,rental_price,approval_status,shipment_status,company_received_at,ownership_type)
+       VALUES ($1,100,'APPROVED','RECEIVED',now(),'COMPANY_OWNED') RETURNING id`, [variantId],
     );
     const createQuote = () => api().post(quotes).auth(client.token, client.options).expect(201);
     const confirm = (quoteId: string, method: 'CASH' | 'ONLINE_MOCK', key: string, token = customer.accessToken) =>
@@ -1004,12 +1008,13 @@ describe('Database-backed authentication (e2e)', () => {
       .expect(({ body }) => expect(body.data).toEqual(quote));
 
     for (const [index, method] of (['CASH', 'ONLINE_MOCK'] as const).entries()) {
+      const secondaryUnit = method === 'CASH' ? otherUnit : companyUnit;
       const suffix = 10 + index * 3;
       const dates = { rentalStart: `2031-02-${suffix}T10:00:00Z`, rentalEnd: `2031-02-${suffix + 2}T10:00:00Z` };
       const addressPath = '/api/v1/account/addresses';
       const { body: { data: savedAddress } } = await api().post(addressPath).auth(customer.accessToken, bearer)
         .send({ city: 'Quote Test City', area: 'Quote Test Area', street: 'Quoted Street' }).expect(201);
-      for (const selectedUnit of [unitId, otherUnit]) {
+      for (const selectedUnit of [unitId, secondaryUnit]) {
         const { body: { data: selected } } = await api().post(cart + '/items').auth(customer.accessToken, bearer)
           .send({ ...dates, unitId: selectedUnit }).expect(201);
         const selectedItem = selected.items.find((candidate: { unit: { id: string } }) => candidate.unit.id === selectedUnit);
@@ -1048,7 +1053,7 @@ describe('Database-backed authentication (e2e)', () => {
           await dataSource.query('ALTER TABLE payments DROP CONSTRAINT checkout_injected_failure');
         }
       }
-      await dataSource.query('UPDATE units SET rental_price = 300 WHERE id = ANY($1::uuid[])', [[unitId, otherUnit]]);
+      await dataSource.query('UPDATE units SET rental_price = 300 WHERE id = ANY($1::uuid[])', [[unitId, secondaryUnit]]);
       await dataSource.query('UPDATE insurance_policies SET insurance_amount = 90 WHERE variant_id = $1', [variantId]);
       const key = 'checkout-connected-' + method;
       const attempts = await Promise.all([
@@ -1060,7 +1065,7 @@ describe('Database-backed authentication (e2e)', () => {
         attempts[2].status === 201 ? [201, 409, 409] : [201, 201, 409],
       );
       const order = wins[0].body.data;
-      await dataSource.query('UPDATE units SET rental_price = 100 WHERE id = ANY($1::uuid[])', [[unitId, otherUnit]]);
+      await dataSource.query('UPDATE units SET rental_price = 100 WHERE id = ANY($1::uuid[])', [[unitId, secondaryUnit]]);
       await dataSource.query('UPDATE insurance_policies SET insurance_amount = 25 WHERE variant_id = $1', [variantId]);
       expect(wins.every(({ body }) => body.data.orderId === order.orderId)).toBe(true);
       await confirm(order.quoteId, method, attempts[2].status === 201 ? key + '-competing' : key).expect(201)
@@ -1085,7 +1090,9 @@ describe('Database-backed authentication (e2e)', () => {
         'SELECT count(*)::int AS count FROM order_tasks WHERE order_item_id = ANY($1::uuid[])',
         [booked.map(({ itemId }) => itemId)],
       )).toEqual([{ count: 4 }]);
-      expect(order.payment).toMatchObject({ status: 'PENDING', amount: candidate.totalAmount, method });
+      expect(order.payment).toMatchObject({ status: method === 'CASH' ? 'PENDING' : 'PAID', amount: candidate.totalAmount, method });
+      expect(await dataSource.query(`SELECT entry_type, amount FROM ledger_entries WHERE payment_id = $1`, [order.payment.id]))
+        .toEqual(method === 'CASH' ? [] : [{ entry_type: 'CHECKOUT_PAYMENT_COLLECTED', amount: candidate.totalAmount }]);
       await adminAction('delivery-assignment').send({ employeeId: employee.id }).expect(200);
       await employeeAction('dispatch').send({ companyLocationId }).expect(409);
       for (const row of booked) {
@@ -1094,7 +1101,6 @@ describe('Database-backed authentication (e2e)', () => {
       }
       await employeeAction('dispatch').send({ companyLocationId }).expect(200);
       if (method === 'ONLINE_MOCK') {
-        await employeeAction('handover').send({}).expect(409);
         await api().post('/api/v1/payments/' + order.payment.id + '/online-mock/confirm')
           .auth(customer.accessToken, bearer).set('Idempotency-Key', 'checkout-connect-payment').expect(200);
       } else {
@@ -1135,6 +1141,15 @@ describe('Database-backed authentication (e2e)', () => {
           } finally {
             await dataSource.query('ALTER TABLE order_status_history DROP CONSTRAINT pickup_history_failure');
           }
+          await dataSource.query(`ALTER TABLE payouts ADD CONSTRAINT supplier_payout_insert_failure
+            CHECK (order_id <> '${order.orderId}'::uuid) NOT VALID`);
+          try {
+            await pickup().expect(500);
+            await readStatus('RECEIVED');
+            expect(await dataSource.query('SELECT id FROM payouts WHERE order_id = $1', [order.orderId])).toEqual([]);
+          } finally {
+            await dataSource.query('ALTER TABLE payouts DROP CONSTRAINT supplier_payout_insert_failure');
+          }
           const attempts = await Promise.all([pickup(), pickup()]);
           expect(attempts.map(({ status }) => status).sort()).toEqual([200, 409]);
         }
@@ -1147,16 +1162,21 @@ describe('Database-backed authentication (e2e)', () => {
       [order.orderId])).toEqual([{ to_status: 'RETURNED', changed_by: clerk.id }, { to_status: 'QUALITY_CHECKED', changed_by: clerk.id }]);
       await expect(dataSource.query("UPDATE orders SET status = 'CLOSED' WHERE id = $1", [order.orderId]))
         .rejects.toThrow('ORDER_AUTOMATIC_LIFECYCLE');
-      if (method === 'CASH') {
-        await dataSource.query(`WITH payout AS (
-          INSERT INTO payouts(order_id, owner_user_id, amount, payout_method)
-          SELECT $1, i.owner_user_id, sum(i.owner_amount), 'CASH' FROM order_items i
-          JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1 GROUP BY i.owner_user_id
-          RETURNING id, owner_user_id
-        ) INSERT INTO payout_items(payout_id, order_item_id, amount)
-          SELECT payout.id, i.id, i.owner_amount FROM payout JOIN order_items i ON i.owner_user_id = payout.owner_user_id
-          JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1`, [order.orderId]);
-      }
+      const obligations = () => dataSource.query<Array<{ id: string; owner_user_id: string; amount: string; payout_method: string | null; status: string }>>(
+        'SELECT id, owner_user_id, amount, payout_method, status FROM payouts WHERE order_id = $1 ORDER BY owner_user_id', [order.orderId],
+      );
+      const pendingObligations = await obligations();
+      const suppliers = method === 'CASH' ? [outsider.id, admin.id].sort() : [outsider.id];
+      expect(pendingObligations).toEqual(suppliers.map((owner_user_id) =>
+        ({ id: expect.any(String), owner_user_id, amount: '170.00', payout_method: null, status: 'PENDING' })));
+      expect(await dataSource.query(`
+        SELECT p.owner_user_id, i.owner_user_id AS item_owner, i.rental_price, i.platform_commission, pi.amount
+        FROM payouts p JOIN payout_items pi ON pi.payout_id = p.id JOIN order_items i ON i.id = pi.order_item_id
+        WHERE p.order_id = $1 ORDER BY p.owner_user_id
+      `, [order.orderId])).toEqual(suppliers.map((owner_user_id) =>
+        ({ owner_user_id, item_owner: owner_user_id, rental_price: '200.00', platform_commission: '30.00', amount: '170.00' })));
+      await Promise.all([1, 2].map(() => dataSource.query('SELECT advance_customer_order($1)', [order.orderId])));
+      expect(await obligations()).toEqual(pendingObligations);
       for (const [itemIndex, row] of booked.entries()) {
         await readStatus('QUALITY_CHECKED');
         const [{ id: inspectionId }] = await dataSource.query<Array<{ id: string }>>(
@@ -1188,8 +1208,7 @@ describe('Database-backed authentication (e2e)', () => {
         }
       }
       await readStatus('CLOSED');
-      expect(await dataSource.query('SELECT status FROM payouts WHERE order_id = $1', [order.orderId]))
-        .toEqual(method === 'CASH' ? [{ status: 'PENDING' }] : []);
+      expect(await obligations()).toEqual(pendingObligations);
       expect(await dataSource.query(`SELECT entry_type, amount FROM ledger_entries WHERE order_id = $1 ORDER BY entry_type`,
         [order.orderId])).toEqual([{ entry_type: 'INSURANCE_REFUNDED', amount: '25.00' },
         { entry_type: 'INSURANCE_RETAINED', amount: '25.00' }, { entry_type: 'CHECKOUT_PAYMENT_COLLECTED', amount: order.payment.amount }]);
@@ -1210,6 +1229,25 @@ describe('Database-backed authentication (e2e)', () => {
           expect(line.rentalStart).toBe(new Date(dates.rentalStart).toISOString());
         }
       });
+      const ownerObligation = pendingObligations.find(({ owner_user_id }) => owner_user_id === outsider.id)!;
+      await api().get('/api/v1/owner/earnings').auth(outsider.accessToken, bearer).expect(200)
+        .expect(({ body }) => expect(body.data.payouts).toEqual(expect.arrayContaining([
+          expect.objectContaining({ id: ownerObligation.id, status: 'PENDING', payoutMethod: null, amount: '170.00' }),
+        ])));
+      for (const obligation of pendingObligations) {
+        const payoutPath = '/api/v1/admin/payouts/' + obligation.id;
+        await api().patch(payoutPath + '/approve').auth(admin.accessToken, bearer).expect(200)
+          .expect(({ body }) => expect(body.data).toMatchObject({ payoutMethod: null, status: 'APPROVED' }));
+        const supplierMethod = obligation.id === ownerObligation.id ? method : 'ONLINE_MOCK';
+        await api().post(payoutPath + '/confirm').auth(admin.accessToken, bearer)
+          .set('Idempotency-Key', 'connected-supplier-' + obligation.id)
+          .send({ method: supplierMethod, ...(supplierMethod === 'CASH' ? { cashReceivedConfirmed: true } : {}) }).expect(200)
+          .expect(({ body }) => expect(body.data).toMatchObject({ method: supplierMethod, status: 'PAID', amount: '170.00' }));
+        expect(await dataSource.query(`
+          SELECT payment_id, amount FROM ledger_entries WHERE payout_id = $1 AND entry_type = 'OWNER_PAYOUT_PAID'
+        `, [obligation.id])).toEqual([{ payment_id: order.payment.id, amount: '170.00' }]);
+      }
+      await readStatus('CLOSED');
     }
     const [{ fee }] = await dataSource.query<Array<{ fee: string }>>(
       `INSERT INTO technician_fee_settings (fee) VALUES (3100)
@@ -1527,6 +1565,13 @@ describe('Database-backed authentication (e2e)', () => {
     await api().post('/api/v1/admin/payouts/invalid/confirm')
       .auth(admin.accessToken, adminAuth).set('Idempotency-Key', 'invalid-id').send({ method: 'ONLINE_MOCK' }).expect(400);
     const mockPayout = payouts.find((payout) => payout.owner_user_id === admin.id)!;
+    const [{ id: mockCustomerPayment }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO payments (order_id, user_id, amount, payment_method)
+      SELECT o.id, o.user_id, o.total_amount, 'ONLINE_MOCK' FROM orders o JOIN payouts p ON p.order_id = o.id
+      WHERE p.id = $1 RETURNING payments.id
+    `, [mockPayout.id]);
+    await api().post('/api/v1/payments/' + mockCustomerPayment + '/online-mock/confirm').auth(customer.accessToken, adminAuth)
+      .set('Idempotency-Key', 'supporting-payout-collection').expect(200);
     const finance = '/api/v1/admin/payouts';
     const payoutPath = finance + '/' + mockPayout.id;
     await api().get(finance).auth(customer.accessToken, adminAuth).expect(403);
@@ -1634,12 +1679,13 @@ describe('Database-backed authentication (e2e)', () => {
       }
       const path = request.url.split('?')[0].replace('{{baseUrl}}', '')
         .replace(/\{\{(?:managedAdminId|employeeId)\}\}/, '{id}').replace('{{addressId}}', '{addressId}')
-        .replace('{{packageId}}', '{packageId}').replace('{{itemId}}', '{itemId}').replace('{{quoteId}}', '{quoteId}').replace('{{checkoutOrderId}}', '{orderId}');
+        .replace('{{packageId}}', '{packageId}').replace('{{itemId}}', '{itemId}').replace('{{quoteId}}', '{quoteId}').replace('{{checkoutOrderId}}', '{orderId}')
+        .replace('{{payoutId}}', '{payoutId}');
       return request.method + ' ' + path;
     });
     const authCollectionRoutes = registered.filter((signature) =>
-      / \/api\/v1\/(auth\/|account\/|quotes(?:$|\/\{quoteId\}(?:\/confirm)?$)|orders\/\{orderId\}$|health$|technician\/orders\/|admin\/(admins|employees)(\/|$)|admin\/orders\/\{orderId\}\/technician-visit)/.test(signature));
-    expect(authCollectionRoutes).toHaveLength(42);
+      / \/api\/v1\/(auth\/|account\/|quotes(?:$|\/\{quoteId\}(?:\/confirm)?$)|orders\/\{orderId\}$|health$|technician\/orders\/|owner\/earnings$|admin\/(admins|employees|payouts)(\/|$)|admin\/orders\/\{orderId\}\/technician-visit)/.test(signature));
+    expect(authCollectionRoutes).toHaveLength(46);
     expect(postmanSignatures.sort()).toEqual(authCollectionRoutes.sort());
     expect(Object.entries(runtime.paths).flatMap(([path, methods]) => Object.keys(methods)
       .map((method) => method.toUpperCase() + ' ' + path)).sort()).toEqual(registered.sort());
@@ -2044,7 +2090,7 @@ describe('Database-backed authentication (e2e)', () => {
     expect(await paymentStatus()).toEqual([{ status: 'PAID' }]);
   }, 30000);
 
-  async function phase8AuditActor(label: string, role: 'CLIENT' | 'ADMIN' | 'EMPLOYEE', provider = false) {
+  async function phase8AuditActor(label: string, role: 'CLIENT' | 'ADMIN' | 'EMPLOYEE' | 'SUPER_ADMIN', provider = false) {
     const phone = '+121' + (BigInt('0x' + randomBytes(7).toString('hex')) % 10000000000n).toString().padStart(10, '0');
     const [{ id }] = await dataSource.query<Array<{ id: string }>>(`
       INSERT INTO users (full_name, phone, password_hash, phone_verified_at, business_name, owner_verified,
@@ -2064,6 +2110,212 @@ describe('Database-backed authentication (e2e)', () => {
       { secret: process.env.JWT_ACCESS_SECRET, expiresIn });
     return { id, employeeId, accessToken: sign(900), expired: sign(-60) };
   }
+
+  it('Phase 9 HTTP audit protects existing payouts, cash attestations and owner history', async () => {
+    const admin = await phase8AuditActor('Phase9 Admin', 'ADMIN');
+    const root = await phase8AuditActor('Phase9 Super Admin', 'SUPER_ADMIN');
+    const owner = await phase8AuditActor('Phase9 owner', 'CLIENT', true);
+    const outsider = await phase8AuditActor('Phase9 other owner', 'CLIENT', true);
+    const customer = await phase8AuditActor('Phase9 customer', 'CLIENT');
+    const employee = await phase8AuditActor('Phase9 employee', 'EMPLOYEE');
+    const technician = await phase8AuditActor('Phase9 technician', 'EMPLOYEE');
+    await dataSource.query("INSERT INTO technicians(employee_id, full_name) VALUES ($1,'Phase9 Technician')", [technician.employeeId]);
+    await seedDeliveryTasks(owner.id, customer.id, null, 'PHASE9-OWNER-1', 1);
+    await seedDeliveryTasks(owner.id, customer.id, null, 'PHASE9-OWNER-2', 1);
+    await seedDeliveryTasks(outsider.id, customer.id, null, 'PHASE9-OWNER-3', 1);
+    const rows = await dataSource.query<Array<{ id: string; orderId: string; ownerId: string }>>(`
+      WITH snapshot AS (
+        SELECT l.order_id, i.id AS item_id, i.owner_user_id, i.owner_amount, o.order_number
+        FROM order_lines l JOIN orders o ON o.id = l.order_id JOIN order_items i ON i.order_line_id = l.id
+        WHERE o.order_number LIKE 'PHASE9-OWNER-%'
+      ), new_payouts AS (
+        INSERT INTO payouts(order_id, owner_user_id, amount, payout_method, created_at)
+        SELECT order_id, owner_user_id, owner_amount, 'CASH',
+          '2031-02-20T10:00:00.000100Z'::timestamptz + right(order_number,1)::int * interval '1 microsecond'
+        FROM snapshot RETURNING *
+      ), new_items AS (
+        INSERT INTO payout_items(payout_id, order_item_id, amount)
+        SELECT p.id,s.item_id,s.owner_amount FROM snapshot s JOIN new_payouts p USING(order_id)
+      )
+      SELECT id, order_id AS "orderId", owner_user_id AS "ownerId" FROM new_payouts ORDER BY created_at DESC
+    `);
+    const [foreign, own, earlier] = rows;
+    const list = '/api/v1/admin/payouts';
+    const earnings = '/api/v1/owner/earnings';
+    const approve = list + '/' + own.id + '/approve';
+    const confirm = list + '/' + own.id + '/confirm';
+    const bearer = { type: 'bearer' as const };
+    const endpoints = [['get', list], ['get', earnings], ['patch', approve], ['post', confirm]] as const;
+    const runtime = createWorkingSwagger(app);
+    const validator = addFormats(new Ajv2020({ strict: false }));
+    const responseMatches = (method: 'get' | 'patch' | 'post', path: string, status = 200) =>
+      ({ body }: { body: unknown }) => {
+        const definition = runtime.paths[path.replace(own.id, '{payoutId}')][method]?.responses[status];
+        if (!definition || '$ref' in definition) throw new Error('Missing payout response definition');
+        const schema = definition.content?.['application/json']?.schema;
+        if (!schema) throw new Error('Missing payout response schema');
+        const validate = validator.compile({ ...schema, components: runtime.components });
+        if (!validate(body)) throw new Error(validator.errorsText(validate.errors));
+      };
+    for (const [method, path] of endpoints) {
+      for (const token of [undefined, 'not-a-token', admin.expired]) {
+        const call = api()[method](path);
+        if (token) call.auth(token, bearer);
+        await call.expect(401).expect(responseMatches(method, path, 401));
+      }
+      for (const actor of [root, employee, technician, ...(path === earnings ? [admin] : [owner, customer])]) {
+        await api()[method](path).auth(actor.accessToken, bearer).expect(403).expect(responseMatches(method, path, 403));
+      }
+    }
+    const first = await api().get(earnings).auth(owner.accessToken, bearer).query({ pageSize: 1 }).expect(200)
+      .expect(responseMatches('get', earnings));
+    expect(first.body.data.payouts).toEqual([{
+      id: own.id, amount: '85.00', currency: 'SYP', payoutMethod: 'CASH', status: 'PENDING',
+      paymentReference: null, createdAt: '2031-02-20T10:00:00.000Z',
+    }]);
+    await api().get(earnings).auth(owner.accessToken, bearer).query({ cursor: first.body.data.nextCursor }).expect(200)
+      .expect(({ body }) => expect(body.data.payouts.map(({ id }: { id: string }) => id)).toEqual([earlier.id]));
+    await api().get(earnings).auth(outsider.accessToken, bearer).query({ cursor: first.body.data.nextCursor }).expect(400)
+      .expect(({ body }) => expect(body.error.code).toBe('INVALID_CURSOR'));
+    await api().get(earnings).auth(outsider.accessToken, bearer).expect(200)
+      .expect(({ body }) => expect(body.data.payouts.map(({ id }: { id: string }) => id)).toEqual([foreign.id]));
+    await api().get('/api/v1/orders/' + own.orderId).auth(owner.accessToken, bearer).expect(404);
+    await api().get(list).auth(admin.accessToken, bearer).expect(200).expect(responseMatches('get', list))
+      .expect(({ body }) => expect(body.data.items).toEqual(expect.arrayContaining([expect.objectContaining({ id: own.id })])));
+    const adminPage = await api().get(list).auth(admin.accessToken, bearer).query({ pageSize: 1 }).expect(200);
+    expect(adminPage.body.data.items[0].id).toBe(foreign.id);
+    await api().get(list).auth(admin.accessToken, bearer).query({ pageSize: 1, cursor: adminPage.body.data.nextCursor }).expect(200)
+      .expect(({ body }) => expect(body.data.items[0].id).toBe(own.id));
+    const submit = (body: object, key = 'phase9-cash-confirm') => api().post(confirm).auth(admin.accessToken, bearer)
+      .set('Idempotency-Key', key).send(body);
+    const [{ id: original }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO payments(order_id,user_id,amount,payment_method)
+      SELECT id,user_id,total_amount,'CASH' FROM orders WHERE id = $1 RETURNING id
+    `, [own.orderId]);
+    const collectionRequired = ({ body }: { body: { error: { code: string } } }) =>
+      expect(body.error.code).toBe('ORIGINAL_CUSTOMER_COLLECTION_REQUIRED');
+    await submit({ method: 'CASH', cashReceivedConfirmed: true }).expect(409).expect(collectionRequired);
+    await api().patch(approve).auth(admin.accessToken, bearer).expect(409).expect(collectionRequired);
+    await expect(dataSource.query("UPDATE payouts SET status = 'APPROVED' WHERE id = $1", [own.id]))
+      .rejects.toThrow('Verified original customer collection is required');
+    const [{ id: warehouse }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO company_locations(name,city,area,street) VALUES ('Phase9','Depot','Depot','Depot') RETURNING id
+    `);
+    await dataSource.query(`
+      UPDATE units SET shipment_status = 'RECEIVED', company_received_at = now(), company_received_by = $2
+      WHERE id IN (SELECT i.unit_id FROM order_items i JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1)
+    `, [own.orderId, admin.id]);
+    await api().patch('/api/v1/admin/orders/' + own.orderId + '/delivery-assignment').auth(admin.accessToken, bearer)
+      .send({ employeeId: employee.employeeId }).expect(200);
+    await api().patch('/api/v1/delivery/orders/' + own.orderId + '/dispatch').auth(employee.accessToken, bearer)
+      .send({ companyLocationId: warehouse }).expect(200);
+    await api().patch('/api/v1/delivery/orders/' + own.orderId + '/handover').auth(employee.accessToken, bearer)
+      .send({ cashPaymentReceived: true, amount: '100.00', currency: 'SYP' }).expect(200);
+    const approvals = await Promise.all([api().patch(approve).auth(admin.accessToken, bearer), api().patch(approve).auth(admin.accessToken, bearer)]);
+    expect(approvals.map(({ status }) => status).sort()).toEqual([200, 409]);
+    for (const result of approvals) responseMatches('patch', approve, result.status)(result);
+    for (const body of [{ method: 'CASH' }, { method: 'CASH', cashReceivedConfirmed: false },
+      { method: 'CASH', cashReceivedConfirmed: 'true' }, { method: 'CASH', cashReceivedConfirmed: null },
+      { method: 'ONLINE_MOCK', cashReceivedConfirmed: true }, { method: 'CASH', amount: '85.00' }]) {
+      await submit(body).expect(400);
+    }
+    await dataSource.query(`ALTER TABLE ledger_entries ADD CONSTRAINT phase9_injected_ledger_failure
+      CHECK (payout_id IS DISTINCT FROM '${own.id}'::uuid) NOT VALID`);
+    const valid = { method: 'CASH', cashReceivedConfirmed: true };
+    try {
+      await submit(valid).expect(500);
+      expect(await dataSource.query('SELECT status, paid_at FROM payouts WHERE id = $1', [own.id]))
+        .toEqual([{ status: 'APPROVED', paid_at: null }]);
+      expect(await dataSource.query('SELECT id FROM payout_confirmations WHERE payout_id = $1', [own.id])).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE ledger_entries DROP CONSTRAINT phase9_injected_ledger_failure');
+    }
+    const [paid, replay] = await Promise.all([submit(valid).expect(200).expect(responseMatches('post', confirm)), submit(valid).expect(200)]);
+    expect(replay.body).toEqual(paid.body);
+    expect(paid.body.data).toMatchObject({ status: 'PAID', method: 'CASH', amount: '85.00', currency: 'SYP' });
+    expect(await dataSource.query('SELECT amount, confirmed_by, owner_payment_received_at FROM payout_confirmations WHERE payout_id = $1', [own.id]))
+      .toEqual([{ amount: '85.00', confirmed_by: admin.id, owner_payment_received_at: expect.any(Date) }]);
+    expect(await dataSource.query('SELECT entry_type, amount FROM ledger_entries WHERE payout_id = $1', [own.id]))
+      .toEqual([{ entry_type: 'OWNER_PAYOUT_PAID', amount: '85.00' }]);
+    expect(await dataSource.query('SELECT payment_id FROM ledger_entries WHERE payout_id = $1', [own.id]))
+      .toEqual([{ payment_id: original }]);
+    expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [own.orderId])).toEqual([{ status: 'RECEIVED' }]);
+  }, 30000);
+
+  it('creates a Phase 9 obligation at quality before collection and keeps payout approval blocked', async () => {
+    const admin = await phase8AuditActor('Phase9 unpaid admin', 'ADMIN');
+    const employee = await phase8AuditActor('Phase9 unpaid employee', 'EMPLOYEE');
+    const provider = await phase8AuditActor('Phase9 unpaid owner', 'CLIENT', true);
+    const customer = await phase8AuditActor('Phase9 unpaid customer', 'CLIENT');
+    await seedDeliveryTasks(provider.id, customer.id, null, 'PHASE9-QUALITY-UNPAID', 1);
+    const [{ id: orderId }] = await dataSource.query<Array<{ id: string }>>(
+      "SELECT id FROM orders WHERE order_number = 'PHASE9-QUALITY-UNPAID'",
+    );
+    const [{ id: paymentId }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO payments(order_id,user_id,amount,payment_method)
+      SELECT id,user_id,total_amount,'CASH' FROM orders WHERE id = $1 RETURNING payments.id
+    `, [orderId]);
+    const [{ id: companyLocationId }] = await dataSource.query<Array<{ id: string }>>(`
+      INSERT INTO company_locations(name,city,area,street) VALUES ('Unpaid fixture','Depot','Depot','Depot') RETURNING id
+    `);
+    const bearer = { type: 'bearer' as const };
+    const adminOrder = '/api/v1/admin/orders/' + orderId;
+    await api().patch(adminOrder + '/delivery-assignment').auth(admin.accessToken, bearer)
+      .send({ employeeId: employee.employeeId }).expect(200);
+    // Fixture for an order with operational handover evidence and outstanding collection.
+    // A standard new CASH handover records full collection and cannot create this state.
+    const [{ id: outboundId }] = await dataSource.query<Array<{ id: string }>>(`
+      WITH completed AS (
+        UPDATE order_tasks SET status = 'COMPLETED', started_at = now(), completed_at = now(), company_location_id = $2,
+          client_address_id = (SELECT delivery_address_id FROM order_lines WHERE order_id = $1)
+        WHERE task_type = 'DELIVERY_TO_CLIENT' AND order_item_id IN (
+          SELECT i.id FROM order_items i JOIN order_lines l ON l.id = i.order_line_id WHERE l.order_id = $1
+        ) RETURNING id
+      ) SELECT id FROM completed
+    `, [orderId, companyLocationId]);
+    await dataSource.query("UPDATE orders SET status = 'RECEIVED' WHERE id = $1", [orderId]);
+    const [{ taskId, unitId }] = await dataSource.query<Array<{ taskId: string; unitId: string }>>(`
+      SELECT t.id AS "taskId", i.unit_id AS "unitId" FROM order_tasks t
+      JOIN order_items i ON i.id = t.order_item_id JOIN order_lines l ON l.id = i.order_line_id
+      WHERE l.order_id = $1 AND t.task_type = 'RETURN_PICKUP'
+    `, [orderId]);
+    await api().patch(adminOrder + '/return-assignment').auth(admin.accessToken, bearer)
+      .send({ employeeId: employee.employeeId }).expect(200);
+    await api().patch('/api/v1/delivery/tasks/' + taskId + '/return-pickup').auth(employee.accessToken, bearer)
+      .send({ unitId, companyLocationId, outcome: 'PICKED_UP', inspection: { conditionGrade: 'GOOD', insuranceDecision: 'NOT_GOOD' } }).expect(200);
+    const [{ id: payoutId }] = await dataSource.query<Array<{ id: string }>>('SELECT id FROM payouts WHERE order_id = $1', [orderId]);
+    expect(await dataSource.query(`
+      SELECT o.status AS order_status, p.status AS payment_status, po.status, po.amount, po.payout_method
+      FROM payouts po JOIN orders o ON o.id = po.order_id JOIN payments p ON p.order_id = o.id WHERE po.id = $1
+    `, [payoutId])).toEqual([{ order_status: 'QUALITY_CHECKED', payment_status: 'PENDING', status: 'PENDING', amount: '85.00', payout_method: null }]);
+    const payoutPath = '/api/v1/admin/payouts/' + payoutId;
+    const approve = () => api().patch(payoutPath + '/approve').auth(admin.accessToken, bearer);
+    const confirm = () => api().post(payoutPath + '/confirm').auth(admin.accessToken, bearer)
+      .set('Idempotency-Key', 'phase9-unpaid-payout').send({ method: 'ONLINE_MOCK' });
+    await approve().expect(409).expect(({ body }) => expect(body.error.code).toBe('ORIGINAL_CUSTOMER_COLLECTION_REQUIRED'));
+    await confirm().expect(409).expect(({ body }) => expect(body.error.code).toBe('ORIGINAL_CUSTOMER_COLLECTION_REQUIRED'));
+    expect(await dataSource.query('SELECT id FROM ledger_entries WHERE payout_id = $1', [payoutId])).toEqual([]);
+    // Record matching original collection on the exceptional fixture. The normal handover route is covered separately.
+    await dataSource.transaction(async (manager) => {
+      await manager.query(`
+        INSERT INTO cash_remittances(payment_id,employee_id,order_task_id,amount,received_at)
+        VALUES ($1,$2,$3,100,now())
+      `, [paymentId, employee.employeeId, outboundId]);
+      await manager.query(`
+        INSERT INTO ledger_entries(order_id,payment_id,entry_type,amount,created_by)
+        VALUES ($1,$2,'CHECKOUT_PAYMENT_COLLECTED',100,$3)
+      `, [orderId, paymentId, employee.id]);
+      await manager.query("UPDATE payments SET status = 'PAID', paid_at = now() WHERE id = $1", [paymentId]);
+    });
+    await approve().expect(200);
+    const paid = await confirm().expect(200);
+    await dataSource.query("UPDATE payments SET status = 'FAILED' WHERE id = $1", [paymentId]);
+    await confirm().expect(200).expect(({ body }) => expect(body).toEqual(paid.body));
+    expect(await dataSource.query('SELECT payment_id FROM ledger_entries WHERE payout_id = $1', [payoutId]))
+      .toEqual([{ payment_id: paymentId }]);
+    expect(await dataSource.query('SELECT status FROM orders WHERE id = $1', [orderId]))
+      .toEqual([{ status: 'QUALITY_CHECKED' }]);
+  }, 30000);
 
   const phase8Operations = [
     { method: 'get', path: '/api/v1/admin/orders/{orderId}/technician-visit', id: 'AdminTechnicianVisitsController_review_v1', role: 'ADMIN' },

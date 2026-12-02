@@ -23,8 +23,9 @@ export class PayoutEntity {
     type: 'enum',
     enum: payoutMethods,
     enumName: 'payout_method',
+    nullable: true,
   })
-  payoutMethod!: (typeof payoutMethods)[number];
+  payoutMethod!: (typeof payoutMethods)[number] | null;
 
   @Column({ type: 'enum', enum: payoutStatuses, enumName: 'payout_status' })
   status!: (typeof payoutStatuses)[number];

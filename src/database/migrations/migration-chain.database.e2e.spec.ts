@@ -65,11 +65,14 @@ describe('PostgreSQL migration chain (e2e)', () => {
       expect(await source.showMigrations()).toBe(false);
       expect(await source.runMigrations()).toEqual([]);
       await source.undoLastMigration();
+      expect(await source.query("SELECT to_regprocedure('verified_supplier_payout_collection(uuid)') AS verifier"))
+        .toEqual([{ verifier: null }]);
+      await source.undoLastMigration();
       expect(await source.query("SELECT to_regclass('technician_failed_fee_decisions') AS decisions")).toEqual([{ decisions: null }]);
       await source.undoLastMigration();
       expect(await source.query("SELECT to_regclass('technician_visit_evidence') AS evidence")).toEqual([{ evidence: null }]);
       expect((await source.runMigrations()).map(({ name }) => name))
-        .toEqual(['TechnicianVisits1920000000000', 'FailedTechnicianVisits1930000000000']);
+        .toEqual(['TechnicianVisits1920000000000', 'FailedTechnicianVisits1930000000000', 'SupplierPayoutObligations1940000000000']);
       expect(await source.query(
         `SELECT to_regclass('providers') IS NULL AS providers_removed,
                 to_regclass('publication_requests') IS NOT NULL AS publications,
@@ -185,7 +188,7 @@ describe('PostgreSQL migration chain (e2e)', () => {
   });
 
   it('preserves populated legacy report and custody records without verifying receipt', async () => {
-    await withDisposableDatabase(migrationClasses.filter((migration) => ![1850000000000, 1860000000000, 1870000000000, 1880000000000, 1890000000000, 1900000000000, 1910000000000, 1920000000000, 1930000000000]
+    await withDisposableDatabase(migrationClasses.filter((migration) => ![1850000000000, 1860000000000, 1870000000000, 1880000000000, 1890000000000, 1900000000000, 1910000000000, 1920000000000, 1930000000000, 1940000000000]
       .some((timestamp) => (typeof migration === 'string' ? migration : migration.name).endsWith(String(timestamp)))), async (source) => {
       await source.runMigrations();
       const [legacy] = await source.query<Array<{ taskId: string; itemId: string; employeeId: string; userId: string; reportId: string; quoteId: string; cartLineId: string }>>(`
@@ -268,6 +271,7 @@ describe('PostgreSQL migration chain (e2e)', () => {
           'AutomaticOrderLifecycle1910000000000',
           'TechnicianVisits1920000000000',
           'FailedTechnicianVisits1930000000000',
+          'SupplierPayoutObligations1940000000000',
         ]);
         expect(await current.showMigrations()).toBe(false);
         await current.query('DELETE FROM cart_lines WHERE id = $1', [legacy.cartLineId]);
