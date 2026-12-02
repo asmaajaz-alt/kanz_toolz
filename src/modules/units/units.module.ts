@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   PriceReviewRequestEntity,
@@ -23,6 +24,7 @@ import { UnitsService } from './units.service';
 
 @Module({
   imports: [
+    ActivityLogsModule,
     TypeOrmModule.forFeature([
       UnitEntity,
       UnitMediaEntity,

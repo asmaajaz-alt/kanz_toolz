@@ -24,6 +24,8 @@ describe('FinanceService', () => {
     payoutStatus?: 'PENDING' | 'APPROVED' | 'PROCESSING' | 'PAID' | 'FAILED';
     priorRequest?: Record<string, unknown> | null;
     amount?: string;
+    activity?: { record: jest.Mock };
+    notifications?: { save: jest.Mock; deliver: jest.Mock };
   }) {
     const payout = {
       id: 'payout-1',
@@ -65,7 +67,7 @@ describe('FinanceService', () => {
       ),
     };
     return {
-      service: new FinanceService(dataSource as never),
+      service: new FinanceService(dataSource as never, options?.activity as never, options?.notifications as never),
       payouts,
       confirmations,
       ledger,
@@ -156,5 +158,30 @@ describe('FinanceService', () => {
       .rejects.toMatchObject({ response: { code: 'PAYOUT_AMOUNT_NOT_POSITIVE' } });
     expect(confirmations.save).not.toHaveBeenCalled();
     expect(ledger.save).not.toHaveBeenCalled();
+  });
+
+  it('records payout approval only after the status change succeeds', async () => {
+    const activity = { record: jest.fn() };
+    const notifications = {
+      save: jest.fn(async () => ({ userId: 'owner-1', title: 'Payout approved', body: 'A payout for your unit was approved.', notificationType: 'PAYOUT_APPROVED', referenceId: 'payout-1' })),
+      deliver: jest.fn(),
+    };
+    const { service } = createService({ payoutStatus: 'PENDING', activity, notifications });
+    await service.approvePayout('admin-1', 'payout-1');
+    expect(activity.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      actorId: 'admin-1', action: 'PAYOUT_APPROVED', entityType: 'payout', entityId: 'payout-1',
+    }));
+    expect(notifications.save).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: 'owner-1' }));
+    expect(notifications.deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not record payout approval when the payout is not pending', async () => {
+    const activity = { record: jest.fn() };
+    const notifications = { save: jest.fn(), deliver: jest.fn() };
+    const { service } = createService({ payoutStatus: 'PAID', activity, notifications });
+    await expect(service.approvePayout('admin-1', 'payout-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(activity.record).not.toHaveBeenCalled();
+    expect(notifications.save).not.toHaveBeenCalled();
+    expect(notifications.deliver).not.toHaveBeenCalled();
   });
 });

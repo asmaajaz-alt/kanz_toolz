@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID, createHash } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
@@ -11,6 +12,8 @@ import {
   cursorPage,
   parseCursor,
 } from '../../common/pagination/cursor-pagination';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { IdempotencyKeyEntity } from '../payments/entities/payments.entities';
 import {
   LedgerEntryEntity,
@@ -21,7 +24,11 @@ import { ConfirmPayoutDto } from './dto/payout.dto';
 
 @Injectable()
 export class FinanceService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async listPayouts(query: CursorQueryDto) {
     const cursor = parseCursor(query.cursor);
@@ -45,6 +52,7 @@ export class FinanceService {
   }
 
   async approvePayout(adminUserId: string, payoutId: string) {
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const payouts = manager.getRepository(PayoutEntity);
       const payout = await payouts.findOne({
@@ -63,7 +71,22 @@ export class FinanceService {
       payout.approvedBy = adminUserId;
       payout.approvedAt = new Date();
       payout.updatedAt = new Date();
-      return payouts.save(payout);
+      const saved = await payouts.save(payout);
+      if (this.activity) {
+        await this.activity.record(manager, {
+          actorId: adminUserId, action: 'PAYOUT_APPROVED', entityType: 'payout', entityId: saved.id,
+        });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: saved.ownerUserId, title: 'Payout approved', body: 'A payout for your unit was approved.',
+          notificationType: 'PAYOUT_APPROVED', referenceType: 'payout', referenceId: saved.id,
+        }));
+      }
+      return saved;
+    }).then(async (saved) => {
+      await this.notifications?.deliver(notices);
+      return saved;
     });
   }
 
@@ -88,6 +111,7 @@ export class FinanceService {
     const requestHash = createHash('sha256')
       .update(`PAYOUT_CONFIRM:${payoutId}:${input.method}`)
       .digest('hex');
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const payouts = manager.getRepository(PayoutEntity);
       const payout = await payouts.findOne({
@@ -165,6 +189,17 @@ export class FinanceService {
           createdBy: adminUserId,
           createdAt: now,
         });
+        if (this.activity) {
+          await this.activity.record(manager, {
+            actorId: adminUserId, action: 'PAYOUT_CONFIRMED', entityType: 'payout', entityId: payout.id,
+          });
+        }
+        if (this.notifications) {
+          notices.push(await this.notifications.save(manager, {
+            userId: payout.ownerUserId, title: 'Payout confirmed', body: 'Your payout was confirmed.',
+            notificationType: 'PAYOUT_CONFIRMED', referenceType: 'payout', referenceId: payout.id,
+          }));
+        }
       }
 
       const response = {
@@ -197,6 +232,9 @@ export class FinanceService {
         }
         return conflictingRequest.responseBody;
       }
+      return response;
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
       return response;
     });
   }

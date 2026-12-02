@@ -6,6 +6,7 @@ import { HealthModule } from './health/health.module';
 import { RedisModule } from './redis/redis.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
 import { CartModule } from './modules/cart/cart.module';
 import { CategoriesModule } from './modules/categories/categories.module';
@@ -21,6 +22,7 @@ import { PackagesModule } from './modules/packages/packages.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProductsModule } from './modules/products/products.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
 import { TechniciansModule } from './modules/technicians/technicians.module';
 import { UnitsModule } from './modules/units/units.module';
 import { UsersModule } from './modules/users/users.module';
@@ -54,6 +56,8 @@ import { JwtAuthGuard, PermissionsGuard, RolesGuard } from './modules/auth/auth.
     TechniciansModule,
     ReviewsModule,
     NotificationsModule,
+    ActivityLogsModule,
+    StatisticsModule,
     EmployeesModule,
     FinanceModule,
     AdminModule,

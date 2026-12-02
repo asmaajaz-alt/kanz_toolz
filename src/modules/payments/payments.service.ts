@@ -3,18 +3,25 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
 import { PaymentEntity, IdempotencyKeyEntity } from './entities/payments.entities';
 import { OrderEntity } from '../orders/entities/orders.entities';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { collectOnlineMockPayment } from './collect-online-mock-payment';
 import { refundFailedTechnicianVisit } from '../technicians/technician-refunds';
 
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async confirmOnlineMock(
     userId: string,
@@ -30,6 +37,7 @@ export class PaymentsService {
     const requestHash = createHash('sha256')
       .update(`ONLINE_MOCK:${paymentId}`)
       .digest('hex');
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const payments = manager.getRepository(PaymentEntity);
       const pointer = await payments.findOneBy({ id: paymentId, userId });
@@ -77,8 +85,20 @@ export class PaymentsService {
 
       if (payment.status === 'PENDING') {
         await collectOnlineMockPayment(manager, payment, new Date());
+        if (this.activity) {
+          await this.activity.record(manager, {
+            actorId: userId, action: 'PAYMENT_CONFIRMED', entityType: 'payment', entityId: payment.id,
+          });
+        }
+        if (this.notifications) {
+          notices.push(await this.notifications.save(manager, {
+            userId, title: 'Payment confirmed', body: 'Your online payment was recorded.',
+            notificationType: 'PAYMENT_CONFIRMED', referenceType: 'payment', referenceId: payment.id,
+          }));
+        }
         if (order.status === 'QUALITY_CHECKED') {
           await manager.query('SELECT advance_customer_order($1)', [order.id]);
+          await this.recordClosure(manager, notices, order.id, userId);
         }
       }
 
@@ -116,6 +136,33 @@ export class PaymentsService {
         return conflictingRequest.responseBody;
       }
       return response;
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
+      return response;
     });
+  }
+
+  private async recordClosure(
+    manager: import('typeorm').EntityManager,
+    notices: SavedNotification[],
+    orderId: string,
+    actorId: string,
+  ) {
+    const [closed] = await manager.query<Array<{ status: string; userId: string }>>(
+      'SELECT status, user_id AS "userId" FROM orders WHERE id = $1',
+      [orderId],
+    );
+    if (closed?.status !== 'CLOSED') return;
+    if (this.activity) {
+      await this.activity.record(manager, {
+        actorId, action: 'ORDER_CLOSED', entityType: 'order', entityId: orderId,
+      });
+    }
+    if (this.notifications) {
+      notices.push(await this.notifications.save(manager, {
+        userId: closed.userId, title: 'Order closed', body: 'Your rental order is complete.',
+        notificationType: 'ORDER_CLOSED', referenceType: 'order', referenceId: orderId,
+      }));
+    }
   }
 }

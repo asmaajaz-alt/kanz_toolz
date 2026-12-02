@@ -3,10 +3,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import {
   cursorPage,
   cursorPredicate,
@@ -40,6 +42,7 @@ export class PublicationRequestsService {
     @InjectRepository(PublicationRequestMediaEntity)
     private readonly requestMedia: Repository<PublicationRequestMediaEntity>,
     private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
   ) {}
 
   async create(userId: string, input: CreatePublicationRequestDto): Promise<PublicationRequestView> {
@@ -147,6 +150,7 @@ export class PublicationRequestsService {
         request.rejectionReason = input.rejectionReason?.trim() ?? null;
         const saved = await requests.save(request);
         const mediaIds = await this.mediaIdsFor(manager, request.id);
+        await this.recordReview(manager, adminUserId, saved.id, 'PUBLICATION_REJECTED');
         return { ...saved, mediaIds };
       }
 
@@ -159,7 +163,15 @@ export class PublicationRequestsService {
       request.rejectionReason = null;
       const saved = await requests.save(request);
       const mediaIds = await this.mediaIdsFor(manager, request.id);
+      await this.recordReview(manager, adminUserId, saved.id, 'PUBLICATION_APPROVED');
       return { ...saved, mediaIds };
+    });
+  }
+
+  private async recordReview(manager: EntityManager, actorId: string, requestId: string, action: string) {
+    if (!this.activity) return;
+    await this.activity.record(manager, {
+      actorId, action, entityType: 'publication_request', entityId: requestId,
     });
   }
 

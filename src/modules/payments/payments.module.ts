@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
 import { OrderEntity } from '../orders/entities/orders.entities';
@@ -12,6 +14,8 @@ import { PaymentsService } from './payments.service';
 
 @Module({
   imports: [
+    ActivityLogsModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([
       PaymentEntity,
       CashRemittanceEntity,

@@ -1,7 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { AvailabilityService } from '../availability/availability.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { DeliveryZonesService } from '../delivery/delivery-zones.service';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
@@ -16,12 +18,15 @@ export class CheckoutService {
     private readonly dataSource: DataSource,
     private readonly availability: AvailabilityService,
     private readonly deliveryZones: DeliveryZonesService,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   confirm(userId: string, quoteId: string, paymentMethod: 'CASH' | 'ONLINE_MOCK', key?: string) {
     if (!key?.trim() || key.length > 255) throw new BadRequestException('IDEMPOTENCY_KEY_REQUIRED');
     quoteId = quoteId.toLowerCase();
     const hash = createHash('sha256').update(`CHECKOUT:${quoteId}:${paymentMethod}`).digest('hex');
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const quotes = manager.getRepository(CheckoutQuoteEntity);
       const quote = await quotes.findOne({
@@ -111,6 +116,24 @@ export class CheckoutService {
         paymentMethod, status: 'PENDING',
       }));
       if (paymentMethod === 'ONLINE_MOCK') await collectOnlineMockPayment(manager, payment, now);
+      if (this.activity) {
+        await this.activity.record(manager, { actorId: userId, action: 'ORDER_CREATED', entityType: 'order', entityId: order.id });
+        if (paymentMethod === 'ONLINE_MOCK') {
+          await this.activity.record(manager, { actorId: userId, action: 'PAYMENT_CONFIRMED', entityType: 'payment', entityId: payment.id });
+        }
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId, title: 'Order confirmed', body: 'Your rental order was created.',
+          notificationType: 'ORDER_CREATED', referenceType: 'order', referenceId: order.id,
+        }));
+        if (paymentMethod === 'ONLINE_MOCK') {
+          notices.push(await this.notifications.save(manager, {
+            userId, title: 'Payment confirmed', body: 'Your online payment was recorded.',
+            notificationType: 'PAYMENT_CONFIRMED', referenceType: 'payment', referenceId: payment.id,
+          }));
+        }
+      }
       await manager.getRepository(OrderStatusHistoryEntity).insert({
         orderId: order.id, toStatus: 'PENDING', changedBy: userId,
       });
@@ -133,6 +156,9 @@ export class CheckoutService {
         throw new ConflictException('UNIT_NOT_AVAILABLE');
       }
       throw error;
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
+      return response;
     });
   }
 }

@@ -6,6 +6,7 @@ import {
   Equals,
   IsEnum,
   IsInt,
+  IsOptional,
   IsString,
   IsUrl,
   Matches,
@@ -170,6 +171,18 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(20000)
   MEDIA_MAX_INPUT_DIMENSION = 8000;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_PROJECT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_CLIENT_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_PRIVATE_KEY?: string;
 }
 
 export function validateEnv(

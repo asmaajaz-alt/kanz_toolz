@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { UnitEntity } from '../units/entities/units.entities';
 import { AddressEntity, UserEntity } from '../users/entities/users.entities';
@@ -12,9 +14,15 @@ import { lockOutboundTasks } from './delivery-tasks.service';
 
 @Injectable()
 export class ReturnCustodyService {
-  constructor(private readonly dataSource: DataSource, private readonly reports: ConditionReportsService) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly reports: ConditionReportsService,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async assign(orderId: string, adminId: string, employeeId: string) {
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const order = await manager.getRepository(OrderEntity).findOne({
         where: { id: orderId }, lock: { mode: 'pessimistic_write' },
@@ -48,7 +56,21 @@ export class ReturnCustodyService {
       }
       await repository.update(taskIds, { status: 'ASSIGNED', assignedEmployeeId: employee.id,
         assignedBy: adminId, assignedAt: new Date() });
+      if (this.activity) {
+        await this.activity.record(manager, {
+          actorId: adminId, action: 'RETURN_ASSIGNED', entityType: 'order', entityId: orderId,
+        });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: candidate.userId, title: 'Return assigned', body: 'A return pickup was assigned to you.',
+          notificationType: 'RETURN_ASSIGNED', referenceType: 'order', referenceId: orderId,
+        }));
+      }
       return { orderId, employeeId: employee.id, taskIds };
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
+      return response;
     });
   }
 
@@ -75,6 +97,7 @@ export class ReturnCustodyService {
     }
   }
   record(taskId: string, userId: string, input: ReturnUnitDto | ReturnPickupDto, eventType: ReturnUnitEvidenceDto['eventType']) {
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const tasks = manager.getRepository(OrderTaskEntity);
       const [reference] = await manager.query<Array<{ orderId: string; unitId: string; itemId: string; addressId: string | null; snapshot: DeliveryAddressSnapshot | null }>>(`
@@ -167,9 +190,42 @@ export class ReturnCustodyService {
       }
       if (eventType === 'PICKED_UP' && order.status === 'RECEIVED') {
         await manager.query('SELECT advance_customer_order($1, $2)', [order.id, userId]);
+        await this.recordClosure(manager, notices, order.id, userId);
+      }
+      if (eventType === 'PICKED_UP') {
+        if (this.activity) {
+          await this.activity.record(manager, {
+            actorId: userId, action: 'RETURN_PICKED_UP', entityType: 'order', entityId: order.id,
+          });
+        }
+        if (this.notifications) {
+          notices.push(await this.notifications.save(manager, {
+            userId: order.userId, title: 'Return picked up', body: 'Your return pickup was recorded.',
+            notificationType: 'RETURN_PICKED_UP', referenceType: 'order', referenceId: order.id,
+          }));
+        }
       }
       return { taskId, orderId: order.id, unitId: unit.id, employeeId: task.assignedEmployeeId, actorUserId: userId,
         companyLocationId: location.id, eventType, occurredAt };
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
+      return response;
     });
+  }
+
+  private async recordClosure(manager: EntityManager, notices: SavedNotification[], orderId: string, actorId: string) {
+    const [closed] = await manager.query<Array<{ status: string; userId: string }>>(
+      'SELECT status, user_id AS "userId" FROM orders WHERE id = $1', [orderId],
+    );
+    if (closed?.status !== 'CLOSED') return;
+    if (this.activity) {
+      await this.activity.record(manager, { actorId, action: 'ORDER_CLOSED', entityType: 'order', entityId: orderId });
+    }
+    if (this.notifications) {
+      notices.push(await this.notifications.save(manager, {
+        userId: closed.userId, title: 'Order closed', body: 'Your rental order is complete.',
+        notificationType: 'ORDER_CLOSED', referenceType: 'order', referenceId: orderId,
+      }));
+    }
   }
 }

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
 import { ConditionReportsModule } from '../condition-reports/condition-reports.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminDeliveryTasksController, EmployeeDeliveryTasksController } from './delivery-tasks.controller';
 import { DeliveryTasksService } from './delivery-tasks.service';
@@ -18,6 +20,8 @@ import {
 
 @Module({
   imports: [
+    ActivityLogsModule,
+    NotificationsModule,
     ConditionReportsModule,
     TypeOrmModule.forFeature([
       DeliveryZoneEntity,
