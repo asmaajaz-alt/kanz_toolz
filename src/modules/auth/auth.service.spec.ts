@@ -167,6 +167,19 @@ describe('AuthService', () => {
       .rejects.toBeInstanceOf(HttpException);
   });
 
+  it('requires Client verification before issuing a session even with the correct password', async () => {
+    const phone = '+963912345678';
+    const password = 'LongPassword!123';
+    const users = repo();
+    users.findOne.mockResolvedValue({
+      id: 'unverified-client', phone, passwordHash: await AuthService.hashPassword(password),
+      phoneVerifiedAt: null, status: 'ACTIVE',
+    });
+    await expect(createService({ users }).login(phone, password))
+      .rejects.toMatchObject({ response: { code: 'PHONE_NOT_VERIFIED' } });
+    expect(jwt.signAsync).not.toHaveBeenCalled();
+  });
+
   it('rejects reused refresh tokens and revokes the family', async () => {
     const refresh = repo();
     refresh.findOne.mockResolvedValue({

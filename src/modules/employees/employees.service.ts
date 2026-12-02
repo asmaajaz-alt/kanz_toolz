@@ -93,7 +93,7 @@ export class EmployeesService {
           phone: input.phone,
           passwordHash: await bcrypt.hash(input.initialPassword, 12),
           status: 'ACTIVE',
-          phoneVerifiedAt: null,
+          phoneVerifiedAt: now,
           businessName: null,
           businessDescription: null,
           businessCity: null,
@@ -123,11 +123,7 @@ export class EmployeesService {
         }));
         return { user, employee };
       });
-      const verification = await this.auth.sendAccountVerificationOtp(created.user.id);
-      return {
-        ...this.toResponse(created.employee, created.user),
-        verification,
-      };
+      return this.toResponse(created.employee, created.user);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
         throw new ConflictException('PHONE_OR_EMPLOYEE_CODE_ALREADY_EXISTS');

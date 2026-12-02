@@ -5024,6 +5024,7 @@ paths:
         - Admin / Employees
     post:
       operationId: EmployeesController_create_v1
+      description: Requires ADMIN and admin.employees.manage.
       parameters: []
       requestBody:
         required: true
@@ -5042,6 +5043,7 @@ paths:
                 $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
+      summary: Provision an active Employee account without registration OTP
       tags:
         - Admin / Employees
   /api/v1/admin/employee-accounts/{employeeId}:
@@ -5689,6 +5691,7 @@ paths:
           description: ""
       security:
         - bearer: []
+      summary: Provision an active Admin account without registration OTP
       tags:
         - Super Admin / Admin accounts
   /api/v1/super-admin/admins/{adminId}:
@@ -6022,7 +6025,7 @@ paths:
                 $ref: "#/components/schemas/WorkingApiError"
       security:
         - bearer: []
-      summary: Create an Admin account
+      summary: Provision an active Admin account without registration OTP
       tags:
         - Administration
       x-permission: admin.accounts.manage

@@ -18,7 +18,7 @@ export class AdminController {
   }
 
   @Post('admins')
-  @ManagementOperation('admin', 'Create an Admin account', 201, AdminAccountView, [409, 422, 503])
+  @ManagementOperation('admin', 'Provision an active Admin account without registration OTP', 201, AdminAccountView, [409, 422, 503])
   createAdmin(@Body() input: CreateAdminRequest) {
     return this.admin.createAdmin(input);
   }

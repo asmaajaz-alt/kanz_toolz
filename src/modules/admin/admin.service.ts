@@ -57,7 +57,7 @@ export class AdminService {
       const now = new Date();
       const users = manager.getRepository(UserEntity);
       const user = await users.save(users.create({
-        fullName: input.fullName, phone: input.phone, passwordHash, phoneVerifiedAt: null,
+        fullName: input.fullName, phone: input.phone, passwordHash, phoneVerifiedAt: now,
         status: 'ACTIVE', createdAt: now, updatedAt: now,
       }));
       await this.addRole(manager, user.id, 'ADMIN');

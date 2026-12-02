@@ -11,6 +11,7 @@ interface DevelopmentAccount {
   name: string;
   role: AccountRole;
   employee?: { code: string; jobTitle: string; active: boolean };
+  provider?: string;
 }
 
 export const developmentAccounts: readonly DevelopmentAccount[] = [
@@ -23,6 +24,16 @@ export const developmentAccounts: readonly DevelopmentAccount[] = [
     employee: { code: 'DEV-TECHNICIAN', jobTitle: 'TECHNICIAN', active: true } },
   { id: 'ced7241b-023d-4b98-914e-1abf4b501006', phone: '+12025550106', name: 'Development Support', role: 'EMPLOYEE',
     employee: { code: 'DEV-SUPPORT', jobTitle: 'SUPPORT', active: false } },
+];
+
+export const businessDevelopmentAccounts: readonly DevelopmentAccount[] = [
+  { id: 'ced7241b-023d-4b98-914e-1abf4b501007', phone: '+12025550107', name: 'Development Client Two', role: 'CLIENT' },
+  { id: 'ced7241b-023d-4b98-914e-1abf4b501008', phone: '+12025550108', name: 'Development Provider One', role: 'CLIENT', provider: 'Fixture Workshop One' },
+  { id: 'ced7241b-023d-4b98-914e-1abf4b501009', phone: '+12025550109', name: 'Development Provider Two', role: 'CLIENT', provider: 'Fixture Workshop Two' },
+  { id: 'ced7241b-023d-4b98-914e-1abf4b501010', phone: '+12025550110', name: 'Development Delivery Two', role: 'EMPLOYEE',
+    employee: { code: 'DEV-DELIVERY-2', jobTitle: 'DELIVERY', active: true } },
+  { id: 'ced7241b-023d-4b98-914e-1abf4b501011', phone: '+12025550111', name: 'Development Technician Two', role: 'EMPLOYEE',
+    employee: { code: 'DEV-TECHNICIAN-2', jobTitle: 'TECHNICIAN', active: true } },
 ];
 
 export function assertDevelopmentSeedTarget(source: DataSource, env: NodeJS.ProcessEnv): string {
@@ -47,7 +58,8 @@ export function assertDevelopmentSeedTarget(source: DataSource, env: NodeJS.Proc
   return password;
 }
 
-export async function seedDevelopmentAccounts(source: DataSource, env: NodeJS.ProcessEnv): Promise<number> {
+export async function seedDevelopmentAccounts(source: DataSource, env: NodeJS.ProcessEnv,
+  accounts: readonly DevelopmentAccount[] = developmentAccounts): Promise<number> {
   const password = assertDevelopmentSeedTarget(source, env);
 
   return source.transaction(async (manager) => {
@@ -58,7 +70,7 @@ export async function seedDevelopmentAccounts(source: DataSource, env: NodeJS.Pr
     const links = manager.getRepository(UserRoleEntity);
     let created = 0;
 
-    for (const account of developmentAccounts) {
+    for (const account of accounts) {
       const existing = await users.findOneBy({ id: account.id });
       if (existing) {
         if (existing.phone !== account.phone) throw new Error('Development user identity collision');
@@ -69,6 +81,7 @@ export async function seedDevelopmentAccounts(source: DataSource, env: NodeJS.Pr
         id: account.id, phone: account.phone, fullName: account.name,
         passwordHash: await AuthService.hashPassword(password), status: 'ACTIVE',
         phoneVerifiedAt: now, createdAt: now, updatedAt: now,
+        ...(account.provider ? { businessName: account.provider, ownerVerified: true } : {}),
       });
       const expected = new Set<AccountRole>(['CLIENT', account.role]);
       for (const name of expected) {

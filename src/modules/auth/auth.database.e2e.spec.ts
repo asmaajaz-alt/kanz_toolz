@@ -1669,24 +1669,26 @@ describe('Database-backed authentication (e2e)', () => {
     expect(runtime.components?.schemas?.CreateAdminRequest).toMatchObject({
       properties: { password: { writeOnly: true } },
     });
-    const requests = collection.item.flatMap(({ item }) => item);
+    const requests = collection.item.filter(({ name }) => name !== 'Negative examples (manual state)').flatMap(({ item }) => item);
     const postmanSignatures = requests.map(({ request }) => {
       if (request.body) expect(() => JSON.parse(request.body!.raw)).not.toThrow();
       const token = request.auth?.bearer?.[0].value;
       if (token) {
-        expect(['{{accessToken}}', '{{adminAccessToken}}', '{{superAdminAccessToken}}']).toContain(token);
+        expect(['{{accessToken}}', '{{adminAccessToken}}', '{{superAdminAccessToken}}', '{{employeeAccessToken}}', '{{technicianAccessToken}}']).toContain(token);
         expect(collection.variable.find(({ key }) => key === token.slice(2, -2))?.value).toBe('');
       }
       const path = request.url.split('?')[0].replace('{{baseUrl}}', '')
-        .replace(/\{\{(?:managedAdminId|employeeId)\}\}/, '{id}').replace('{{addressId}}', '{addressId}')
-        .replace('{{packageId}}', '{packageId}').replace('{{itemId}}', '{itemId}').replace('{{quoteId}}', '{quoteId}').replace('{{checkoutOrderId}}', '{orderId}')
-        .replace('{{payoutId}}', '{payoutId}');
+        .replace(/\{\{(\w+)\}\}/g, (_match, variable: string) => {
+          const aliases: Record<string, string> = {
+            managedAdminId: 'id', employeeId: 'id', checkoutOrderId: 'orderId',
+            legacyEmployeeId: 'employeeId', legacyAdminId: 'adminId', cartItemId: 'itemId',
+            publicationRequestId: 'requestId', priceRequestId: 'requestId',
+          };
+          return '{' + (aliases[variable] ?? variable) + '}';
+        });
       return request.method + ' ' + path;
     });
-    const authCollectionRoutes = registered.filter((signature) =>
-      / \/api\/v1\/(auth\/|account\/|quotes(?:$|\/\{quoteId\}(?:\/confirm)?$)|orders\/\{orderId\}$|health$|technician\/orders\/|owner\/earnings$|admin\/(admins|employees|payouts)(\/|$)|admin\/orders\/\{orderId\}\/technician-visit)/.test(signature));
-    expect(authCollectionRoutes).toHaveLength(46);
-    expect(postmanSignatures.sort()).toEqual(authCollectionRoutes.sort());
+    expect(postmanSignatures.sort()).toEqual([...registered].sort());
     expect(Object.entries(runtime.paths).flatMap(([path, methods]) => Object.keys(methods)
       .map((method) => method.toUpperCase() + ' ' + path)).sort()).toEqual(registered.sort());
   });
@@ -2387,7 +2389,7 @@ describe('Database-backed authentication (e2e)', () => {
       expect(registered?.route?.methods[method]).toBe(true);
       const example = examples.find(({ request }) => request.method === method.toUpperCase()
         && request.url.replace('{{baseUrl}}', '').replace('{{checkoutOrderId}}', '{orderId}') === path);
-      expect(example?.request.auth.bearer[0].value).toBe(role === 'ADMIN' ? '{{adminAccessToken}}' : '{{accessToken}}');
+      expect(example?.request.auth.bearer[0].value).toBe(role === 'ADMIN' ? '{{adminAccessToken}}' : '{{technicianAccessToken}}');
       if (method !== 'get') {
         const requestBody = operation?.requestBody;
         if (!requestBody || '$ref' in requestBody) throw new Error('Missing documented request body');

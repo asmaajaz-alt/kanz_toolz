@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
-import { Roles } from '../auth/auth.decorators';
+import { Permissions, Roles } from '../auth/auth.decorators';
 import {
   CreateEmployeeDto,
   SetEmployeeStatusDto,
@@ -22,6 +22,9 @@ export class EmployeesController {
   }
 
   @Post()
+  @Permissions('admin.employees.manage')
+  @ApiOperation({ summary: 'Provision an active Employee account without registration OTP',
+    description: 'Requires ADMIN and admin.employees.manage.' })
   create(@Body() input: CreateEmployeeDto) {
     return this.employees.create(input);
   }

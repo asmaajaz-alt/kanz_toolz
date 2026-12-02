@@ -4,6 +4,7 @@ import { RoleEntity, UserRoleEntity } from '../../modules/auth/entities/auth.ent
 import { EmployeeEntity } from '../../modules/employees/entities/employee.entity';
 import { UserEntity } from '../../modules/users/entities/users.entities';
 import { assertDevelopmentSeedTarget, seedDevelopmentAccounts } from './development-accounts';
+import { seedDevelopmentBusiness } from './development-business';
 
 async function run(): Promise<void> {
   const source = new DataSource({
@@ -19,8 +20,10 @@ async function run(): Promise<void> {
   }
   try {
     await source.initialize();
-    const created = await seedDevelopmentAccounts(source, process.env);
-    console.log(`Development seed completed. Accounts created: ${created}.`);
+    const result = process.argv.includes('--accounts-only')
+      ? { accounts: await seedDevelopmentAccounts(source, process.env), rows: 0 }
+      : await seedDevelopmentBusiness(source, process.env);
+    console.log(`Development seed completed. Accounts created: ${result.accounts}. Business rows created: ${result.rows}.`);
   } catch {
     console.error('Development seeding failed. Check the isolated database, migrations and fixture collisions.');
     process.exitCode = 1;

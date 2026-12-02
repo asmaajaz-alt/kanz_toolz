@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
 import { Roles } from '../auth/auth.decorators';
 import {
@@ -22,6 +22,7 @@ export class AdminAccountsController {
   }
 
   @Post()
+  @ApiOperation({ summary: 'Provision an active Admin account without registration OTP' })
   create(@Body() input: CreateAdminAccountDto) {
     return this.admins.create(input);
   }

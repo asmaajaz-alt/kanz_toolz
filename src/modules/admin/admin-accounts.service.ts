@@ -86,7 +86,7 @@ export class AdminAccountsService {
       phone: input.phone,
       passwordHash: await bcrypt.hash(input.initialPassword, 12),
       status: 'ACTIVE',
-      phoneVerifiedAt: null,
+      phoneVerifiedAt: now,
       businessName: null,
       businessDescription: null,
       businessCity: null,
@@ -110,14 +110,12 @@ export class AdminAccountsService {
         });
         return savedUser;
       });
-      const verification = await this.auth.sendAccountVerificationOtp(created.id);
       return {
         id: created.id,
         fullName: created.fullName,
         phone: created.phone,
         status: created.status,
-        phoneVerified: false,
-        verification,
+        phoneVerified: Boolean(created.phoneVerifiedAt),
       };
     } catch (error) {
       if (this.isUniqueViolation(error)) {
