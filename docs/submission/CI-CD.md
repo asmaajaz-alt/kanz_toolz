@@ -1,5 +1,7 @@
 # CI/CD
 
+See the [current CI/CD guide](../ci-cd.md) for the workflow and local validation outcome.
+
 ## What exists
 
 `.github/workflows/ci.yml` defines one `test` job. It runs on every `push` and every `pull_request`. The job was not executed during this audit.
@@ -16,7 +18,7 @@ The job starts PostgreSQL 16 and Redis 7 service containers, checks out the repo
 
 `migration:run:test` applies TypeORM migrations to the CI database after the build. The application itself does not run migrations on startup (`migrationsRun: false`).
 
-`swagger:validate` parses `Kanz-Tools-Frontend-Swagger-v1.1.yaml`. It does not validate `docs/submission/swagger.json`.
+`swagger:validate` looks for `Kanz-Tools-Frontend-Swagger-v1.1.yaml` at the repository root. The file is under `docs/`, so the command currently fails before parsing.
 
 ## Secrets and environment
 

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import { ReferenceObject, SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import { approvalStatuses, conditionGrades, operationalStatuses, orderStatuses } from '../database/enums';
 
 const text: SchemaObject = { type: 'string' };
 const integer: SchemaObject = { type: 'integer' };
@@ -24,6 +25,33 @@ const addressFields: Record<string, SchemaObject> = {
 function shape(properties: NonNullable<SchemaObject['properties']>, required = Object.keys(properties)): SchemaObject {
   return { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
 }
+
+const arrayOf = (items: SchemaObject | ReferenceObject): SchemaObject => ({ type: 'array', items });
+const oneOfStrings = (values: readonly string[]): SchemaObject => ({ type: 'string', enum: [...values] });
+const count: SchemaObject = { type: 'integer', minimum: 0 };
+const rating: SchemaObject = { type: 'integer', minimum: 1, maximum: 5 };
+const mediaIds = arrayOf(uuid);
+const recordDates = { createdAt: date, updatedAt: date };
+const catalogFields = { id: uuid, name: text, isActive: flag, ...recordDates };
+const category = shape({ ...catalogFields, parentId: nullable(uuid), slug: text, description: nullable(text) });
+const unitWithMedia = shape({
+  id: uuid, ownerUserId: nullable(uuid), ownershipType: oneOfStrings(['COMPANY_OWNED', 'PROVIDER_OWNED']),
+  variantId: uuid, title: nullable(text), description: nullable(text), rentalPrice: text,
+  approvalStatus: oneOfStrings(approvalStatuses), conditionGrade: nullable(oneOfStrings(conditionGrades)),
+  operationalStatus: oneOfStrings(operationalStatuses), rejectionReason: nullable(text),
+  reviewedBy: nullable(uuid), reviewedAt: nullable(date),
+  shipmentStatus: oneOfStrings(['NOT_APPROVED', 'PENDING_SHIPMENT', 'IN_TRANSIT', 'RECEIVED']),
+  companyReceivedAt: nullable(date), companyReceivedBy: nullable(uuid),
+  shipmentUpdatedBy: nullable(uuid), shipmentUpdatedAt: nullable(date), ...recordDates,
+  variant: nullable(shape({
+    ...catalogFields, productId: uuid, sku: nullable(text), specifications: nullable({ type: 'object' }),
+  })),
+  product: nullable(shape({
+    ...catalogFields, categoryId: uuid, description: nullable(text), brand: nullable(text),
+    safetyInstructions: nullable(text), category: nullable(category),
+  })),
+  media: arrayOf(shape({ id: uuid, url: text })),
+});
 
 const schemas = {
   WorkingApiError: shape({ error: shape({ code: text, message: text, details: {} }) }),
@@ -51,6 +79,31 @@ const schemas = {
     floor: nullableText, apartment: nullableText, latitude: nullableText, longitude: nullableText,
     additionalDirections: nullableText }),
   HealthStatus: shape({ status: { ...text, enum: ['ok'] }, postgres: { ...text, enum: ['up'] }, redis: { ...text, enum: ['up'] } }),
+  CreateCompanyUnitDto: shape({
+    variantId: uuid, title: { ...text, minLength: 2, maxLength: 200 },
+    description: nullable({ ...text, maxLength: 5000 }),
+    rentalPrice: { type: 'number', minimum: 0.01, maximum: 9999999999.99, multipleOf: 0.01 },
+    conditionGrade: nullable(oneOfStrings(conditionGrades)), mediaIds: nullable(mediaIds),
+  }, ['variantId', 'title', 'rentalPrice']),
+  ReplaceUnitMediaDto: shape({ mediaIds }),
+  CreateToolReviewDto: shape({ unitId: uuid, rating, comment: nullable({ ...text, maxLength: 2000 }) }, ['unitId', 'rating']),
+  DeviceTokenDto: shape({ token: { ...text, minLength: 20, maxLength: 512 } }),
+  UnitWithMedia: unitWithMedia,
+  StoredMedia: shape({ id: uuid, url: text, mimeType: oneOfStrings(['image/webp']), fileSize: text, width: count, height: count }),
+  ToolReview: shape({
+    id: uuid, orderId: uuid, orderItemId: nullable(uuid), unitId: nullable(uuid), rating, comment: nullable(text), createdAt: date,
+  }),
+  Notification: shape({
+    id: uuid, userId: uuid, title: text, body: nullable(text), notificationType: nullable(text),
+    referenceType: nullable(text), referenceId: nullable(uuid), isRead: flag, readAt: nullable(date), createdAt: date,
+  }),
+  ActivityRecord: shape({ id: uuid, actorId: nullable(uuid), action: text, entityType: text, entityId: uuid, createdAt: date }),
+  AdminStatistics: shape({
+    currency: oneOfStrings(['SYP']), totalUsers: count, publicUnits: count, totalOrders: count,
+    ordersByStatus: arrayOf(shape({ status: oneOfStrings(orderStatuses), count })),
+    rentalRevenue: text, platformCommission: text, averageUnitRating: nullable(text), unitReviewCount: count,
+    mostRentedUnits: arrayOf(shape({ unitId: uuid, title: nullable(text), rentalCount: count })),
+  }),
 };
 
 const reference = (name: keyof typeof schemas) => ({ $ref: '#/components/schemas/' + name });
@@ -109,6 +162,82 @@ function useOpenApi31(value: object): void {
   }
   for (const child of Object.values(entry)) {
     if (child && typeof child === 'object') useOpenApi31(child);
+  }
+}
+
+function documentMediaAndDashboardOperations(doc: OpenAPIObject): void {
+  const page = (item: keyof typeof schemas, fields: Record<string, SchemaObject> = {}) =>
+    shape({ items: arrayOf(reference(item)), nextCursor: nullable(text), ...fields });
+  const notify = '/api/v1/notifications';
+  const media = '/api/v1/media';
+  const operations = [
+    { path: '/api/v1/admin/units/company', method: 'post', status: 201, data: reference('UnitWithMedia'),
+      errors: { 400: invalid, 403: 'FORBIDDEN or MEDIA_NOT_OWNED', 404: 'PRODUCT_VARIANT_NOT_FOUND or MEDIA_NOT_FOUND',
+        422: 'DUPLICATE_MEDIA_ID' } },
+    { path: '/api/v1/admin/units/{unitId}/media', method: 'patch', status: 200, data: reference('UnitWithMedia'),
+      errors: { 400: invalid, 403: 'FORBIDDEN or MEDIA_NOT_OWNED', 404: 'UNIT_NOT_FOUND or MEDIA_NOT_FOUND',
+        409: 'UNIT_NOT_COMPANY_OWNED', 422: 'DUPLICATE_MEDIA_ID' } },
+    { path: media, method: 'post', status: 201, data: reference('StoredMedia'),
+      errors: { 400: 'Missing or invalid image', 413: 'Image exceeds the upload size limit' } },
+    { path: '/api/v1/orders/{orderId}/items/{orderItemId}/reviews', method: 'post', status: 201, data: reference('ToolReview'),
+      errors: { 400: invalid, 404: 'ORDER_ITEM_NOT_FOUND', 409: 'Order not reviewable, unit mismatch, or duplicate review' } },
+    { path: '/api/v1/account/reviews', method: 'get', status: 200, data: page('ToolReview'), paginated: true, errors: { 400: invalid } },
+    { path: '/api/v1/units/{unitId}/reviews', method: 'get', status: 200, data: page('ToolReview', { averageRating: nullable(text), reviewCount: count }),
+      paginated: true, errors: { 400: invalid, 404: 'UNIT_NOT_FOUND' } },
+    { path: notify, method: 'get', status: 200, data: page('Notification', { unreadCount: count }), paginated: true, errors: { 400: invalid } },
+    { path: notify + '/read-all', method: 'patch', status: 200, data: shape({ updated: flag }) },
+    { path: notify + '/{notificationId}/read', method: 'patch', status: 200, data: reference('Notification'),
+      errors: { 400: invalid, 404: 'NOTIFICATION_NOT_FOUND' } },
+    { path: notify + '/device-tokens', method: 'post', status: 201, data: shape({ id: uuid, registered: flag }), errors: { 400: invalid } },
+    { path: notify + '/device-tokens', method: 'delete', status: 200, data: shape({ removed: flag }),
+      errors: { 400: invalid, 404: 'DEVICE_TOKEN_NOT_FOUND' } },
+    { path: '/api/v1/admin/activity', method: 'get', status: 200, data: page('ActivityRecord'), paginated: true, errors: { 400: invalid } },
+    { path: '/api/v1/admin/statistics', method: 'get', status: 200, data: reference('AdminStatistics') },
+  ] as const;
+  const errorContent = { 'application/json': { schema: reference('WorkingApiError') } };
+  for (const entry of operations) {
+    const operation = doc.paths[entry.path]?.[entry.method];
+    if (!operation) continue;
+    for (const parameter of operation.parameters ?? []) {
+      if (!('$ref' in parameter) && parameter.in === 'path') parameter.schema = uuid;
+    }
+    if ('paginated' in entry) {
+      operation.parameters = [
+        ...(operation.parameters ?? []),
+        { name: 'cursor', in: 'query', schema: text },
+        { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+      ];
+    }
+    const previous = operation.responses[entry.status];
+    operation.responses[entry.status] = {
+      description: previous && !('$ref' in previous) && previous.description ? previous.description : 'Success',
+      content: { 'application/json': { schema: shape({ data: entry.data }) } },
+    };
+    const errors = {
+      ...(operation.security?.length ? { 401: unauthorized, 403: 'FORBIDDEN' } : {}),
+      ...('errors' in entry ? entry.errors : {}),
+      500: 'INTERNAL_ERROR',
+    };
+    for (const [status, description] of Object.entries(errors)) {
+      operation.responses[status] = { description, content: errorContent };
+    }
+  }
+  const download = doc.paths[media + '/{mediaId}']?.get;
+  if (download) {
+    download.security = [{}, { bearer: [] }];
+    download.parameters = [{ name: 'mediaId', in: 'path', required: true, schema: uuid }];
+    download.responses = {
+      200: {
+        description: 'Optimized WebP file. Private files are limited to the uploader and administrators.',
+        headers: { 'Cache-Control': { schema: text, description: 'Immutable public cache policy or private, no-store.' } },
+        content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } },
+      },
+      400: { description: invalid, content: errorContent },
+      401: { description: unauthorized, content: errorContent },
+      403: { description: 'FORBIDDEN', content: errorContent },
+      404: { description: 'Media unavailable to the caller or file not found', content: errorContent },
+      500: { description: 'INTERNAL_ERROR', content: errorContent },
+    };
   }
 }
 
@@ -188,6 +317,7 @@ export function createWorkingSwagger(app: INestApplication): OpenAPIObject {
       }
     }
   }
+  documentMediaAndDashboardOperations(doc);
   useOpenApi31(doc);
   return doc;
 }

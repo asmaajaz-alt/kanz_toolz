@@ -1,6 +1,6 @@
 flowchart TD
   request[HTTP request to /api/v1] --> public{Handler has @Public}
-  public -->|yes| handler[Controller method]
+  public -->|yes| roles
   public -->|no| jwt[JwtAuthGuard and JwtStrategy]
   jwt -->|missing or expired token| unauth[401 UNAUTHORIZED]
   jwt -->|signature and claims valid| db[JwtStrategy reloads the user]
@@ -10,12 +10,12 @@ flowchart TD
   roles -->|no @Roles| perms{PermissionsGuard}
   roles -->|role missing| forbidden[403 FORBIDDEN]
   roles -->|one required role matches| perms
-  perms -->|no @Permissions| service
+  perms -->|no @Permissions| handler
   perms -->|any permission missing| forbidden
-  perms -->|all permissions present| service[Service ownership and state checks]
+  perms -->|all permissions present| handler[Controller method]
+  handler --> service[Service ownership and state checks]
   service -->|foreign id or ineligible actor| denied[404 or 403]
-  service -->|rules pass| handler
-  handler --> envelope[ResponseEnvelopeInterceptor wraps JSON as data]
+  service -->|rules pass| envelope[ResponseEnvelopeInterceptor wraps JSON as data]
 
   subgraph roleset ["Roles stored on users through user_roles"]
     client[CLIENT]
@@ -27,4 +27,4 @@ flowchart TD
   client --> owner[Provider capability is owner_user_id on units, not a separate login]
   employee --> task[Assigned order_tasks and technician profile]
   admin --> catalog[Catalog, publication review, payouts, delivery assignment]
-  super --> accounts[Admin account management and admin.accounts.manage]
+  super --> accounts["/super-admin/admins checks role; /admin/admins also checks admin.accounts.manage"]

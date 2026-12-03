@@ -1,5 +1,7 @@
 # Performance
 
+See the [current performance review](../performance-optimization.md) for code references, bottlenecks and measurement gaps.
+
 Nothing in this audit measured latency, throughput, or query plans. The notes below describe what the code does.
 
 ## Implemented

@@ -1,0 +1,32 @@
+digraph Access {
+  graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.32, ranksep=0.42, fontname="Arial", labelloc=t, label="Roles and request authorization", fontsize=24];
+  node [shape=box, style="rounded,filled", color="#507392", fillcolor="#eaf3fa", fontname="Arial", fontsize=12, margin="0.14,0.1"];
+  edge [color="#52677a", fontname="Arial", fontsize=10];
+  request [label="HTTP request"];
+  jwt [label="JwtAuthGuard / JwtStrategy\nCheck bearer JWT and reload eligible account"];
+  grant [label="PostgreSQL\nusers → user_roles → roles → role_permissions → permissions", fillcolor="#e8f5ef"];
+  gates [label="RolesGuard: any listed role\nPermissionsGuard: every listed permission\nEach check applies when metadata exists"];
+  handler [label="Controller and service\nValidate input, ownership, assignment and workflow state"];
+  ok [label="Return allowed resource / action", fillcolor="#e8f5ef"];
+  invalid [label="401", fillcolor="#ffe9e8"];
+  forbidden [label="403", fillcolor="#ffe9e8"];
+  denied [label="403 / 404 for scope failures", fillcolor="#ffe9e8"];
+  request -> jwt [label="protected"];
+  request -> gates [label="@Public bypasses JWT"];
+  jwt -> invalid [label="invalid or ineligible"];
+  jwt -> grant [dir=both, label="current grants"];
+  jwt -> gates [label="eligible principal"];
+  gates -> forbidden [label="missing role or permission"];
+  gates -> handler [label="checks pass"];
+  handler -> denied [label="scope rejected"];
+  handler -> ok;
+  subgraph cluster_roles {
+    label="Role and endpoint examples"; labelloc=b; fontsize=17; style=rounded; color="#507392"; fontname="Arial";
+    client [label="CLIENT\nOwn orders, reviews and units"];
+    employee [label="EMPLOYEE + active profile\nAssigned tasks and inspections\nemployee.task.read / update\ncondition_report.create / read"];
+    admin [label="ADMIN\nDelivery assignment and payouts\ncondition_report.read for report reads\nadmin.employees.manage for provisioning"];
+    superadmin [label="SUPER_ADMIN\n/super-admin/admins uses role\n/admin/admins adds admin.accounts.manage"];
+    {rank=same; client; employee; admin; superadmin;}
+  }
+  grant -> {client employee admin superadmin} [style=dashed];
+}

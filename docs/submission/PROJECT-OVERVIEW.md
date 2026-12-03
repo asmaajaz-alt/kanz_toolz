@@ -1,5 +1,7 @@
 # Kanz-Tools project overview
 
+See the [technical submission documents](../system-design.md) for the current system design and [authorization matrix](../role-permission-design.md).
+
 Kanz-Tools is a tool-rental backend. A customer selects physical units, receives a priced quote, and checks out. The company delivers the tools, collects a return, inspects them, settles insurance, and closes the order. Unit owners are paid from the rental amount only. The React client is a separate application. This repository is the NestJS API.
 
 ## Actors
@@ -7,7 +9,7 @@ Kanz-Tools is a tool-rental backend. A customer selects physical units, receives
 - **CLIENT** rents tools and can also own units. Ownership is `units.owner_user_id`. There is no separate provider login.
 - **EMPLOYEE** handles assigned delivery, return, inspection, insurance settlement, and technician visits. The employee profile is `employees.user_id`.
 - **ADMIN** reviews publication requests, manages catalog and employees, assigns delivery, and approves payouts.
-- **SUPER_ADMIN** manages admin accounts. Admin-account routes also require `admin.accounts.manage`.
+- **SUPER_ADMIN** manages admin accounts. The `/admin/admins` routes additionally require `admin.accounts.manage`. The `/super-admin/admins` routes require the role alone.
 
 ## Stack
 
