@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import {
   cursorPage,
   cursorPredicate,
@@ -18,14 +18,17 @@ import {
   ProductEntity,
   ProductVariantEntity,
 } from '../products/entities/products.entities';
+import { MediaEntity } from '../media/entities/media.entity';
 import {
   PriceReviewRequestEntity,
   UnitEntity,
+  UnitMediaEntity,
   UnitPriceHistoryEntity,
 } from './entities/units.entities';
 import {
   CreateCompanyUnitDto,
   CreateUnitDto,
+  ReplaceUnitMediaDto,
   RequestUnitPriceDto,
   ReviewUnitDto,
   ReviewUnitPriceDto,
@@ -40,6 +43,7 @@ export class UnitsService {
     @InjectRepository(ProductEntity) private readonly products: Repository<ProductEntity>,
     @InjectRepository(CategoryEntity) private readonly categories: Repository<CategoryEntity>,
     @InjectRepository(PriceReviewRequestEntity) private readonly priceRequests: Repository<PriceReviewRequestEntity>,
+    @InjectRepository(UnitMediaEntity) private readonly unitMedia: Repository<UnitMediaEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -132,29 +136,53 @@ export class UnitsService {
   }
 
   async createCompanyUnit(adminUserId: string, input: CreateCompanyUnitDto) {
+    const mediaIds = this.uniqueMediaIds(input.mediaIds);
     await this.ensureVariantAvailable(input.variantId);
-    const now = new Date();
-    const unit = await this.units.save(this.units.create({
-      ownerUserId: null,
-      ownershipType: 'COMPANY_OWNED',
-      variantId: input.variantId,
-      title: input.title.trim(),
-      description: input.description?.trim() ?? null,
-      rentalPrice: input.rentalPrice.toFixed(2),
-      approvalStatus: 'APPROVED',
-      conditionGrade: input.conditionGrade ?? null,
-      operationalStatus: 'ACTIVE',
-      rejectionReason: null,
-      reviewedBy: adminUserId,
-      reviewedAt: now,
-      shipmentStatus: 'RECEIVED',
-      companyReceivedAt: now,
-      companyReceivedBy: adminUserId,
-      shipmentUpdatedBy: adminUserId,
-      shipmentUpdatedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    }));
+    const unit = await this.dataSource.transaction(async (manager) => {
+      await this.assertOwnedMedia(manager, adminUserId, mediaIds);
+      const now = new Date();
+      const units = manager.getRepository(UnitEntity);
+      const saved = await units.save(units.create({
+        ownerUserId: null,
+        ownershipType: 'COMPANY_OWNED',
+        variantId: input.variantId,
+        title: input.title.trim(),
+        description: input.description?.trim() ?? null,
+        rentalPrice: input.rentalPrice.toFixed(2),
+        approvalStatus: 'APPROVED',
+        conditionGrade: input.conditionGrade ?? null,
+        operationalStatus: 'ACTIVE',
+        rejectionReason: null,
+        reviewedBy: adminUserId,
+        reviewedAt: now,
+        shipmentStatus: 'RECEIVED',
+        companyReceivedAt: now,
+        companyReceivedBy: adminUserId,
+        shipmentUpdatedBy: adminUserId,
+        shipmentUpdatedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      await this.replaceUnitMedia(manager, saved.id, mediaIds);
+      return saved;
+    });
+    return this.attachCatalogDetails([unit]).then((items) => items[0]);
+  }
+
+  async replaceCompanyMedia(adminUserId: string, unitId: string, input: ReplaceUnitMediaDto) {
+    const mediaIds = this.uniqueMediaIds(input.mediaIds);
+    const unit = await this.dataSource.transaction(async (manager) => {
+      const units = manager.getRepository(UnitEntity);
+      const saved = await units.findOne({
+        where: { id: unitId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!saved) throw new NotFoundException('UNIT_NOT_FOUND');
+      if (saved.ownershipType !== 'COMPANY_OWNED') throw new ConflictException('UNIT_NOT_COMPANY_OWNED');
+      await this.assertOwnedMedia(manager, adminUserId, mediaIds);
+      await this.replaceUnitMedia(manager, saved.id, mediaIds);
+      return saved;
+    });
     return this.attachCatalogDetails([unit]).then((items) => items[0]);
   }
 
@@ -435,6 +463,16 @@ export class UnitsService {
     const variantsById = new Map(variants.map((variant) => [variant.id, variant]));
     const productsById = new Map(products.map((product) => [product.id, product]));
     const categoriesById = new Map(categories.map((category) => [category.id, category]));
+    const links = await this.unitMedia.find({
+      where: { unitId: In(units.map((unit) => unit.id)) },
+      order: { sortOrder: 'ASC', mediaId: 'ASC' },
+    });
+    const mediaByUnit = new Map<string, string[]>();
+    for (const link of links) {
+      const mediaIds = mediaByUnit.get(link.unitId) ?? [];
+      mediaIds.push(link.mediaId);
+      mediaByUnit.set(link.unitId, mediaIds);
+    }
     return units.map((unit) => {
       const variant = variantsById.get(unit.variantId);
       const product = variant ? productsById.get(variant.productId) : undefined;
@@ -447,8 +485,48 @@ export class UnitsService {
               category: categoriesById.get(product.categoryId) ?? null,
             }
           : null,
+        media: (mediaByUnit.get(unit.id) ?? []).map((id) => ({
+          id,
+          url: `/api/v1/media/${id}`,
+        })),
       };
     });
+  }
+
+  private uniqueMediaIds(mediaIds?: string[]): string[] {
+    if (!mediaIds?.length) return [];
+    if (new Set(mediaIds).size !== mediaIds.length) {
+      throw new UnprocessableEntityException('DUPLICATE_MEDIA_ID');
+    }
+    return mediaIds;
+  }
+
+  private async assertOwnedMedia(
+    manager: EntityManager,
+    userId: string,
+    mediaIds: string[],
+  ): Promise<void> {
+    if (!mediaIds.length) return;
+    const found = await manager.getRepository(MediaEntity).find({ where: { id: In(mediaIds) } });
+    if (found.length !== mediaIds.length) throw new NotFoundException('MEDIA_NOT_FOUND');
+    if (found.some((item) => item.uploadedBy !== userId)) {
+      throw new ForbiddenException('MEDIA_NOT_OWNED');
+    }
+  }
+
+  private async replaceUnitMedia(
+    manager: EntityManager,
+    unitId: string,
+    mediaIds: string[],
+  ): Promise<void> {
+    const links = manager.getRepository(UnitMediaEntity);
+    await links.delete({ unitId });
+    if (!mediaIds.length) return;
+    await links.save(mediaIds.map((mediaId, sortOrder) => links.create({
+      unitId,
+      mediaId,
+      sortOrder,
+    })));
   }
 
   private publicUnit<T extends { ownerUserId: string | null; reviewedBy: string | null; rejectionReason: string | null }>(

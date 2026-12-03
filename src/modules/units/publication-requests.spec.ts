@@ -133,7 +133,7 @@ function createHarness() {
 describe('Publication request submission', () => {
   it('stores tool information for the authenticated client and no catalog selection', async () => {
     const { service, requests, media, requestMedia } = createHarness();
-    media.find.mockResolvedValue([{ id: MEDIA_ID }]);
+    media.find.mockResolvedValue([{ id: MEDIA_ID, uploadedBy: OWNER_ID }]);
 
     const created = await service.create(OWNER_ID, {
       title: '  Owner drill  ',
@@ -159,6 +159,18 @@ describe('Publication request submission', () => {
       expect.objectContaining({ requestId: REQUEST_ID, mediaId: MEDIA_ID, sortOrder: 0 }),
     ]);
     expect(requests.save.mock.calls[0][0]).not.toHaveProperty('categoryId');
+  });
+
+  it('rejects media uploaded by another user', async () => {
+    const { service, requests, media } = createHarness();
+    media.find.mockResolvedValue([{ id: MEDIA_ID, uploadedBy: OTHER_ID }]);
+
+    await expect(service.create(OWNER_ID, {
+      title: 'Owner drill',
+      rentalPrice: 1250,
+      mediaIds: [MEDIA_ID],
+    })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(requests.save).not.toHaveBeenCalled();
   });
 
   it('rejects catalog identifiers and unexpected properties', async () => {

@@ -1,0 +1,18 @@
+erDiagram
+  delivery_zones ||--o{ delivery_zone_areas : areas
+  company_locations ||--o{ order_tasks : destination
+  order_items ||--o{ order_tasks : work
+  employees ||--o{ order_tasks : assignee
+  order_tasks ||--o{ return_unit_events : evidence
+  orders ||--o{ return_unit_events : order
+  units ||--o{ return_unit_events : unit
+  order_items ||--o{ condition_reports : inspection
+  employees ||--o{ condition_reports : inspector
+  condition_reports ||--o{ condition_report_media : photos
+  orders ||--o| technician_reservations : visit
+  technicians ||--o{ technician_reservations : assigned
+  employees ||--o| technicians : profile
+  technician_reservations ||--o{ technician_assignment_history : changes
+  technician_reservations ||--o| technician_visit_evidence : outcome
+  technician_reservations ||--o| technician_failed_fee_decisions : failed_fee
+  technician_reservations ||--o{ technician_fee_refunds : refund

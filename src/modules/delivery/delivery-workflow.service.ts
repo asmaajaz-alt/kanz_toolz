@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
 import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
@@ -8,14 +8,22 @@ import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { CompanyLocationEntity, OrderTaskEntity } from './entities/delivery.entities';
 import { DeliveryZonesService } from './delivery-zones.service';
 import { HandoverOrderDto } from './dto/delivery-workflow.dto';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { lockOutboundTasks } from './delivery-tasks.service';
 
 @Injectable()
 export class DeliveryWorkflowService {
-  constructor(private readonly dataSource: DataSource, private readonly zones: DeliveryZonesService) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly zones: DeliveryZonesService,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   dispatch(orderId: string, userId: string, companyLocationId: string) {
-    return this.operate(orderId, userId, 'ASSIGNED', async (manager, order, tasks, _employee, now) => {
+    const notices: SavedNotification[] = [];
+    return this.operate(orderId, userId, 'ASSIGNED', notices, async (manager, order, tasks, _employee, now) => {
       const company = await manager.getRepository(CompanyLocationEntity).findOne({
         where: { id: companyLocationId, isActive: true }, lock: { mode: 'pessimistic_read' },
       });
@@ -43,11 +51,15 @@ export class DeliveryWorkflowService {
         destinationLabel: address.label, destinationCity: address.city, destinationArea: address.area,
         destinationLine: address.street, status: 'IN_PROGRESS', startedAt: now,
       });
+    }).then(async (result) => {
+      await this.notifications?.deliver(notices);
+      return result;
     });
   }
 
   handover(orderId: string, userId: string, input: HandoverOrderDto) {
-    return this.operate(orderId, userId, 'SENT', async (manager, order, tasks, employee, now) => {
+    const notices: SavedNotification[] = [];
+    return this.operate(orderId, userId, 'SENT', notices, async (manager, order, tasks, employee, now) => {
       const snapshotBacked = order.quoteId !== null && tasks.every((task) => task.clientAddressId === null);
       if (tasks.some((task) => !task.startedAt || !task.companyLocationId
         || (snapshotBacked ? !task.destinationCity || !task.destinationArea : !task.clientAddressId))) {
@@ -75,6 +87,17 @@ export class DeliveryWorkflowService {
           amount: payment.amount, currency: 'SYP', description: 'Cash collected at customer handover', createdBy: userId,
         });
         await payments.update(payment.id, { status: 'PAID', paidAt: now, updatedAt: now });
+        if (this.activity) {
+          await this.activity.record(manager, {
+            actorId: userId, action: 'PAYMENT_CONFIRMED', entityType: 'payment', entityId: payment.id,
+          });
+        }
+        if (this.notifications) {
+          notices.push(await this.notifications.save(manager, {
+            userId: order.userId, title: 'Payment confirmed', body: 'Your cash payment was collected.',
+            notificationType: 'PAYMENT_CONFIRMED', referenceType: 'payment', referenceId: payment.id,
+          }));
+        }
       } else if (snapshotBacked && payment.status !== 'PAID') {
         throw new ConflictException('ONLINE_PAYMENT_REQUIRED');
       } else if (input.cashPaymentReceived !== undefined || input.amount !== undefined || input.currency !== undefined) {
@@ -83,6 +106,9 @@ export class DeliveryWorkflowService {
       await manager.getRepository(OrderTaskEntity).update(tasks.map(({ id }) => id), {
         status: 'COMPLETED', completedAt: now,
       });
+    }).then(async (result) => {
+      await this.notifications?.deliver(notices);
+      return result;
     });
   }
 
@@ -90,6 +116,7 @@ export class DeliveryWorkflowService {
     orderId: string,
     userId: string,
     from: 'ASSIGNED' | 'SENT',
+    notices: SavedNotification[],
     apply: (manager: EntityManager, order: OrderEntity, tasks: OrderTaskEntity[],
       employee: EmployeeEntity, now: Date) => Promise<void>,
   ) {
@@ -131,6 +158,18 @@ export class DeliveryWorkflowService {
       await manager.getRepository(OrderStatusHistoryEntity).insert({
         orderId: order.id, fromStatus: from, toStatus: status, changedBy: userId, createdAt: now,
       });
+      const action = status === 'SENT' ? 'ORDER_DISPATCHED' : 'ORDER_HANDED_OVER';
+      if (this.activity) {
+        await this.activity.record(manager, { actorId: userId, action, entityType: 'order', entityId: order.id });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: order.userId,
+          title: status === 'SENT' ? 'Order dispatched' : 'Rental started',
+          body: status === 'SENT' ? 'Your order is on the way.' : 'Your tools were handed over.',
+          notificationType: action, referenceType: 'order', referenceId: order.id,
+        }));
+      }
       return { orderId, status, taskIds: tasks.map(({ id }) => id) };
     });
   }

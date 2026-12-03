@@ -1,7 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { cursorPage, parseCursor } from '../../common/pagination/cursor-pagination';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { DeliveryAddressSnapshot, OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { UserEntity } from '../users/entities/users.entities';
 import { AdminDeliveryTaskQuery } from './dto/delivery-task.dto';
@@ -29,7 +31,11 @@ export type DeliveryTaskView = Pick<OrderTaskEntity,
 
 @Injectable()
 export class DeliveryTasksService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   private async requireEmployee(userId: string) {
     const active = await this.dataSource.getRepository(EmployeeEntity).existsBy({
@@ -67,6 +73,7 @@ export class DeliveryTasksService {
   }
 
   async assignOutbound(orderId: string, employeeId: string, adminId: string) {
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       // Acquire locks in order, then employee account, employee profile, and outbound tasks.
       const order = await manager.getRepository(OrderEntity).findOne({
@@ -123,7 +130,21 @@ export class DeliveryTasksService {
       await manager.getRepository(OrderStatusHistoryEntity).insert({
         orderId, fromStatus: 'PENDING', toStatus: 'ASSIGNED', changedBy: adminId, createdAt: assignedAt,
       });
+      if (this.activity) {
+        await this.activity.record(manager, {
+          actorId: adminId, action: 'ORDER_ASSIGNED', entityType: 'order', entityId: orderId,
+        });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: candidate.userId, title: 'Delivery assigned', body: 'A delivery was assigned to you.',
+          notificationType: 'ORDER_ASSIGNED', referenceType: 'order', referenceId: orderId,
+        }));
+      }
       return { orderId, employeeId, taskIds };
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
+      return response;
     });
   }
 }

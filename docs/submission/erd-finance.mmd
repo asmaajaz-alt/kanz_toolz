@@ -1,0 +1,25 @@
+erDiagram
+  orders ||--o{ payments : payment
+  users ||--o{ payments : customer
+  payments ||--o{ cash_remittances : collected
+  users ||--o{ idempotency_keys : actor
+  insurance_policies ||--o{ insurance_decisions : legacy_decision
+  order_items ||--o{ insurance_settlements : item
+  condition_reports ||--o{ insurance_settlements : report
+  employees ||--o{ insurance_settlements : employee
+  payments ||--o{ insurance_settlements : original_payment
+  users ||--o{ payouts : owner
+  orders ||--o{ payouts : order
+  payouts ||--o{ payout_items : lines
+  payouts ||--o{ payout_confirmations : confirmation
+  orders ||--o{ ledger_entries : entries
+  payments ||--o{ ledger_entries : payment
+  payouts ||--o{ ledger_entries : payout
+  users ||--o{ reviews : author
+  orders ||--o{ reviews : order
+  order_items ||--o{ reviews : item
+  units ||--o{ reviews : unit
+  users ||--o{ notifications : recipient
+  users ||--o{ fcm_device_tokens : browser
+  users ||--o{ activity_logs : actor
+  users ||--o{ outbox_events : otp_recipient

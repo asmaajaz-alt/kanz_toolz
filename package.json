@@ -39,6 +39,7 @@
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.35.6",
     "typeorm": "^0.3.27"
   },
   "devDependencies": {
@@ -48,6 +49,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.5",
     "@types/jest": "^30.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.10.0",
     "@types/passport-jwt": "^4.0.2",
     "@types/pg": "^8.23.1",

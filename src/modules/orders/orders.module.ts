@@ -1,7 +1,9 @@
 
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
 import { AvailabilityModule } from '../availability/availability.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { DeliveryModule } from '../delivery/delivery.module';
 import {
   CheckoutQuoteEntity,
@@ -22,6 +24,8 @@ import { QuotesService } from './quotes.service';
 
 @Module({
   imports: [
+    ActivityLogsModule,
+    NotificationsModule,
     AvailabilityModule,
     DeliveryModule,
     TypeOrmModule.forFeature([

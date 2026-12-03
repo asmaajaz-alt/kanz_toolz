@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
 import { LedgerEntryEntity } from '../finance/entities/finance.entities';
 import { OrderEntity, OrderStatusHistoryEntity } from '../orders/entities/orders.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
@@ -23,7 +25,11 @@ export interface SettlementView {
 
 @Injectable()
 export class InsuranceSettlementService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly activity?: ActivityLogsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async settle(orderId: string, itemId: string, actorId: string, input: SettleInsuranceDto, key?: string) {
     if (!key?.trim() || key.length > 255) throw new BadRequestException('IDEMPOTENCY_KEY_REQUIRED');
@@ -31,6 +37,7 @@ export class InsuranceSettlementService {
       'insurance-settlement', orderId, itemId, input.conditionReportId, previousMethod, input.cashReceivedConfirmed,
     ])).digest('hex');
     const hash = requestHash();
+    const notices: SavedNotification[] = [];
     return this.dataSource.transaction(async (manager) => {
       const order = await manager.getRepository(OrderEntity).findOne({
         where: { id: orderId }, lock: { mode: 'pessimistic_write' },
@@ -125,8 +132,39 @@ export class InsuranceSettlementService {
       `, [actorId, key, hash, JSON.stringify(response), now]);
       if (!recorded.length) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
       await manager.query('SELECT advance_customer_order($1)', [orderId]);
+      if (this.activity) {
+        await this.activity.record(manager, {
+          actorId, action: 'INSURANCE_SETTLED', entityType: 'order', entityId: orderId,
+        });
+      }
+      if (this.notifications) {
+        notices.push(await this.notifications.save(manager, {
+          userId: order.userId, title: 'Insurance decision recorded',
+          body: 'Your insurance decision was recorded.',
+          notificationType: 'INSURANCE_SETTLED', referenceType: 'order', referenceId: orderId,
+        }));
+      }
+      await this.recordClosure(manager, notices, orderId, actorId);
+      return response;
+    }).then(async (response) => {
+      await this.notifications?.deliver(notices);
       return response;
     });
   }
 
+  private async recordClosure(manager: EntityManager, notices: SavedNotification[], orderId: string, actorId: string) {
+    const [closed] = await manager.query<Array<{ status: string; userId: string }>>(
+      'SELECT status, user_id AS "userId" FROM orders WHERE id = $1', [orderId],
+    );
+    if (closed?.status !== 'CLOSED') return;
+    if (this.activity) {
+      await this.activity.record(manager, { actorId, action: 'ORDER_CLOSED', entityType: 'order', entityId: orderId });
+    }
+    if (this.notifications) {
+      notices.push(await this.notifications.save(manager, {
+        userId: closed.userId, title: 'Order closed', body: 'Your rental order is complete.',
+        notificationType: 'ORDER_CLOSED', referenceType: 'order', referenceId: orderId,
+      }));
+    }
+  }
 }
