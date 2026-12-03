@@ -1,0 +1,4986 @@
+{
+  "info": {
+    "_postman_id": "30c27fae-48dd-45e3-8ef2-e02a793f6a11",
+    "name": "Kanz Tools Working API",
+    "description": "Working API requests for an isolated environment. Set test identifiers and credentials as local variables. The collection does not contain credentials.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "phone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "addressId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "superAdminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminPhone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedAdminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managementCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loginRole",
+      "value": "account",
+      "type": "string"
+    },
+    {
+      "key": "adminRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "superAdminRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "packageId",
+      "value": ""
+    },
+    {
+      "key": "itemId",
+      "value": ""
+    },
+    {
+      "key": "variantId",
+      "value": ""
+    },
+    {
+      "key": "quoteId",
+      "value": ""
+    },
+    {
+      "key": "checkoutIdempotencyKey",
+      "value": ""
+    },
+    {
+      "key": "checkoutOrderId",
+      "value": ""
+    },
+    {
+      "key": "technicianId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payoutId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payoutConfirmationKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "priceRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "publicationRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cartItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "zoneId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "areaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inspectionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paymentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paymentIdempotencyKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "insuranceIdempotencyKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "legacyEmployeeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "legacyAdminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondVariantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unitId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pendingUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unreceivedUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inactiveUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "packageItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customPackageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customPackageItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "companyLocationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondAddressId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "outsideAddressId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondTechnicianId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondPackageItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rentalStart",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rentalEnd",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "technicianStart",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "technicianEnd",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "technicianAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondClientAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "returnUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paymentAmount",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "technicianRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondClientRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "providerOneAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "providerOneRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "providerTwoAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "providerTwoRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mediaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fcmDeviceToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register / send registration OTP",
+          "description": "Create an unverified Client account, then submit its registration OTP. HTTP 201, 400, 409, 422, 429, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Rana Haddad\",\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\",\n  \"passwordConfirmation\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          }
+        },
+        {
+          "name": "Verify registration OTP",
+          "description": "Consume a registration OTP for an active account and start a session. HTTP 201, 400, 422, 429, 500, 503.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  if (response.data?.accessToken) pm.environment.set('accessToken', response.data.accessToken);",
+                  "  if (response.data?.refreshToken) pm.environment.set('refreshToken', response.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/verify-otp"
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "description": "Request another registration or password-recovery OTP. Cooldown may suppress delivery. HTTP 201, 400, 429, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"purpose\": \"REGISTER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/resend-otp"
+          }
+        },
+        {
+          "name": "Login",
+          "description": "Authenticate an active account with a verified phone and the current password. HTTP 201, 400, 401, 403, 429, 500, 503.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const { accessToken, refreshToken } = pm.response.json().data;",
+                  "  const actor = {\"ADMIN\":\"admin\",\"SUPER_ADMIN\":\"superAdmin\",\"EMPLOYEE\":\"employee\",\"TECHNICIAN\":\"technician\",\"CLIENT_TWO\":\"secondClient\",\"PROVIDER_ONE\":\"providerOne\",\"PROVIDER_TWO\":\"providerTwo\"}[pm.variables.get(\"loginRole\")];",
+                  "  if (accessToken) pm.environment.set(actor ? actor + \"AccessToken\" : \"accessToken\", accessToken);",
+                  "  if (refreshToken) pm.environment.set(actor ? actor + \"RefreshToken\" : \"refreshToken\", refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Forgot password / request OTP",
+          "description": "Request a recovery OTP. The generic response does not confirm account eligibility or delivery. HTTP 201, 400, 429, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password"
+          }
+        },
+        {
+          "name": "Verify password-reset OTP",
+          "description": "Consume a recovery OTP for an active account and issue an expiring reset grant. HTTP 201, 400, 422, 429, 500, 503.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  if (response.data?.resetToken) pm.environment.set('resetToken', response.data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password/verify-otp"
+          }
+        },
+        {
+          "name": "Reset password",
+          "description": "Consume a live reset grant, change the password, and revoke refresh sessions. HTTP 201, 400, 422, 429, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"passwordConfirmation\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/reset-password"
+          }
+        },
+        {
+          "name": "Refresh tokens",
+          "description": "Rotate an opaque refresh token. Reuse of an unexpired revoked token revokes its family. HTTP 201, 400, 401, 500, 503.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  if (response.data?.accessToken) pm.environment.set('accessToken', response.data.accessToken);",
+                  "  if (response.data?.refreshToken) pm.environment.set('refreshToken', response.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/refresh-token"
+          }
+        },
+        {
+          "name": "Logout",
+          "description": "Revoke the refresh family selected by an owned live credential. An omitted or ineligible credential is a no-op. HTTP 201, 400, 401, 500.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.environment.unset('refreshToken');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "item": [
+        {
+          "name": "Get current profile",
+          "description": "Read the authenticated account and any linked Provider ID. HTTP 200, 401, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/me"
+          }
+        },
+        {
+          "name": "Update current profile",
+          "description": "Update the current account name. Omitted or null fullName leaves the name unchanged. HTTP 200, 400, 401, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Rana H.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/account/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Addresses",
+      "item": [
+        {
+          "name": "List addresses",
+          "description": "Return all addresses owned by the authenticated account. HTTP 200, 401, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/addresses"
+          }
+        },
+        {
+          "name": "Create address",
+          "description": "Create an address owned by the current account. Setting isDefault clears its previous default. HTTP 201, 400, 401, 403, 500.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  if (response.data?.id) pm.environment.set('addressId', response.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressType\": \"HOME\",\n  \"label\": \"Home\",\n  \"city\": \"Damascus\",\n  \"area\": \"Abu Rummaneh\",\n  \"street\": \"Al-Jalaa Street\",\n  \"isDefault\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/account/addresses"
+          }
+        },
+        {
+          "name": "Update address",
+          "description": "Patch an owned address. An unknown or foreign UUID returns 403. HTTP 200, 400, 401, 403, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Damascus\",\n  \"area\": \"Malki\",\n  \"street\": \"Al-Mahdi Street\",\n  \"isDefault\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/account/addresses/{{addressId}}"
+          }
+        },
+        {
+          "name": "Delete address",
+          "description": "Delete an owned address without selecting a replacement default. HTTP 200, 400, 401, 403, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/addresses/{{addressId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Custom Packages",
+      "item": [
+        {
+          "name": "List custom packages",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages"
+          }
+        },
+        {
+          "name": "Create custom package",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Custom package\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read custom package",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages/{{packageId}}"
+          }
+        },
+        {
+          "name": "Update custom package",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages/{{packageId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated package\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Add package item",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages/{{packageId}}/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Update package item",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages/{{packageId}}/items/{{itemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove package item",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/account/packages/{{packageId}}/items/{{itemId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Management",
+      "item": [
+        {
+          "name": "List Admin accounts",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. Search matches name or phone. Results are ordered by ascending ID. HTTP 200, 400, 401, 403, 500. Query parameters: cursor, limit, search, status. Pass data.nextCursor unchanged with the same filters; null ends the list.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins?limit=25&status=ACTIVE"
+          }
+        },
+        {
+          "name": "Create an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 201 provisions an active account. Use Login with the initial password. Registration OTP is not required.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Admin\",\n  \"phone\": \"{{managedAdminPhone}}\",\n  \"password\": \"{{managedAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/admins"
+          }
+        },
+        {
+          "name": "Read an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
+          }
+        },
+        {
+          "name": "Update an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Updated Test Admin\",\n  \"status\": \"SUSPENDED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
+          }
+        },
+        {
+          "name": "Soft-delete an Admin account",
+          "description": "Requires SUPER_ADMIN and admin.accounts.manage. HTTP 204, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/admins/{{managedAdminId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employee Management",
+      "item": [
+        {
+          "name": "List employees",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. Search matches employee code or job title. Results are ordered by ascending ID. HTTP 200, 400, 401, 403, 500. Query parameters: cursor, limit, search, isActive, jobTitle. Pass data.nextCursor unchanged with the same filters; null ends the list.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees?limit=25&isActive=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const row = pm.response.json().data.items.find(x => x.employeeCode === \"DEV-DELIVERY\");",
+                  "  if (row) pm.environment.set(\"employeeId\", row.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Link a user as an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 201, 400, 401, 403, 404, 409, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{employeeUserId}}\",\n  \"employeeCode\": \"TEST-EMPLOYEE\",\n  \"jobTitle\": \"SUPPORT\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/employees"
+          }
+        },
+        {
+          "name": "Read an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 200, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Update an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 200, 400, 401, 403, 404, 409, 500, 503.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobTitle\": \"TECHNICIAN\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Deactivate an employee",
+          "description": "Requires ADMIN or SUPER_ADMIN and admin.employees.manage. HTTP 204, 400, 401, 403, 404, 500.",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Check health",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/health"
+          },
+          "description": "Check PostgreSQL and Redis connectivity. HTTP 200, 500, 503."
+        }
+      ]
+    },
+    {
+      "name": "Checkout",
+      "item": [
+        {
+          "name": "Create rental quote",
+          "description": "Prepare an owned cart with rental dates and one saved delivery address before creating a quote.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/quotes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('quoteId', pm.response.json().data.id);",
+                  "  pm.collectionVariables.set('checkoutIdempotencyKey', pm.variables.replaceIn('{{$guid}}'));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "pm.environment.set(\"quoteId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read persisted quote",
+          "description": "200 includes the stored quote amounts, rental dates, destination and expiry.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/quotes/{{quoteId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Confirm rental quote",
+          "description": "201 creates or replays an order. ONLINE_MOCK is collected in checkout and CASH remains pending until handover. Reuse the same key only with the same quote and payment method.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/quotes/{{quoteId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkoutIdempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"CASH\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('checkoutOrderId', pm.response.json().data.orderId);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "pm.environment.set(\"checkoutOrderId\", data.orderId); pm.environment.set(\"paymentId\", data.payment.id); pm.environment.set(\"paymentAmount\", data.payment.amount);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read checkout order",
+          "description": "200 includes immutable rental and destination snapshots, payment state and history.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "if (data.lines?.[0]?.items?.[0]) { pm.environment.set(\"orderItemId\", data.lines[0].items[0].id); pm.environment.set(\"returnUnitId\", data.lines[0].items[0].unitId); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Technician visits",
+      "item": [
+        {
+          "name": "Review technician visit",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Assign technician",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit/assignment",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"technicianId\":\"{{technicianId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read assigned technician visit",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/technician/orders/{{checkoutOrderId}}/visit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{technicianAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Record visit outcome",
+          "description": "Use COMPLETED for a successful visit or UNABLE_TO_COMPLETE to cancel the reservation and record the fee decision. A matching retry returns the original evidence and fee decision.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/technician/orders/{{checkoutOrderId}}/visit/completion",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{technicianAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"outcome\":\"COMPLETED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Confirm actual cash disbursement",
+          "description": "Use only after actual disbursement against a verified original CASH remittance. An uncollected CASH fee recorded as NO_REFUND_DUE returns 409 and requires no disbursement.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/technician-visit/cash-refund",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cashDisbursed\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner payouts",
+      "item": [
+        {
+          "name": "Read own aggregate earnings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/owner/earnings",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "List payout obligations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/payouts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "const found=data.items?.find(p=>p.orderId===pm.variables.get(\"checkoutOrderId\")); if(found) pm.environment.set(\"payoutId\",found.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve payout",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/payouts/{{payoutId}}/approve",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Confirm an approved payout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/payouts/{{payoutId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{payoutConfirmationKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"method\":\"ONLINE_MOCK\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "After verified customer collection, choose the supplier payout method independently. Use ONLINE_MOCK to simulate a payout. For CASH, send {\"method\":\"CASH\",\"cashReceivedConfirmed\":true} only after the owner has received the full amount."
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET categories",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/categories",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET categories/{{categoryId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/categories",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/categories",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/categories",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/categories",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual fixture category\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH admin/categories/{{categoryId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual fixture edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET products",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/products",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET products/{{productId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/products/{{productId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/products",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/products",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/products",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/products",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"Manual fixture product\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET admin/products/{{productId}}/variants",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}/variants",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/products/{{productId}}/variants",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}/variants",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual variant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH admin/products/{{productId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual fixture edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH admin/variants/{{variantId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/variants/{{variantId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual fixture edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Equipment and publication",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET units",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/units",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST units",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/units",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"title\": \"Manual fixture equipment\",\n  \"rentalPrice\": 125,\n  \"conditionGrade\": \"GOOD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET units/mine",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/units/mine",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET units/{{unitId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH units/{{unitId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Manual draft edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE units/{{unitId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST units/{{unitId}}/price-reviews",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}/price-reviews",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestedPrice\": 140\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET admin/units/pending",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/units/pending",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/units/{{unitId}}/review",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/units/{{unitId}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST admin/units/company",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/units/company",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"title\": \"Manual fixture equipment\",\n  \"rentalPrice\": 125,\n  \"conditionGrade\": \"GOOD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "pm.environment.set(\"newUnitId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH admin/units/{{unitId}}/shipment/in-transit",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/units/{{unitId}}/shipment/in-transit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/units/{{unitId}}/receive",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/units/{{unitId}}/receive",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/unit-price-reviews",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/unit-price-reviews",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/unit-price-reviews/{{priceRequestId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/unit-price-reviews/{{priceRequestId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST publication-requests",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/publication-requests",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Manual publication submission\",\n  \"rentalPrice\": 130,\n  \"conditionGrade\": \"GOOD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "pm.environment.set(\"publicationRequestId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET publication-requests/mine",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/publication-requests/mine",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET publication-requests/mine/{{publicationRequestId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/publication-requests/mine/{{publicationRequestId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/publication-requests",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/publication-requests",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/publication-requests/{{publicationRequestId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/publication-requests/{{publicationRequestId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/publication-requests/{{publicationRequestId}}/review",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/publication-requests/{{publicationRequestId}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\",\n  \"category\": {\n    \"id\": \"{{categoryId}}\"\n  },\n  \"product\": {\n    \"id\": \"{{productId}}\"\n  },\n  \"variant\": {\n    \"id\": \"{{variantId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Packages",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET packages",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/packages",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET packages/{{packageId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/packages/{{packageId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/packages",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/packages",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/packages",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/packages",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual package\",\n  \"items\": [\n    {\n      \"variantId\": \"{{secondVariantId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH admin/packages/{{packageId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/packages/{{packageId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Manual fixture edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST admin/packages/{{packageId}}/items",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/packages/{{packageId}}/items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{secondVariantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH admin/packages/{{packageId}}/items/{{itemId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/packages/{{packageId}}/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE admin/packages/{{packageId}}/items/{{itemId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/admin/packages/{{packageId}}/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST cart/packages",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/cart/packages",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageId\": \"{{packageId}}\",\n  \"rentalStart\": \"{{rentalStart}}\",\n  \"rentalEnd\": \"{{rentalEnd}}\",\n  \"units\": [\n    {\n      \"packageItemId\": \"{{packageItemId}}\",\n      \"unitId\": \"{{unitId}}\"\n    },\n    {\n      \"packageItemId\": \"{{packageItemId}}\",\n      \"unitId\": \"{{unitId2}}\"\n    },\n    {\n      \"packageItemId\": \"{{secondPackageItemId}}\",\n      \"unitId\": \"{{secondUnitId}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cart and availability",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET cart",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/cart",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH cart",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/cart",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianRequested\": true,\n  \"technicianStart\": \"{{technicianStart}}\",\n  \"technicianEnd\": \"{{technicianEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST cart/items",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/cart/items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"rentalStart\": \"{{rentalStart}}\",\n  \"rentalEnd\": \"{{rentalEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "const item = data.items?.find(i => i.unit?.id === pm.variables.get(\"unitId\")); if (item) pm.environment.set(\"cartItemId\", item.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH cart/items/{{cartItemId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/cart/items/{{cartItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deliveryAddressId\": \"{{addressId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE cart/items/{{cartItemId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/cart/items/{{cartItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST availability/check",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/availability/check",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rentalStart\": \"{{rentalStart}}\",\n  \"rentalEnd\": \"{{rentalEnd}}\",\n  \"unitIds\": [\n    \"{{unitId}}\",\n    \"{{unreceivedUnitId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET availability/cart",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/availability/cart",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Zones and addresses",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET admin/delivery-zones",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/delivery-zones",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/delivery-zones/{{zoneId}}/areas",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/delivery-zones/{{zoneId}}/areas",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Fixture City\",\n  \"area\": \"Manual Area\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE admin/delivery-zones/areas/{{areaId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/admin/delivery-zones/areas/{{areaId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders and fulfillment",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET admin/delivery/tasks",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/delivery/tasks",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "GET admin/delivery/tasks/{{taskId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/delivery/tasks/{{taskId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/orders/{{checkoutOrderId}}/delivery-assignment",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/delivery-assignment",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"{{employeeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET delivery/tasks",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/delivery/tasks",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json().data;",
+                  "const ts = data.items?.filter(t => t.orderId === pm.variables.get(\"checkoutOrderId\") && t.taskType === \"RETURN_PICKUP\"); if (ts?.length) { pm.environment.set(\"taskId\",ts[0].id); pm.environment.set(\"returnUnitId\",ts[0].unitId); pm.environment.set(\"orderItemId\",ts[0].orderItemId); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET delivery/tasks/{{taskId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/delivery/tasks/{{taskId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH delivery/orders/{{checkoutOrderId}}/dispatch",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/delivery/orders/{{checkoutOrderId}}/dispatch",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyLocationId\": \"{{companyLocationId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH delivery/orders/{{checkoutOrderId}}/handover",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/delivery/orders/{{checkoutOrderId}}/handover",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cashPaymentReceived\": true,\n  \"amount\": \"{{paymentAmount}}\",\n  \"currency\": \"SYP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH delivery/tasks/{{taskId}}/return-pickup",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/delivery/tasks/{{taskId}}/return-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{returnUnitId}}\",\n  \"companyLocationId\": \"{{companyLocationId}}\",\n  \"outcome\": \"PICKED_UP\",\n  \"inspection\": {\n    \"conditionGrade\": \"GOOD\",\n    \"insuranceDecision\": \"GOOD\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "PATCH delivery/tasks/{{taskId}}/company-arrival",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/delivery/tasks/{{taskId}}/company-arrival",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{returnUnitId}}\",\n  \"companyLocationId\": \"{{companyLocationId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST orders/{{checkoutOrderId}}/items/{{orderItemId}}/condition-inspections",
+          "description": "Expected HTTP 201. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}/items/{{orderItemId}}/condition-inspections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stage\": \"PRE_DELIVERY\",\n  \"conditionGrade\": \"GOOD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET orders/{{checkoutOrderId}}/condition-inspections",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}/condition-inspections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const report = pm.response.json().data.find(r => r.stage === \"RETURN\" && r.orderItemId === pm.variables.get(\"orderItemId\"));",
+                  "  if (report) pm.environment.set(\"inspectionId\",report.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET condition-inspections/{{inspectionId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/condition-inspections/{{inspectionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST orders/{{checkoutOrderId}}/items/{{orderItemId}}/insurance/settle",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}/items/{{orderItemId}}/insurance/settle",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{insuranceIdempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conditionReportId\": \"{{inspectionId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Order and payment support",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "PATCH admin/orders/{{checkoutOrderId}}/return-assignment",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{checkoutOrderId}}/return-assignment",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"{{employeeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET orders",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST payments/{{paymentId}}/online-mock/confirm",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/payments/{{paymentId}}/online-mock/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{paymentIdempotencyKey}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alternate account management",
+      "description": "Follow the prerequisites and next steps for this workflow in KANZ_TOOLS_COMPLETE_API_TESTING_GUIDE.md. Use fresh records for mutating examples.",
+      "item": [
+        {
+          "name": "GET admin/employee-accounts",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST admin/employee-accounts",
+          "description": "Requires ADMIN and admin.employees.manage. HTTP 201 provisions an active Employee account. Use Login with the initial password. Registration OTP is not required.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Manual Employee\",\n  \"phone\": \"+12025550183\",\n  \"initialPassword\": \"{{password}}\",\n  \"employeeCode\": \"MANUAL-EMPLOYEE\",\n  \"jobTitle\": \"DELIVERY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET admin/employee-accounts/{{legacyEmployeeId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts/{{legacyEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/employee-accounts/{{legacyEmployeeId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts/{{legacyEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobTitle\": \"DELIVERY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE admin/employee-accounts/{{legacyEmployeeId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts/{{legacyEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH admin/employee-accounts/{{legacyEmployeeId}}/status",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/employee-accounts/{{legacyEmployeeId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET super-admin/admins",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "POST super-admin/admins",
+          "description": "Requires SUPER_ADMIN. HTTP 201 provisions an active Admin account. Use Login with the initial password. Registration OTP is not required.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Manual Legacy Admin\",\n  \"phone\": \"+12025550184\",\n  \"initialPassword\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET super-admin/admins/{{legacyAdminId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins/{{legacyAdminId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH super-admin/admins/{{legacyAdminId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins/{{legacyAdminId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Manual Legacy Admin Edited\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE super-admin/admins/{{legacyAdminId}}",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins/{{legacyAdminId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "PATCH super-admin/admins/{{legacyAdminId}}/status",
+          "description": "Expected HTTP 200. See the matching operation in the manual guide for setup and follow-up.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/super-admin/admins/{{legacyAdminId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "item": [
+        {
+          "name": "Upload unit image (choose a local file)",
+          "description": "Expected HTTP 201.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/media",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"mediaId\", pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve image (public listing)",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/media/{{mediaId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "image/webp"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Replace company unit media",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/units/{{unitId}}/media",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mediaIds\": [\n    \"{{mediaId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unit reviews",
+      "item": [
+        {
+          "name": "Review a closed order item",
+          "description": "Expected HTTP 201.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}/items/{{orderItemId}}/reviews",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"rating\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List my reviews",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/account/reviews?pageSize=25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "List public unit reviews",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}/reviews?pageSize=25",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "List my notifications",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/notifications?pageSize=25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Mark one notification read",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Mark all notifications read",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/notifications/read-all",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Register a browser device token",
+          "description": "Expected HTTP 201.",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/notifications/device-tokens",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{fcmDeviceToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove my browser device token",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/notifications/device-tokens",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{fcmDeviceToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin dashboard",
+      "item": [
+        {
+          "name": "Read statistics",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/statistics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "List business activity",
+          "description": "Expected HTTP 200.",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/activity?pageSize=25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative examples (manual state)",
+      "description": "Prepare the expected state in the manual guide before running these requests.",
+      "item": [
+        {
+          "name": "Missing authentication",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(401);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Client cannot list Admin payouts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/payouts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(403);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Foreign order hidden from Client Two",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{checkoutOrderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondClientAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(404);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout missing Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/quotes/{{quoteId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(400);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject customer technician selection",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/cart",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianRequested\": true,\n  \"technicianId\": \"{{technicianId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(400);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

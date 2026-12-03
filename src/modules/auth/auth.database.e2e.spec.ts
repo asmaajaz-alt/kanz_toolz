@@ -1623,7 +1623,7 @@ describe('Database-backed authentication (e2e)', () => {
 
   it('matches all registered API operations with served Swagger, static Swagger and Postman', async () => {
     const runtime = createWorkingSwagger(app);
-    const staticDoc = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const staticDoc = parse(readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
     const served = await api().get('/docs-json').expect(200);
     await api().get('/docs-yaml').expect(200);
     await api().get('/docs').expect(200);
@@ -1636,7 +1636,7 @@ describe('Database-backed authentication (e2e)', () => {
       route?.path?.startsWith('/api/v1/') && !route.path.startsWith('/api/v1/test/')
         ? Object.keys(route.methods).map((method) => method.toUpperCase() + ' ' + route.path.replace(/:(\w+)/g, '{$1}'))
         : []);
-    const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
+    const collection = JSON.parse(readFileSync('tests/fixtures/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
       variable: { key: string; value: string }[];
       item: { name: string; item: {
         request: {
@@ -2368,8 +2368,8 @@ describe('Database-backed authentication (e2e)', () => {
       const servedYaml = parse(text) as OpenAPIObject;
       for (const { path, method } of phase8Operations) expect(servedYaml.paths[path]?.[method]).toEqual(runtime.paths[path]?.[method]);
     });
-    const frontend = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
-    const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
+    const frontend = parse(readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const collection = JSON.parse(readFileSync('tests/fixtures/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
       item: Array<{ name: string; item: Array<{ request: { url: string; method: string; auth: { bearer: Array<{ value: string }> };
         body?: { raw: string } } }> }>;
     };

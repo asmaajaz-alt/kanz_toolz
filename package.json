@@ -12,7 +12,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "test": "jest --passWithNoTests",
     "test:e2e": "jest --runInBand --testRegex=\".*e2e.*\\.spec\\.ts$\"",
-    "swagger:validate": "node -e \"const fs=require('fs');const YAML=require('yaml');const doc=YAML.parse(fs.readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml','utf8'));if(doc.openapi!== '3.1.0'||!doc.paths)throw new Error('Invalid Swagger document');console.log('Swagger YAML valid:',Object.keys(doc.paths).length,'paths')\"",
+    "swagger:validate": "node -e \"const fs=require('fs');const YAML=require('yaml');const doc=YAML.parse(fs.readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml','utf8'));if(doc.openapi!== '3.1.0'||!doc.paths)throw new Error('Invalid Swagger document');console.log('Swagger YAML valid:',Object.keys(doc.paths).length,'paths')\"",
     "migration:run": "node --env-file=.env ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "seed:dev": "node --env-file-if-exists=.env dist/database/seeds/run-development-seeds.js",
     "migration:run:test": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
