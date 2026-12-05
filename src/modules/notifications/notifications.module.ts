@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeviceTokenEntity } from './entities/device-token.entity';
 import { NotificationEntity } from './entities/notification.entity';
-import { FcmPushSender } from './fcm-push.sender';
-import { NotificationsController } from './notifications.controller';
-import { NotificationsService } from './notifications.service';
+import { FcmPushSender } from './services/fcm-push.sender';
+import { NotificationsController } from './controllers/notifications.controller';
+import { NotificationsService } from './services/notifications.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([NotificationEntity, DeviceTokenEntity])],

@@ -5,8 +5,8 @@ import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/com
 import { RequestMethod } from '@nestjs/common/enums/request-method.enum';
 import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY } from '../auth/auth.decorators';
-import { CategoriesController } from '../categories/categories.controller';
-import { ProductsController } from './products.controller';
+import { CategoriesController } from '../categories/controllers/categories.controller';
+import { ProductsController } from './controllers/products.controller';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 

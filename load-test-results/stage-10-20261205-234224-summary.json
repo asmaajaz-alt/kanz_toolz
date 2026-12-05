@@ -1,0 +1,190 @@
+{
+    "root_group": {
+        "groups": {
+            "setup": {
+                "name": "setup",
+                "path": "::setup",
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                    "health endpoint responds successfully": {
+                        "name": "health endpoint responds successfully",
+                        "path": "::setup::health endpoint responds successfully",
+                        "id": "5ea3ee1c6a773fc7a9d4996983de501c",
+                        "passes": 1,
+                        "fails": 0
+                    }
+                }
+            }
+        },
+        "checks": {
+            "POST /api/v1/auth/login is successful": {
+                "passes": 10,
+                "fails": 0,
+                "name": "POST /api/v1/auth/login is successful",
+                "path": "::POST /api/v1/auth/login is successful",
+                "id": "e2cc59ef3123dcb13541431fd45e4083"
+            },
+            "GET /api/v1/products is successful": {
+                "id": "789c434329a601e87968286826547f88",
+                "passes": 1453,
+                "fails": 0,
+                "name": "GET /api/v1/products is successful",
+                "path": "::GET /api/v1/products is successful"
+            },
+            "GET /api/v1/units is successful": {
+                "name": "GET /api/v1/units is successful",
+                "path": "::GET /api/v1/units is successful",
+                "id": "cdf69d06ae39b175352b60a926de9f0c",
+                "passes": 1453,
+                "fails": 0
+            },
+            "GET /api/v1/account/me is successful": {
+                "path": "::GET /api/v1/account/me is successful",
+                "id": "95a4c98412c9b2cfd61e4bd9f320d08e",
+                "passes": 1453,
+                "fails": 0,
+                "name": "GET /api/v1/account/me is successful"
+            },
+            "POST /api/v1/availability/check is successful": {
+                "name": "POST /api/v1/availability/check is successful",
+                "path": "::POST /api/v1/availability/check is successful",
+                "id": "abbba4c7737ac8ebdcd0f6ad850a42b3",
+                "passes": 1453,
+                "fails": 0
+            },
+            "availability response includes requested unit": {
+                "fails": 0,
+                "name": "availability response includes requested unit",
+                "path": "::availability response includes requested unit",
+                "id": "72ab9e4b73d323b75199d26efcb16691",
+                "passes": 1453
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "metrics": {
+        "http_req_blocked": {
+            "p(99)": 0,
+            "max": 3.5259,
+            "avg": 0.0054363901768847665,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_receiving": {
+            "min": 0,
+            "med": 0,
+            "p(90)": 1.5013800000000002,
+            "p(95)": 2.09887,
+            "p(99)": 3.6485599999999967,
+            "max": 12.443,
+            "avg": 0.5235547655847508
+        },
+        "http_req_connecting": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 1.6513,
+            "avg": 0.001971646917396531,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs": {
+            "count": 5823,
+            "rate": 32.287122694031574
+        },
+        "http_req_failed": {
+            "fails": 5823,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "data_received": {
+            "count": 23010989,
+            "rate": 127590.35293731942
+        },
+        "data_sent": {
+            "rate": 16986.109422208792,
+            "count": 3063454
+        },
+        "http_req_duration": {
+            "p(90)": 15.215860000000005,
+            "p(95)": 17.51039999999999,
+            "p(99)": 25.333201999999996,
+            "max": 379.8124,
+            "avg": 8.660147518461287,
+            "min": 0.5062,
+            "med": 5.8686
+        },
+        "http_req_tls_handshaking": {
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "checks": {
+            "passes": 7276,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_waiting": {
+            "avg": 8.122953391722483,
+            "min": 0.5046,
+            "med": 5.4766,
+            "p(90)": 14.78804,
+            "p(95)": 17.082599999999996,
+            "p(99)": 24.707527999999996,
+            "max": 379.8124
+        },
+        "iterations": {
+            "count": 1453,
+            "rate": 8.056532590490791
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 0.5062,
+            "med": 5.8686,
+            "p(90)": 15.215860000000005,
+            "p(95)": 17.51039999999999,
+            "p(99)": 25.333201999999996,
+            "max": 379.8124,
+            "avg": 8.660147518461287
+        },
+        "iteration_duration": {
+            "min": 1020.3598,
+            "med": 1031.6358,
+            "p(90)": 1042.3667,
+            "p(95)": 1054.1102,
+            "p(99)": 1137.0259160000003,
+            "max": 1420.6093,
+            "avg": 1036.6851615278727
+        },
+        "http_req_sending": {
+            "max": 2.9608,
+            "avg": 0.013639361154044311,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5313159999999995
+        },
+        "vus": {
+            "max": 10,
+            "value": 1,
+            "min": 0
+        },
+        "vus_max": {
+            "value": 10,
+            "min": 10,
+            "max": 10
+        }
+    }
+}

@@ -183,6 +183,16 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   FIREBASE_PRIVATE_KEY?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(30000)
+  FIREBASE_OAUTH_TIMEOUT_MS: number = 5000;
+
+  @IsInt()
+  @Min(1)
+  @Max(30000)
+  FIREBASE_FCM_TIMEOUT_MS: number = 5000;
 }
 
 export function validateEnv(

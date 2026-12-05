@@ -1,8 +1,8 @@
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../auth/auth.decorators';
-import { AdminController } from '../admin/admin.controller';
-import { EmployeesController } from './employees.controller';
+import { AdminController } from '../admin/management/controllers/admin.controller';
+import { EmployeesController } from './controllers/employees.controller';
 
 describe('Employee route ownership', () => {
   const reflector = new Reflector();

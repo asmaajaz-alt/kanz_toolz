@@ -4,8 +4,8 @@ import { FindOperator } from 'typeorm';
 import { ROLES_KEY } from '../auth/auth.decorators';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
-import { AdminPackagesController, CustomPackagesController, PackagesController } from './packages.controller';
-import { PackagesService } from './packages.service';
+import { AdminPackagesController, CustomPackagesController, PackagesController } from './controllers/packages.controller';
+import { PackagesService } from './services/packages.service';
 import { PackageEntity, PackageItemEntity } from './entities/packages.entities';
 
 const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

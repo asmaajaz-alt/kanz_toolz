@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { WhatsAppOtpSender } from './whatsapp-otp.sender';
+import { WhatsAppOtpSender } from './services/whatsapp-otp.sender';
 
 describe('WhatsAppOtpSender', () => {
   const config = {
