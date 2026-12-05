@@ -9,8 +9,8 @@ import {
   AdminProductsController,
   AdminVariantsController,
   ProductsController,
-} from './products.controller';
-import { ProductsService } from './products.service';
+} from './controllers/products.controller';
+import { ProductsService } from './services/products.service';
 import { CreateProductDto, CreateVariantDto, ProductListQueryDto, UpdateProductDto, UpdateVariantDto } from './dto/product.dto';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';

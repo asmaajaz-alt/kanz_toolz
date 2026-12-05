@@ -8,8 +8,8 @@ import {
   PayoutEntity,
   PayoutItemEntity,
 } from './entities/finance.entities';
-import { FinanceController } from './finance.controller';
-import { FinanceService } from './finance.service';
+import { FinanceController } from './controllers/finance.controller';
+import { FinanceService } from './services/finance.service';
 
 @Module({
   imports: [

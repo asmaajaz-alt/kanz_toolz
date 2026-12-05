@@ -21,7 +21,7 @@ import { DataSource } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
 import { TechnicianVisits1920000000000 } from '../../database/migrations/1920000000000-technician-visits';
 import { FailedTechnicianVisits1930000000000 } from '../../database/migrations/1930000000000-failed-technician-visits';
-import { OtpOutboxService } from './otp-outbox.service';
+import { OtpOutboxService } from './services/otp-outbox.service';
 import { parse } from 'yaml';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
@@ -35,8 +35,8 @@ import { Permissions, Roles } from './auth.decorators';
 import { AssignedTaskGuard } from './auth.guards';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
-import { WhatsAppOtpSender } from './whatsapp-otp.sender';
-import { FcmPushSender } from '../notifications/fcm-push.sender';
+import { WhatsAppOtpSender } from './services/whatsapp-otp.sender';
+import { FcmPushSender } from '../notifications/services/fcm-push.sender';
 
 @ApiExcludeController()
 @Controller({ path: 'test/employee-tasks', version: '1' })

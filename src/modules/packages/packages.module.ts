@@ -7,8 +7,8 @@ import {
   AdminPackagesController,
   CustomPackagesController,
   PackagesController,
-} from './packages.controller';
-import { PackagesService } from './packages.service';
+} from './controllers/packages.controller';
+import { PackagesService } from './services/packages.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([

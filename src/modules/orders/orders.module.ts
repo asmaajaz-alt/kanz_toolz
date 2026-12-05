@@ -13,14 +13,14 @@ import {
   OrderStatusHistoryEntity,
   QuoteItemEntity,
 } from './entities/orders.entities';
-import { CustomerOrdersController } from './customer-orders/customer-orders.controller';
-import { CustomerOrdersService } from './customer-orders/customer-orders.service';
-import { OwnerDashboardController } from './owner-dashboard/owner-dashboard.controller';
-import { OwnerDashboardService } from './owner-dashboard/owner-dashboard.service';
-import { CheckoutController } from './checkout.controller';
-import { CheckoutService } from './checkout.service';
-import { QuotesController } from './quotes.controller';
-import { QuotesService } from './quotes.service';
+import { CustomerOrdersController } from './customer-orders/controllers/customer-orders.controller';
+import { CustomerOrdersService } from './customer-orders/services/customer-orders.service';
+import { OwnerDashboardController } from './owner-dashboard/controllers/owner-dashboard.controller';
+import { OwnerDashboardService } from './owner-dashboard/services/owner-dashboard.service';
+import { CheckoutController } from './checkout/controllers/checkout.controller';
+import { CheckoutService } from './checkout/services/checkout.service';
+import { QuotesController } from './quotes/controllers/quotes.controller';
+import { QuotesService } from './quotes/services/quotes.service';
 
 @Module({
   imports: [

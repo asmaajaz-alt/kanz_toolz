@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { StatisticsController } from './statistics.controller';
-import { StatisticsService } from './statistics.service';
+import { StatisticsController } from './controllers/statistics.controller';
+import { StatisticsService } from './services/statistics.service';
 
 @Module({
   controllers: [StatisticsController],

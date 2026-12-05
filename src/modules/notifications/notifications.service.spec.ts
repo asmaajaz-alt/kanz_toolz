@@ -1,12 +1,12 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { generateKeyPairSync } from 'node:crypto';
-import { CheckoutService } from '../orders/checkout.service';
+import { CheckoutService } from '../orders/checkout/services/checkout.service';
 import { CheckoutQuoteEntity, QuoteItemEntity } from '../orders/entities/orders.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
 import { NotificationEntity } from './entities/notification.entity';
-import { FcmPushSender } from './fcm-push.sender';
-import { NotificationsService } from './notifications.service';
+import { FcmPushSender } from './services/fcm-push.sender';
+import { NotificationsService } from './services/notifications.service';
 
 describe('NotificationsService', () => {
   const mine = {

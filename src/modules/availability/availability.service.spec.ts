@@ -5,7 +5,7 @@ import { CategoryEntity } from '../categories/entities/categories.entities';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from '../cart/entities/cart.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
 import { UnitEntity } from '../units/entities/units.entities';
-import { AvailabilityService } from './availability.service';
+import { AvailabilityService } from './services/availability.service';
 
 const CLIENT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OWNER_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';

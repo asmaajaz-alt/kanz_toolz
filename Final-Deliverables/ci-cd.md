@@ -27,7 +27,7 @@ The workflow has no artifact upload, image build, release, approval or deploymen
 | JWT | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_EXPIRATION_SECONDS`, `REFRESH_TOKEN_EXPIRATION_SECONDS` |
 | OTP and reset | `OTP_DELIVERY_MODE`, `OTP_EXPIRATION_SECONDS`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_ATTEMPTS`, `PASSWORD_RESET_EXPIRATION_SECONDS`, `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS`, `PASSWORD_RESET_MAX_ATTEMPTS` |
 
-The CI workflow includes `OTP_DELIVERY_MODE`, but the runtime sender does not use it to switch to a mock. The database-backed suite overrides the sender and supplies app boot fixtures in its setup. A direct application boot also needs inputs such as `OTP_HMAC_SECRET`, `OTP_OUTBOX_ENCRYPTION_KEY`, `GREEN_API_URL`, `GREEN_API_ID` and `GREEN_API_TOKEN`. [Validation rules](../src/config/env.validation.ts) · [Sender](../src/modules/auth/whatsapp-otp.sender.ts) · [Suite setup](../src/modules/auth/auth.database.e2e.spec.ts)
+The CI workflow includes `OTP_DELIVERY_MODE`, but the runtime sender does not use it to switch to a mock. The database-backed suite overrides the sender and supplies app boot fixtures in its setup. A direct application boot also needs inputs such as `OTP_HMAC_SECRET`, `OTP_OUTBOX_ENCRYPTION_KEY`, `GREEN_API_URL`, `GREEN_API_ID` and `GREEN_API_TOKEN`. [Validation rules](../src/config/env.validation.ts) · [Sender](../src/modules/auth/services/whatsapp-otp.sender.ts) · [Suite setup](../src/modules/auth/auth.database.e2e.spec.ts)
 
 ## Deployment and manual steps
 

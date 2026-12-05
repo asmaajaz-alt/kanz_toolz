@@ -13,7 +13,7 @@ import { RolesGuard } from '../../auth/auth.guards';
 import { CategoryEntity } from '../../categories/entities/categories.entities';
 import { MediaEntity } from '../../media/entities/media.entity';
 import { ProductEntity, ProductVariantEntity } from '../../products/entities/products.entities';
-import { CreatePublicationRequestDto, ReviewPublicationRequestDto } from './publication-request.dto';
+import { CreatePublicationRequestDto, ReviewPublicationRequestDto } from './dto/publication-request.dto';
 import {
   PublicationRequestEntity,
   PublicationRequestMediaEntity,
@@ -22,8 +22,8 @@ import { UnitEntity, UnitMediaEntity } from '../entities/units.entities';
 import {
   AdminPublicationRequestsController,
   PublicationRequestsController,
-} from './publication-requests.controller';
-import { PublicationRequestsService } from './publication-requests.service';
+} from './controllers/publication-requests.controller';
+import { PublicationRequestsService } from './services/publication-requests.service';
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';

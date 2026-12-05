@@ -8,7 +8,7 @@ import { createHash } from 'crypto';
 import { QueryFailedError } from 'typeorm';
 import { otpDigest } from './otp-digest';
 import { ratePolicies } from './auth-rate-limit';
-import { AuthService } from './auth.service';
+import { AuthService } from './services/auth.service';
 
 function repo(initial: Record<string, unknown> = {}): any {
   return {

@@ -1,7 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../auth/auth.decorators';
-import { ActivityLogsController } from './activity-logs.controller';
-import { ActivityLogsService } from './activity-logs.service';
+import { ActivityLogsController } from './controllers/activity-logs.controller';
+import { ActivityLogsService } from './services/activity-logs.service';
 import { ActivityLogEntity } from './entities/activity-log.entity';
 
 describe('ActivityLogsService', () => {

@@ -1,7 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../auth/auth.decorators';
-import { StatisticsController } from './statistics.controller';
-import { StatisticsService } from './statistics.service';
+import { StatisticsController } from './controllers/statistics.controller';
+import { StatisticsService } from './services/statistics.service';
 
 describe('StatisticsService', () => {
   function fixture(statuses: Array<{ status: string; count: number }>) {

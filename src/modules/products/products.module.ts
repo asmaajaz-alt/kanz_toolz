@@ -11,8 +11,8 @@ import {
   ProductsController,
   AdminProductsController,
   AdminVariantsController,
-} from './products.controller';
-import { ProductsService } from './products.service';
+} from './controllers/products.controller';
+import { ProductsService } from './services/products.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([

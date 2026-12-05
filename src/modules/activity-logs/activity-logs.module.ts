@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ActivityLogsController } from './activity-logs.controller';
-import { ActivityLogsService } from './activity-logs.service';
+import { ActivityLogsController } from './controllers/activity-logs.controller';
+import { ActivityLogsService } from './services/activity-logs.service';
 import { ActivityLogEntity } from './entities/activity-log.entity';
 
 @Module({

@@ -17,10 +17,10 @@ import {
 import {
   AdminPublicationRequestsController,
   PublicationRequestsController,
-} from './publication-requests/publication-requests.controller';
-import { PublicationRequestsService } from './publication-requests/publication-requests.service';
-import { UnitsController, AdminUnitsController } from './units.controller';
-import { UnitsService } from './units.service';
+} from './publication-requests/controllers/publication-requests.controller';
+import { PublicationRequestsService } from './publication-requests/services/publication-requests.service';
+import { UnitsController, AdminUnitsController } from './management/controllers/units.controller';
+import { UnitsService } from './management/services/units.service';
 
 @Module({
   imports: [

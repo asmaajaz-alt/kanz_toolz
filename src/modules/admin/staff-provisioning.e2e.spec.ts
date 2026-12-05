@@ -8,14 +8,14 @@ import { parse } from 'yaml';
 import { createWorkingSwagger } from '../../config/working-openapi';
 import { PermissionsGuard, RolesGuard } from '../auth/auth.guards';
 import { RoleEntity, UserRoleEntity } from '../auth/entities/auth.entities';
-import { EmployeesController } from '../employees/employees.controller';
-import { EmployeesService } from '../employees/employees.service';
+import { EmployeesController } from '../employees/controllers/employees.controller';
+import { EmployeesService } from '../employees/services/employees.service';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { UserEntity } from '../users/entities/users.entities';
-import { AdminAccountsController } from './admin-accounts.controller';
-import { AdminAccountsService } from './admin-accounts.service';
-import { AdminController } from './admin.controller';
-import { AdminService } from './admin.service';
+import { AdminAccountsController } from './admin-accounts/controllers/admin-accounts.controller';
+import { AdminAccountsService } from './admin-accounts/services/admin-accounts.service';
+import { AdminController } from './management/controllers/admin.controller';
+import { AdminService } from './management/services/admin.service';
 
 describe('Staff provisioning HTTP contracts without a database', () => {
   let app: INestApplication;

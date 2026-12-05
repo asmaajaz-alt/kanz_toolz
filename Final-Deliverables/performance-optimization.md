@@ -74,16 +74,16 @@ The following source files contain the implemented performance-related functiona
 
 | Optimization Area | Implementation Reference |
 | --- | --- |
-| Cursor-based pagination | [Pagination helper](../src/common/pagination/cursor-pagination.ts), [Order list query](../src/modules/orders/customer-orders/order-list-query.ts), [Notifications service](../src/modules/notifications/notifications.service.ts) |
+| Cursor-based pagination | [Pagination helper](../src/common/pagination/cursor-pagination.ts), [Order list query](../src/modules/orders/customer-orders/dto/order-list-query.ts), [Notifications service](../src/modules/notifications/services/notifications.service.ts) |
 | Account lookup and permissions | [JWT strategy](../src/modules/auth/auth.strategy.ts) |
 | Redis authentication throttling | [Redis rate limiting](../src/modules/auth/auth-rate-limit.ts) |
 | Image processing and validation | [Image processing](../src/modules/media/image-processing.ts) |
-| Media streaming and storage | [Media controller](../src/modules/media/media.controller.ts), [Media service](../src/modules/media/media.service.ts) |
+| Media streaming and storage | [Media controller](../src/modules/media/controllers/media.controller.ts), [Media service](../src/modules/media/services/media.service.ts) |
 | PostgreSQL indexes | [OTP and token indexes](../src/database/migrations/1790000000000-phase2-auth-integrity.ts), [Publication requests](../src/database/migrations/1820000000000-publication-requests.ts), [Activity logs and device tokens](../src/database/migrations/1950000000000-activity-logs-and-device-tokens.ts) |
-| Reservation and transaction integrity | [Initial schema](../src/database/migrations/initial-schema.sql.ts), [Checkout service](../src/modules/orders/checkout.service.ts) |
-| Optimized statistics queries | [Statistics service](../src/modules/statistics/statistics.service.ts) |
-| OTP outbox processing | [OTP outbox service](../src/modules/auth/otp-outbox.service.ts) |
-| Firebase push notifications | [FCM sender](../src/modules/notifications/fcm-push.sender.ts) |
+| Reservation and transaction integrity | [Initial schema](../src/database/migrations/initial-schema.sql.ts), [Checkout service](../src/modules/orders/checkout/services/checkout.service.ts) |
+| Optimized statistics queries | [Statistics service](../src/modules/statistics/services/statistics.service.ts) |
+| OTP outbox processing | [OTP outbox service](../src/modules/auth/services/otp-outbox.service.ts) |
+| Firebase push notifications | [FCM sender](../src/modules/notifications/services/fcm-push.sender.ts) |
 
 ## 4. Summary
 

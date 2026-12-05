@@ -15,10 +15,10 @@ import { UserEntity, AddressEntity } from '../users/entities/users.entities';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
 import { OutboxEventEntity } from '../../database/entities/outbox-event.entity';
-import { AccountController, AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
-import { WhatsAppOtpSender } from './whatsapp-otp.sender';
-import { OtpOutboxService } from './otp-outbox.service';
+import { AccountController, AuthController } from './controllers/auth.controller';
+import { AuthService } from './services/auth.service';
+import { WhatsAppOtpSender } from './services/whatsapp-otp.sender';
+import { OtpOutboxService } from './services/otp-outbox.service';
 import { JwtStrategy } from './auth.strategy';
 import {
   AssignedTaskGuard,

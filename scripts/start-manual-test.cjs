@@ -13,7 +13,7 @@ const { configureCors } = require('../dist/config/cors');
 const { createWorkingSwagger } = require('../dist/config/working-openapi');
 const { AllExceptionsFilter } = require('../dist/common/filters/all-exceptions.filter');
 const { ResponseEnvelopeInterceptor } = require('../dist/common/interceptors/response-envelope.interceptor');
-const { WhatsAppOtpSender } = require('../dist/modules/auth/whatsapp-otp.sender');
+const { WhatsAppOtpSender } = require('../dist/modules/auth/services/whatsapp-otp.sender');
 const { REDIS_CLIENT } = require('../dist/redis/redis.constants');
 
 async function start() {

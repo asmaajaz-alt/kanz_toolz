@@ -5,10 +5,10 @@ import { validate } from 'class-validator';
 import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY, ROLES_KEY } from '../auth/auth.decorators';
 import { RolesGuard } from '../auth/auth.guards';
-import { ProductsService } from '../products/products.service';
-import { AdminCategoriesController, CategoriesController } from './categories.controller';
-import { AdminAccountsController } from '../admin/admin-accounts.controller';
-import { CategoriesService } from './categories.service';
+import { ProductsService } from '../products/services/products.service';
+import { AdminCategoriesController, CategoriesController } from './controllers/categories.controller';
+import { AdminAccountsController } from '../admin/admin-accounts/controllers/admin-accounts.controller';
+import { CategoriesService } from './services/categories.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
