@@ -889,7 +889,7 @@ describe('Database-backed authentication (e2e)', () => {
   }, 30000);
 
   it('commits only one of two independent clients competing for the same physical unit', async () => {
-    const clients = [await actor(90), await actor(99)];
+    const clients = [await actor(27), await actor(99)];
     const admin = await actor(30, 'ADMIN');
     const bearer = { type: 'bearer' as const };
     const units = await dataSource.query<Array<{ id: string }>>(`
