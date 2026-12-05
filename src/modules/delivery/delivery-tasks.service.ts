@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { cursorPage, parseCursor } from '../../common/pagination/cursor-pagination';
+import { paymentMethods, paymentStatuses } from '../../database/enums';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
@@ -20,6 +21,19 @@ const taskRelations = `
   JOIN order_items oi ON oi.id = t.order_item_id
   JOIN order_lines ol ON ol.id = oi.order_line_id
 `;
+const employeeTaskView = `,
+  CASE WHEN p.status = 'PAID' THEN 0
+    WHEN p.status = 'PENDING' THEN p.amount - COALESCE(f.amount, 0) END AS "amountDue",
+  p.payment_method AS "paymentMethod", p.status AS "paymentStatus",
+  o.order_number AS "orderNumber", u.title AS "unitTitle"
+`;
+const employeeTaskRelations = `
+  ${taskRelations}
+  JOIN orders o ON o.id = ol.order_id
+  JOIN units u ON u.id = oi.unit_id
+  LEFT JOIN payments p ON p.order_id = o.id
+  LEFT JOIN technician_failed_fee_decisions f ON f.payment_id = p.id
+`;
 const activeAssignee = `
   EXISTS (SELECT 1 FROM employees e
     WHERE e.id = t.assigned_employee_id AND e.user_id = $1 AND e.is_active AND e.deleted_at IS NULL)
@@ -28,6 +42,21 @@ const activeAssignee = `
 export type DeliveryTaskView = Pick<OrderTaskEntity,
   'id' | 'orderItemId' | 'taskType' | 'status' | 'assignedEmployeeId' | 'assignedBy' | 'assignedAt'
   | 'scheduledAt' | 'startedAt' | 'completedAt' | 'createdAt'> & { orderId: string; unitId: string };
+
+export type EmployeeDeliveryTaskView = DeliveryTaskView & {
+  amountDue: string | null;
+  paymentMethod: (typeof paymentMethods)[number] | null;
+  paymentStatus: (typeof paymentStatuses)[number] | null;
+  orderNumber: string;
+  unitTitle: string | null;
+};
+
+type DeliveryTaskDetail = DeliveryTaskView & {
+  deliveryAddressSnapshot: DeliveryAddressSnapshot | null;
+};
+export type EmployeeDeliveryTaskDetail = EmployeeDeliveryTaskView & {
+  deliveryAddressSnapshot: DeliveryAddressSnapshot | null;
+};
 
 @Injectable()
 export class DeliveryTasksService {
@@ -44,11 +73,19 @@ export class DeliveryTasksService {
     if (!active) throw new ForbiddenException('EMPLOYEE_PROFILE_REQUIRED');
   }
 
-  async list(query: AdminDeliveryTaskQuery, userId?: string) {
+  async list(query: AdminDeliveryTaskQuery, userId: string): Promise<{
+    items: EmployeeDeliveryTaskView[]; nextCursor: string | null;
+  }>;
+  async list(query: AdminDeliveryTaskQuery, userId?: undefined): Promise<{
+    items: DeliveryTaskView[]; nextCursor: string | null;
+  }>;
+  async list(query: AdminDeliveryTaskQuery, userId?: string): Promise<{
+    items: (DeliveryTaskView | EmployeeDeliveryTaskView)[]; nextCursor: string | null;
+  }> {
     if (userId) await this.requireEmployee(userId);
     const cursor = parseCursor(query.cursor);
-    const rows = await this.dataSource.query<DeliveryTaskView[]>(`
-      SELECT ${taskView} ${taskRelations}
+    const rows = await this.dataSource.query<(DeliveryTaskView | EmployeeDeliveryTaskView)[]>(`
+      SELECT ${taskView}${userId ? employeeTaskView : ''} ${userId ? employeeTaskRelations : taskRelations}
       WHERE ($1::uuid IS NULL OR ${activeAssignee})
         AND ($2::text IS NULL OR t.task_type::text = $2)
         AND ($3::text IS NULL OR t.status::text = $3)
@@ -62,10 +99,13 @@ export class DeliveryTasksService {
     return cursorPage(rows, query.pageSize);
   }
 
-  async detail(taskId: string, userId?: string) {
+  async detail(taskId: string, userId: string): Promise<EmployeeDeliveryTaskDetail>;
+  async detail(taskId: string, userId?: undefined): Promise<DeliveryTaskDetail>;
+  async detail(taskId: string, userId?: string): Promise<DeliveryTaskDetail | EmployeeDeliveryTaskDetail> {
     if (userId) await this.requireEmployee(userId);
-    const [task] = await this.dataSource.query<Array<DeliveryTaskView & { deliveryAddressSnapshot: DeliveryAddressSnapshot | null }>>(`
-      SELECT ${taskView}, ol.delivery_address_snapshot AS "deliveryAddressSnapshot" ${taskRelations}
+    const [task] = await this.dataSource.query<Array<DeliveryTaskDetail | EmployeeDeliveryTaskDetail>>(`
+      SELECT ${taskView}${userId ? employeeTaskView : ''},
+        ol.delivery_address_snapshot AS "deliveryAddressSnapshot" ${userId ? employeeTaskRelations : taskRelations}
       WHERE t.id = $2 AND ($1::uuid IS NULL OR ${activeAssignee})
     `, [userId ?? null, taskId]);
     if (!task) throw new NotFoundException('DELIVERY_TASK_NOT_FOUND');
