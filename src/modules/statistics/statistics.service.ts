@@ -27,9 +27,6 @@ export class StatisticsService {
     const statuses = await this.dataSource.query<Array<{ status: string; count: number }>>(
       'SELECT status, count(*)::int AS count FROM orders GROUP BY status ORDER BY status',
     );
-    const [orders] = await this.dataSource.query<Array<{ count: number }>>(
-      'SELECT count(*)::int AS count FROM orders',
-    );
     const [rental] = await this.dataSource.query<Array<{ rentalRevenue: string }>>(`
       SELECT COALESCE(SUM(rental_total), 0)::text AS "rentalRevenue"
       FROM orders WHERE status <> 'CANCELLED'
@@ -60,7 +57,7 @@ export class StatisticsService {
       currency: 'SYP',
       totalUsers: users?.count ?? 0,
       publicUnits: units?.count ?? 0,
-      totalOrders: orders?.count ?? 0,
+      totalOrders: statuses.reduce((total, { count }) => total + count, 0),
       ordersByStatus: statuses,
       rentalRevenue: rental?.rentalRevenue ?? '0.00',
       platformCommission: commission?.platformCommission ?? '0.00',

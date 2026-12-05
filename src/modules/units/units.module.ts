@@ -17,8 +17,8 @@ import {
 import {
   AdminPublicationRequestsController,
   PublicationRequestsController,
-} from './publication-requests.controller';
-import { PublicationRequestsService } from './publication-requests.service';
+} from './publication-requests/publication-requests.controller';
+import { PublicationRequestsService } from './publication-requests/publication-requests.service';
 import { UnitsController, AdminUnitsController } from './units.controller';
 import { UnitsService } from './units.service';
 

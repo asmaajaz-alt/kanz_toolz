@@ -13,10 +13,10 @@ import {
   OrderStatusHistoryEntity,
   QuoteItemEntity,
 } from './entities/orders.entities';
-import { CustomerOrdersController } from './customer-orders.controller';
-import { CustomerOrdersService } from './customer-orders.service';
-import { OwnerDashboardController } from './owner-dashboard.controller';
-import { OwnerDashboardService } from './owner-dashboard.service';
+import { CustomerOrdersController } from './customer-orders/customer-orders.controller';
+import { CustomerOrdersService } from './customer-orders/customer-orders.service';
+import { OwnerDashboardController } from './owner-dashboard/owner-dashboard.controller';
+import { OwnerDashboardService } from './owner-dashboard/owner-dashboard.service';
 import { CheckoutController } from './checkout.controller';
 import { CheckoutService } from './checkout.service';
 import { QuotesController } from './quotes.controller';

@@ -1,10 +1,10 @@
 import { Body, Controller, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiUnauthorizedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Permissions, Roles } from '../auth/auth.decorators';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { AccessTokenPayload } from '../auth/interfaces';
+import { Permissions, Roles } from '../../auth/auth.decorators';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { AccessTokenPayload } from '../../auth/interfaces';
 import { DeliveryWorkflowService } from './delivery-workflow.service';
-import { DispatchOrderDto, HandoverOrderDto } from './dto/delivery-workflow.dto';
+import { DispatchOrderDto, HandoverOrderDto } from './delivery-workflow.dto';
 
 const outboundCommandResponse = { properties: { data: { type: 'object', properties: {
   orderId: { type: 'string', format: 'uuid' }, status: { type: 'string', enum: ['SENT', 'RECEIVED'] },

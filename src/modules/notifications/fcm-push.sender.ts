@@ -20,12 +20,14 @@ export class FcmPushSender {
   async send(token: string, title: string, body: string, data: Record<string, string>): Promise<PushResult> {
     const credentials = this.credentials();
     if (!credentials) return 'disabled';
-    try {
-      const accessToken = await this.accessTokenFor(credentials);
+    const accessToken = await this.accessTokenFor(credentials);
+    if (!accessToken) return 'failed';
+    const result = await this.providerRequest('FCM', 'FIREBASE_FCM_TIMEOUT_MS', async (signal) => {
       const response = await fetch(
         `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(credentials.projectId)}/messages:send`,
         {
           method: 'POST',
+          signal,
           headers: {
             authorization: `Bearer ${accessToken}`,
             'content-type': 'application/json',
@@ -54,13 +56,9 @@ export class FcmPushSender {
       ) {
         return 'invalid';
       }
-      this.logger.warn(`FCM delivery failed: ${status || response.status}`);
-      return 'failed';
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown';
-      this.logger.warn(`FCM delivery failed: ${reason}`);
-      return 'failed';
-    }
+      throw new Error('FCM rejected the request');
+    });
+    return result ?? 'failed';
   }
 
   private credentials(): FirebaseCredentials | null {
@@ -71,8 +69,14 @@ export class FcmPushSender {
     return { projectId, clientEmail, privateKey };
   }
 
-  private async accessTokenFor(credentials: FirebaseCredentials): Promise<string> {
+  private async accessTokenFor(credentials: FirebaseCredentials): Promise<string | undefined> {
     if (this.accessToken && this.accessToken.expiresAt > Date.now() + 60_000) return this.accessToken.value;
+    return this.providerRequest('OAuth', 'FIREBASE_OAUTH_TIMEOUT_MS', async (signal) =>
+      this.acquireAccessToken(credentials, signal),
+    );
+  }
+
+  private async acquireAccessToken(credentials: FirebaseCredentials, signal: AbortSignal): Promise<string> {
     const issuedAt = Math.floor(Date.now() / 1000);
     const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(JSON.stringify({
@@ -88,6 +92,7 @@ export class FcmPushSender {
     const assertion = `${header}.${payload}.${signer.sign(credentials.privateKey).toString('base64url')}`;
     const response = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
+      signal,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -102,5 +107,25 @@ export class FcmPushSender {
       expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
     };
     return json.access_token;
+  }
+
+  private async providerRequest<T>(
+    operation: 'OAuth' | 'FCM',
+    timeoutKey: 'FIREBASE_OAUTH_TIMEOUT_MS' | 'FIREBASE_FCM_TIMEOUT_MS',
+    request: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T | undefined> {
+    const started = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.config.getOrThrow<number>(timeoutKey));
+    try {
+      const result = await request(controller.signal);
+      this.logger.debug(`${operation} ${result === 'invalid' ? 'invalid token' : 'success'} (${Date.now() - started}ms)`);
+      return result;
+    } catch {
+      this.logger.warn(`${operation} ${controller.signal.aborted ? 'timeout' : 'failure'} (${Date.now() - started}ms)`);
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

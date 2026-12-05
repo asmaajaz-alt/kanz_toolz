@@ -48,12 +48,24 @@ function createHarness() {
     query: jest.fn(async (statement: string, params: unknown[] = []) => {
       sql.push(statement);
       if (/insert\s+into\s+unit_blocks/i.test(statement)) throw new Error('availability must not insert unit_blocks');
-      const [unitId, start, end] = params as [string, string, string];
-      const hit = blocks.some((block) =>
+      const [ids, start, end] = params as [string | string[], string, string];
+      const isBlocked = (unitId: string) => blocks.some((block) =>
         block.unitId === unitId &&
         new Date(start).getTime() < block.end.getTime() &&
         block.start.getTime() < new Date(end).getTime());
-      return hit ? [1] : [];
+      if (!Array.isArray(ids)) return isBlocked(ids) ? [1] : [];
+      return (rows.get(UnitEntity) ?? []).filter(({ id }) =>
+        ids.some((idToFind) => idToFind.toLowerCase() === id),
+      ).reverse().map((unit) => {
+        const variant = rows.get(ProductVariantEntity)?.find(({ id, isActive }) => id === unit.variantId && isActive);
+        const product = rows.get(ProductEntity)?.find(({ id, isActive }) => id === variant?.productId && isActive);
+        const category = rows.get(CategoryEntity)?.find(({ id, isActive }) => id === product?.categoryId && isActive);
+        return {
+          unitId: unit.id, ownerUserId: unit.ownerUserId, blocked: isBlocked(unit.id!),
+          eligible: Boolean(category) && ['PROVIDER_OWNED', 'COMPANY_OWNED'].includes(String(unit.ownershipType)) &&
+            unit.approvalStatus === 'APPROVED' && unit.operationalStatus === 'ACTIVE' && unit.shipmentStatus === 'RECEIVED',
+        };
+      });
     }),
   };
   rows.get(CategoryEntity)?.push({ id: CATEGORY_ID, isActive: true });
@@ -145,5 +157,54 @@ describe('AvailabilityService', () => {
       rentalEnd: period.rentalStart,
       unitIds: [UNIT_ID],
     })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('uses one SQL statement for shared and mixed catalog references, preserving input order and deduplication', async () => {
+    const harness = createHarness();
+    const shared = 'abcdef00-0000-4000-8000-000000000001';
+    const mixed = 'abcdef00-0000-4000-8000-000000000002';
+    const missing = 'abcdef00-0000-4000-8000-000000000003';
+    const units = harness.rows.get(UnitEntity)!;
+    units.push({ ...units[0], id: shared }, { ...units[0], id: mixed, variantId: 'mixed-variant' });
+    harness.rows.get(ProductVariantEntity)?.push({ id: 'mixed-variant', productId: 'mixed-product', isActive: true });
+    harness.rows.get(ProductEntity)?.push({ id: 'mixed-product', categoryId: 'mixed-category', isActive: true });
+    const inactiveCategory = { id: 'mixed-category', isActive: false };
+    harness.rows.get(CategoryEntity)?.push(inactiveCategory);
+    const input = { ...period, unitIds: [shared.toUpperCase(), mixed, missing, UNIT_ID, mixed] };
+    const results = await harness.service.check(CLIENT_ID, input);
+    expect(results.units).toEqual([
+      { unitId: shared.toUpperCase(), available: true, code: null },
+      { unitId: mixed, available: false, code: 'UNIT_NOT_ELIGIBLE' },
+      { unitId: missing, available: false, code: 'UNIT_NOT_FOUND' },
+      { unitId: UNIT_ID, available: true, code: null },
+    ]);
+    expect(harness.sql).toHaveLength(1);
+    expect(harness.sql[0]).toContain("'[)'");
+    inactiveCategory.isActive = true;
+    await expect(harness.service.check(CLIENT_ID, input)).resolves.toMatchObject({
+      units: expect.arrayContaining([{ unitId: mixed, available: true, code: null }]),
+    });
+  });
+
+  it('uses half-open ranges at both boundaries without sharing state across concurrent checks', async () => {
+    const harness = createHarness();
+    const fixtureEnd = new Date(BASE.getTime() + 3600000);
+    harness.blocks.push({ unitId: UNIT_ID, start: BASE, end: fixtureEnd });
+    const check = (start: Date, end: Date) => harness.service.check(CLIENT_ID, {
+      unitIds: [UNIT_ID], rentalStart: start.toISOString(), rentalEnd: end.toISOString(),
+    });
+    const [before, after, overlapping] = await Promise.all([
+      check(new Date(BASE.getTime() - 3600000), BASE),
+      check(fixtureEnd, new Date(fixtureEnd.getTime() + 3600000)),
+      check(BASE, fixtureEnd),
+    ]);
+    expect([before, after, overlapping].map(({ units }) => units[0].code)).toEqual([null, null, 'UNIT_NOT_AVAILABLE']);
+    expect(harness.sql).toHaveLength(3);
+  });
+
+  it('returns an empty result without reading the database when called directly with no unit IDs', async () => {
+    const harness = createHarness();
+    await expect(harness.service.check(CLIENT_ID, { ...period, unitIds: [] })).resolves.toMatchObject({ units: [] });
+    expect(harness.sql).toHaveLength(0);
   });
 });

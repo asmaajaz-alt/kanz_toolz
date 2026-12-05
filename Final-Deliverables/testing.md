@@ -25,7 +25,7 @@ Jest 30, ts-jest and the Nest testing module run TypeScript specs. Supertest exe
 | products | [admin-products](../src/modules/products/admin-products.spec.ts), [products.service](../src/modules/products/products.service.spec.ts), [public-catalog](../src/modules/products/public-catalog.spec.ts) |
 | reviews | [reviews.service](../src/modules/reviews/reviews.service.spec.ts) |
 | statistics | [statistics.service](../src/modules/statistics/statistics.service.spec.ts) |
-| units | [publication-requests](../src/modules/units/publication-requests.spec.ts), [units-media.service](../src/modules/units/units-media.service.spec.ts) |
+| units | [publication-requests](../src/modules/units/publication-requests/publication-requests.spec.ts), [units-media.service](../src/modules/units/units-media.service.spec.ts) |
 | HTTP integration | [notification-ownership.e2e](../tests/integration/notification-ownership.e2e.spec.ts) |
 
 ## Scope

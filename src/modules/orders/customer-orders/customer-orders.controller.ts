@@ -1,12 +1,12 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiForbiddenResponse, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/auth.decorators';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { AccessTokenPayload } from '../auth/interfaces';
+import { Roles } from '../../auth/auth.decorators';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { AccessTokenPayload } from '../../auth/interfaces';
 import { CustomerOrdersService } from './customer-orders.service';
 import { OrderListQuery } from './order-list-query';
-import { orderDetailEnvelope, orderListEnvelope } from './customer-orders.openapi';
+import { orderDetailEnvelope, orderListEnvelope } from '../customer-orders.openapi';
 
 @ApiTags('Orders')
 @ApiBearerAuth()

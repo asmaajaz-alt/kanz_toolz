@@ -4,7 +4,7 @@ import { DataSource, FindOperator } from 'typeorm';
 import { AvailabilityService } from '../availability/availability.service';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from '../cart/entities/cart.entities';
-import { DeliveryZonesService } from '../delivery/delivery-zones.service';
+import { DeliveryZonesService } from '../delivery/zones/delivery-zones.service';
 import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';

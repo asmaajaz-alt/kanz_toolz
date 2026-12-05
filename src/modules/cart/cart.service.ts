@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { CategoryEntity } from '../categories/entities/categories.entities';
-import { DeliveryZonesService } from '../delivery/delivery-zones.service';
+import { DeliveryZonesService } from '../delivery/zones/delivery-zones.service';
 import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
 import { PackageEntity, PackageItemEntity } from '../packages/entities/packages.entities';

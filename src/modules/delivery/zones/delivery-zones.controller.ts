@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../auth/auth.decorators';
-import { CreateDeliveryZoneAreaDto } from './dto/delivery-zone.dto';
+import { Roles } from '../../auth/auth.decorators';
+import { CreateDeliveryZoneAreaDto } from './delivery-zone.dto';
 import { DeliveryZonesService } from './delivery-zones.service';
 
 @ApiTags('Admin / Delivery zones')

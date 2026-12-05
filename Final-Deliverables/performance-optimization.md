@@ -74,7 +74,7 @@ The following source files contain the implemented performance-related functiona
 
 | Optimization Area | Implementation Reference |
 | --- | --- |
-| Cursor-based pagination | [Pagination helper](../src/common/pagination/cursor-pagination.ts), [Order list query](../src/modules/orders/order-list-query.ts), [Notifications service](../src/modules/notifications/notifications.service.ts) |
+| Cursor-based pagination | [Pagination helper](../src/common/pagination/cursor-pagination.ts), [Order list query](../src/modules/orders/customer-orders/order-list-query.ts), [Notifications service](../src/modules/notifications/notifications.service.ts) |
 | Account lookup and permissions | [JWT strategy](../src/modules/auth/auth.strategy.ts) |
 | Redis authentication throttling | [Redis rate limiting](../src/modules/auth/auth-rate-limit.ts) |
 | Image processing and validation | [Image processing](../src/modules/media/image-processing.ts) |

@@ -61,9 +61,8 @@ export class NotificationsService {
           });
           if (result === 'invalid') await this.tokens.delete({ id: token.id });
         }
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : 'unknown';
-        this.logger.warn(`Notification push skipped: ${reason}`);
+      } catch {
+        this.logger.warn('Notification delivery interrupted');
       }
     }
   }

@@ -1,11 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CursorQueryDto } from '../../common/pagination/cursor-pagination';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { Roles } from '../auth/auth.decorators';
-import { AccessTokenPayload } from '../auth/interfaces';
+import { CursorQueryDto } from '../../../common/pagination/cursor-pagination';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { Roles } from '../../auth/auth.decorators';
+import { AccessTokenPayload } from '../../auth/interfaces';
 import { OwnerDashboardService } from './owner-dashboard.service';
-import { ownerEarnings, PayoutOperation, PayoutPagination } from '../finance/payout.openapi';
+import { ownerEarnings, PayoutOperation, PayoutPagination } from '../../finance/payout.openapi';
 
 @ApiTags('Owner')
 @ApiBearerAuth()

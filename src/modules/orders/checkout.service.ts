@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { NotificationsService, SavedNotification } from '../notifications/notifications.service';
-import { DeliveryZonesService } from '../delivery/delivery-zones.service';
+import { DeliveryZonesService } from '../delivery/zones/delivery-zones.service';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
 import { IdempotencyKeyEntity, PaymentEntity } from '../payments/entities/payments.entities';
 import { collectOnlineMockPayment } from '../payments/collect-online-mock-payment';

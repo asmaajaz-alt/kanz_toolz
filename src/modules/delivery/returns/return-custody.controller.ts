@@ -1,10 +1,10 @@
 import { Body, Controller, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiUnauthorizedResponse, ApiExtraModels, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Permissions, Roles } from '../auth/auth.decorators';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { AccessTokenPayload } from '../auth/interfaces';
-import { AssignDeliveryEmployeeDto } from './dto/delivery-task.dto';
-import { ReturnPickupDto, ReturnUnitDto, ReturnUnitEvidenceDto } from './dto/return-unit.dto';
+import { Permissions, Roles } from '../../auth/auth.decorators';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { AccessTokenPayload } from '../../auth/interfaces';
+import { AssignDeliveryEmployeeDto } from '../tasks/delivery-task.dto';
+import { ReturnPickupDto, ReturnUnitDto, ReturnUnitEvidenceDto } from './return-unit.dto';
 import { ReturnCustodyService } from './return-custody.service';
 
 @ApiTags('Return custody')

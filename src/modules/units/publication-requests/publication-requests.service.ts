@@ -8,15 +8,15 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { ActivityLogsService } from '../../activity-logs/activity-logs.service';
 import {
   cursorPage,
   cursorPredicate,
   parseCursor,
-} from '../../common/pagination/cursor-pagination';
-import { CategoryEntity } from '../categories/entities/categories.entities';
-import { MediaEntity } from '../media/entities/media.entity';
-import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
+} from '../../../common/pagination/cursor-pagination';
+import { CategoryEntity } from '../../categories/entities/categories.entities';
+import { MediaEntity } from '../../media/entities/media.entity';
+import { ProductEntity, ProductVariantEntity } from '../../products/entities/products.entities';
 import {
   CategoryDecisionDto,
   CreatePublicationRequestDto,
@@ -24,13 +24,13 @@ import {
   ProductDecisionDto,
   ReviewPublicationRequestDto,
   VariantDecisionDto,
-} from './dto/publication-request.dto';
+} from './publication-request.dto';
 import {
   PublicationRequestEntity,
   PublicationRequestMediaEntity,
   PublicationRequestStatus,
-} from './entities/publication-request.entity';
-import { UnitEntity, UnitMediaEntity } from './entities/units.entities';
+} from '../entities/publication-request.entity';
+import { UnitEntity, UnitMediaEntity } from '../entities/units.entities';
 
 type PublicationRequestView = PublicationRequestEntity & { mediaIds: string[] };
 

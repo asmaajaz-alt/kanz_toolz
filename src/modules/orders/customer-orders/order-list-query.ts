@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { orderStatuses } from '../../database/enums';
+import { orderStatuses } from '../../../database/enums';
 
 export class OrderListQuery {
   @ApiPropertyOptional({ enum: [...orderStatuses] })

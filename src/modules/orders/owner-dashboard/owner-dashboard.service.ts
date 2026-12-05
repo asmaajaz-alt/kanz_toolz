@@ -4,7 +4,7 @@ import {
   CursorQueryDto,
   encodeCursor,
   parseCursor,
-} from '../../common/pagination/cursor-pagination';
+} from '../../../common/pagination/cursor-pagination';
 
 export interface OwnerPayoutRow {
   id: string;

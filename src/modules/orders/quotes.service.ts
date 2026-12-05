@@ -9,7 +9,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { AvailabilityService } from '../availability/availability.service';
 import { billableDays, estimatedRentalTotal, splitRentalCommission, sumMoney } from '../cart/cart.pricing';
 import { CartEntity, CartLineEntity, CartLineItemEntity } from '../cart/entities/cart.entities';
-import { DeliveryZonesService } from '../delivery/delivery-zones.service';
+import { DeliveryZonesService } from '../delivery/zones/delivery-zones.service';
 import { InsurancePolicyEntity } from '../insurance/entities/insurance.entities';
 import { TechnicianFeeSettingEntity } from '../technicians/entities/technicians.entities';
 import { AddressEntity } from '../users/entities/users.entities';

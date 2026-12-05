@@ -357,7 +357,7 @@ describe('AuthService', () => {
     }));
   });
 
-  it('password reset revokes all existing refresh sessions', async () => {
+  it('password reset advances the access-token version and revokes existing refresh sessions', async () => {
     const resetToken = 'r'.repeat(64);
     const grants = repo();
     grants.findOneBy.mockResolvedValue({
@@ -371,6 +371,7 @@ describe('AuthService', () => {
     users.findOne.mockResolvedValue({
       id: 'user-1',
       passwordHash: 'old-hash',
+      authVersion: 4,
     });
     const refresh = repo();
     const service = createService({ grants, users, refresh });
@@ -379,6 +380,11 @@ describe('AuthService', () => {
       'NewLongPassword!123',
       'NewLongPassword!123',
     )).resolves.toMatchObject({ revokedSessions: 1 });
+    expect(users.update).toHaveBeenCalledWith('user-1', expect.objectContaining({ authVersion: 5 }));
+    expect(refresh.update).toHaveBeenCalledWith(
+      { userId: 'user-1', revokedAt: expect.anything() },
+      { revokedAt: expect.any(Date) },
+    );
   });
 
   it('sends a registration OTP for an unverified active account', async () => {

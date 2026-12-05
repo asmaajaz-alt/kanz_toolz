@@ -1,13 +1,13 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../auth/auth.decorators';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { AccessTokenPayload } from '../auth/interfaces';
+import { Roles } from '../../auth/auth.decorators';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { AccessTokenPayload } from '../../auth/interfaces';
 import {
   CreatePublicationRequestDto,
   ListPublicationRequestsQueryDto,
   ReviewPublicationRequestDto,
-} from './dto/publication-request.dto';
+} from './publication-request.dto';
 import { PublicationRequestsService } from './publication-requests.service';
 
 @ApiTags('Publication requests')

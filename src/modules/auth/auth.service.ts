@@ -198,7 +198,11 @@ export class AuthService {
       if (!grant || grant.expiresAt <= now) throw invalidGrant;
 
       await grants.update({ userId: user.id, consumedAt: IsNull() }, { consumedAt: now });
-      await manager.withRepository(this.users).update(user.id, { passwordHash, updatedAt: now });
+      await manager.withRepository(this.users).update(user.id, {
+        passwordHash,
+        authVersion: user.authVersion + 1,
+        updatedAt: now,
+      });
       const result = await manager.withRepository(this.refreshTokens)
         .update({ userId: user.id, revokedAt: IsNull() }, { revokedAt: now });
       return { revokedSessions: result.affected ?? 0 };

@@ -8,17 +8,17 @@ import {
 } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { PUBLIC_KEY, ROLES_KEY } from '../auth/auth.decorators';
-import { RolesGuard } from '../auth/auth.guards';
-import { CategoryEntity } from '../categories/entities/categories.entities';
-import { MediaEntity } from '../media/entities/media.entity';
-import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
-import { CreatePublicationRequestDto, ReviewPublicationRequestDto } from './dto/publication-request.dto';
+import { PUBLIC_KEY, ROLES_KEY } from '../../auth/auth.decorators';
+import { RolesGuard } from '../../auth/auth.guards';
+import { CategoryEntity } from '../../categories/entities/categories.entities';
+import { MediaEntity } from '../../media/entities/media.entity';
+import { ProductEntity, ProductVariantEntity } from '../../products/entities/products.entities';
+import { CreatePublicationRequestDto, ReviewPublicationRequestDto } from './publication-request.dto';
 import {
   PublicationRequestEntity,
   PublicationRequestMediaEntity,
-} from './entities/publication-request.entity';
-import { UnitEntity, UnitMediaEntity } from './entities/units.entities';
+} from '../entities/publication-request.entity';
+import { UnitEntity, UnitMediaEntity } from '../entities/units.entities';
 import {
   AdminPublicationRequestsController,
   PublicationRequestsController,

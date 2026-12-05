@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiUnauthorizedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Permissions, Roles } from '../auth/auth.decorators';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { AccessTokenPayload } from '../auth/interfaces';
+import { Permissions, Roles } from '../../auth/auth.decorators';
+import { CurrentUser } from '../../auth/current-user.decorator';
+import { AccessTokenPayload } from '../../auth/interfaces';
 import { DeliveryTasksService } from './delivery-tasks.service';
-import { AdminDeliveryTaskQuery, AssignDeliveryEmployeeDto, DeliveryTaskQuery } from './dto/delivery-task.dto';
+import { AdminDeliveryTaskQuery, AssignDeliveryEmployeeDto, DeliveryTaskQuery } from './delivery-task.dto';
 
 const detailResponse = { description: 'Task details with its delivery address snapshot, when present' };
 

@@ -9,10 +9,10 @@ import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import {
   DeliveryZoneAreaEntity,
   DeliveryZoneEntity,
-} from './entities/delivery.entities';
+} from '../entities/delivery.entities';
 import {
   CreateDeliveryZoneAreaDto,
-} from './dto/delivery-zone.dto';
+} from './delivery-zone.dto';
 
 @Injectable()
 export class DeliveryZonesService {

@@ -28,10 +28,40 @@ export class AvailabilityService {
     const end = new Date(input.rentalEnd);
     this.assertPeriod(start, end);
     const unitIds = [...new Set(input.unitIds)];
+    if (!unitIds.length) return { rentalStart: start, rentalEnd: end, units: [] };
+    const candidates = await this.dataSource.query<Array<{
+      unitId: string; ownerUserId: string | null; eligible: boolean; blocked: boolean;
+    }>>(
+      `SELECT unit.id AS "unitId", unit.owner_user_id AS "ownerUserId",
+         (unit.ownership_type IN ('PROVIDER_OWNED', 'COMPANY_OWNED')
+          AND unit.approval_status = 'APPROVED'
+          AND unit.operational_status = 'ACTIVE'
+          AND unit.shipment_status = 'RECEIVED'
+          AND category.id IS NOT NULL) AS eligible,
+         EXISTS (
+           SELECT 1 FROM unit_blocks block
+           WHERE block.unit_id = unit.id
+             AND block.blocked_period && tstzrange($2::timestamptz, $3::timestamptz, '[)')
+         ) AS blocked
+       FROM units unit
+       LEFT JOIN product_variants variant ON variant.id = unit.variant_id AND variant.is_active
+       LEFT JOIN products product ON product.id = variant.product_id AND product.is_active
+       LEFT JOIN categories category ON category.id = product.category_id AND category.is_active
+       WHERE unit.id = ANY($1::uuid[])`,
+      [unitIds, start.toISOString(), end.toISOString()],
+    );
+    const byId = new Map(candidates.map((unit) => [unit.unitId, unit]));
     return {
       rentalStart: start,
       rentalEnd: end,
-      units: await Promise.all(unitIds.map((unitId) => this.inspect(userId, unitId, start, end))),
+      units: unitIds.map((unitId): AvailabilityResult => {
+        const unit = byId.get(unitId.toLowerCase());
+        if (!unit) return { unitId, available: false, code: 'UNIT_NOT_FOUND' };
+        if (unit.ownerUserId === userId) return { unitId, available: false, code: 'OWNER_SELF_RENTAL' };
+        if (!unit.eligible) return { unitId, available: false, code: 'UNIT_NOT_ELIGIBLE' };
+        if (unit.blocked) return { unitId, available: false, code: 'UNIT_NOT_AVAILABLE' };
+        return { unitId, available: true, code: null };
+      }),
     };
   }
 
