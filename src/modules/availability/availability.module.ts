@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AvailabilityController } from './availability.controller';
-import { AvailabilityService } from './availability.service';
+import { AvailabilityController } from './controllers/availability.controller';
+import { AvailabilityService } from './services/availability.service';
 import { UnitBlockEntity } from './entities/unit-block.entity';
 
 @Module({

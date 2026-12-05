@@ -9,8 +9,8 @@ import {
   IdempotencyKeyEntity,
   PaymentEntity,
 } from './entities/payments.entities';
-import { PaymentsController } from './payments.controller';
-import { PaymentsService } from './payments.service';
+import { PaymentsController } from './controllers/payments.controller';
+import { PaymentsService } from './services/payments.service';
 
 @Module({
   imports: [

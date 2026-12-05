@@ -27,6 +27,15 @@ describe('validateEnv', () => {
     expect(config.OTP_MAX_ATTEMPTS).toBe(5);
     expect(config.PASSWORD_RESET_EXPIRATION_SECONDS).toBe(300);
     expect(config.PASSWORD_RESET_MAX_ATTEMPTS).toBe(5);
+    expect(config.FIREBASE_OAUTH_TIMEOUT_MS).toBe(5000);
+    expect(config.FIREBASE_FCM_TIMEOUT_MS).toBe(5000);
+  });
+
+  it.each(['FIREBASE_OAUTH_TIMEOUT_MS', 'FIREBASE_FCM_TIMEOUT_MS'] as const)('validates %s', (key) => {
+    expect(validateEnv({ ...valid, [key]: '750' })[key]).toBe(750);
+    for (const value of ['0', '-1', '1.5', '30001', 'invalid']) {
+      expect(() => validateEnv({ ...valid, [key]: value })).toThrow(key);
+    }
   });
 
   it('rejects a missing database name', () => {

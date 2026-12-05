@@ -4,7 +4,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import sharp from 'sharp';
-import { MediaService } from './media.service';
+import { MediaService } from './services/media.service';
 import { MediaEntity } from './entities/media.entity';
 
 const USER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

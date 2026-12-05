@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { AuthService } from '../../modules/auth/auth.service';
+import { AuthService } from '../../modules/auth/services/auth.service';
 import { RoleEntity, UserRoleEntity } from '../../modules/auth/entities/auth.entities';
 import { AccountRole } from '../../modules/auth/interfaces';
 import { EmployeeEntity } from '../../modules/employees/entities/employee.entity';

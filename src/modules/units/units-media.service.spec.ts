@@ -10,8 +10,8 @@ import { RolesGuard } from '../auth/auth.guards';
 import { CategoryEntity } from '../categories/entities/categories.entities';
 import { MediaEntity } from '../media/entities/media.entity';
 import { ProductEntity, ProductVariantEntity } from '../products/entities/products.entities';
-import { AdminUnitsController } from './units.controller';
-import { UnitsService } from './units.service';
+import { AdminUnitsController } from './management/controllers/units.controller';
+import { UnitsService } from './management/services/units.service';
 import { UnitEntity, UnitMediaEntity } from './entities/units.entities';
 
 const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

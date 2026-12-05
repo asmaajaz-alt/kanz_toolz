@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { CategoriesService } from './categories.service';
+import { CategoriesService } from './services/categories.service';
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 

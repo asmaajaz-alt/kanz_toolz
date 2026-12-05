@@ -21,7 +21,7 @@ import { DataSource } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
 import { TechnicianVisits1920000000000 } from '../../database/migrations/1920000000000-technician-visits';
 import { FailedTechnicianVisits1930000000000 } from '../../database/migrations/1930000000000-failed-technician-visits';
-import { OtpOutboxService } from './otp-outbox.service';
+import { OtpOutboxService } from './services/otp-outbox.service';
 import { parse } from 'yaml';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
@@ -35,7 +35,8 @@ import { Permissions, Roles } from './auth.decorators';
 import { AssignedTaskGuard } from './auth.guards';
 import { EmployeeEntity } from '../employees/entities/employee.entity';
 import { OrderTaskEntity } from '../delivery/entities/delivery.entities';
-import { WhatsAppOtpSender } from './whatsapp-otp.sender';
+import { WhatsAppOtpSender } from './services/whatsapp-otp.sender';
+import { FcmPushSender } from '../notifications/services/fcm-push.sender';
 
 @ApiExcludeController()
 @Controller({ path: 'test/employee-tasks', version: '1' })
@@ -161,6 +162,8 @@ describe('Database-backed authentication (e2e)', () => {
           sentOtps.set(phone, otp);
         }),
       })
+      .overrideProvider(FcmPushSender)
+      .useValue({ send: jest.fn().mockResolvedValue('disabled') })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -336,10 +339,18 @@ describe('Database-backed authentication (e2e)', () => {
       .expect(({ body }) => expect(body.error.code).toBe('OTP_ATTEMPTS_EXCEEDED'));
   });
 
-  it('consumes a reset grant once and revokes existing refresh sessions', async () => {
+  it('consumes a reset grant once and invalidates only the affected account sessions', async () => {
     const phone = `${phonePrefix}4`;
     await register(phone);
-    const initial = await verifyRegistration(phone).expect(201);
+    await verifyRegistration(phone).expect(201);
+    const initial = await login(phone).expect(201);
+    const second = await login(phone).expect(201);
+    const unrelatedPhone = `${phonePrefix}04`;
+    await register(unrelatedPhone);
+    const unrelated = await verifyRegistration(unrelatedPhone).expect(201);
+    const me = (accessToken: string) => request(app.getHttpServer())
+      .get('/api/v1/account/me').auth(accessToken, { type: 'bearer' });
+    await me(initial.body.data.accessToken as string).expect(200);
     const grant = await issueResetGrant(phone);
     expect(grant).toMatch(/^[A-Za-z0-9_-]{64}$/);
     const results = await Promise.all([reset(grant), reset(grant)]);
@@ -348,9 +359,18 @@ describe('Database-backed authentication (e2e)', () => {
     expect(await dataSource.query(
       'SELECT consumed_at FROM password_reset_grants WHERE token_hash = $1', [digest(grant)],
     )).toEqual([{ consumed_at: expect.any(Date) }]);
-    await rotate(initial.body.data.refreshToken as string).expect(401);
+    for (const previous of [initial, second]) {
+      await me(previous.body.data.accessToken as string).expect(401);
+      await rotate(previous.body.data.refreshToken as string).expect(401)
+        .expect(({ body }) => expect(body.error.code).toBe('REFRESH_TOKEN_REUSE'));
+    }
     await login(phone).expect(401);
-    await login(phone, newPassword).expect(201);
+    const fresh = await login(phone, newPassword).expect(201);
+    await me(fresh.body.data.accessToken as string).expect(200);
+    const replacement = await rotate(fresh.body.data.refreshToken as string).expect(201);
+    await me(replacement.body.data.accessToken as string).expect(200);
+    await me(unrelated.body.data.accessToken as string).expect(200);
+    await rotate(unrelated.body.data.refreshToken as string).expect(201);
   });
 
   it('leaves no active refresh session issued concurrently with a password reset using old credentials', async () => {
@@ -364,7 +384,11 @@ describe('Database-backed authentication (e2e)', () => {
     expect(resetResult.status).toBe(201);
     for (const result of [loginResult, refreshResult]) {
       expect([201, 401]).toContain(result.status);
-      if (result.status === 201) await rotate(result.body.data.refreshToken as string).expect(401);
+      if (result.status === 201) {
+        await request(app.getHttpServer()).get('/api/v1/account/me')
+          .auth(result.body.data.accessToken as string, { type: 'bearer' }).expect(401);
+        await rotate(result.body.data.refreshToken as string).expect(401);
+      }
     }
     const rows = await dataSource.query(
       `SELECT count(*)::int AS count FROM refresh_tokens
@@ -864,6 +888,113 @@ describe('Database-backed authentication (e2e)', () => {
     await invoke(adminToken, 'patch', '/admin/units//receive').expect(404);
   }, 30000);
 
+  it('commits only one of two independent clients competing for the same physical unit', async () => {
+    const clients = [await actor(90), await actor(99)];
+    const admin = await actor(30, 'ADMIN');
+    const bearer = { type: 'bearer' as const };
+    const units = await dataSource.query<Array<{ id: string }>>(`
+      WITH category AS (
+        INSERT INTO categories (name, slug) VALUES ('Race fixture', 'race-fixture') RETURNING id
+      ), product AS (
+        INSERT INTO products (category_id, name) SELECT id, 'Race fixture' FROM category RETURNING id
+      ), variant AS (
+        INSERT INTO product_variants (product_id, name) SELECT id, 'Race fixture' FROM product RETURNING id
+      ), policy AS (
+        INSERT INTO insurance_policies (variant_id, insurance_amount) SELECT id, 25 FROM variant
+      )
+      INSERT INTO units (variant_id, rental_price, approval_status, shipment_status, company_received_at, ownership_type)
+      SELECT id, 100, 'APPROVED', 'RECEIVED', now(), 'COMPANY_OWNED'
+      FROM variant CROSS JOIN generate_series(1, 50) RETURNING id
+    `);
+    const [zone] = await dataSource.query("SELECT id FROM delivery_zones WHERE name = 'Damascus'");
+    const location = { city: 'Race Fixture City', area: 'Race Fixture Area' };
+    await api().post('/api/v1/admin/delivery-zones/' + zone.id + '/areas')
+      .auth(admin.accessToken, bearer).send(location).expect(201);
+    const addresses = await Promise.all(clients.map(async (client) => {
+      const { body } = await api().post('/api/v1/account/addresses').auth(client.accessToken, bearer).send(location).expect(201);
+      return body.data.id as string;
+    }));
+    const rental = { rentalStart: '2031-02-01T10:00:00Z', rentalEnd: '2031-02-03T10:00:00Z' };
+    const cart = '/api/v1/cart';
+    const quotes = '/api/v1/quotes';
+
+    for (const [index, unit] of units.slice(0, 10).entries()) {
+      const paymentMethod = index % 2 === 0 ? 'CASH' : 'ONLINE_MOCK';
+      const candidates = await Promise.all(clients.map(async (client, clientIndex) => {
+        await api().post('/api/v1/availability/check').auth(client.accessToken, bearer)
+          .send({ ...rental, unitIds: [unit.id] }).expect(201)
+          .expect(({ body }) => expect(body.data.units).toEqual([{ unitId: unit.id, available: true, code: null }]));
+        const { body } = await api().post(cart + '/items').auth(client.accessToken, bearer)
+          .send({ ...rental, unitId: unit.id }).expect(201);
+        const item = cart + '/items/' + body.data.items[0].id;
+        await api().patch(item).auth(client.accessToken, bearer)
+          .send({ deliveryAddressId: addresses[clientIndex] }).expect(200);
+        const quote = await api().post(quotes).auth(client.accessToken, bearer).expect(201);
+        return { client, item, quoteId: quote.body.data.id as string, key: `race-${index}-${clientIndex}` };
+      }));
+      const submit = (candidate: typeof candidates[number], method = paymentMethod) =>
+        api().post(quotes + '/' + candidate.quoteId + '/confirm').auth(candidate.client.accessToken, bearer)
+          .set('Idempotency-Key', candidate.key).send({ paymentMethod: method });
+      const responses = await Promise.all(candidates.map((candidate) => submit(candidate)));
+      expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+      const winnerIndex = responses.findIndex(({ status }) => status === 201);
+      const winner = candidates[winnerIndex];
+      const loser = candidates[1 - winnerIndex];
+      const result = responses[winnerIndex].body.data;
+      expect(responses[1 - winnerIndex].body.error.message).toBe('UNIT_NOT_AVAILABLE');
+      const checkAvailability = (dates: typeof rental) =>
+        api().post('/api/v1/availability/check').auth(loser.client.accessToken, bearer)
+          .send({ ...dates, unitIds: [unit.id] }).expect(201);
+      const [overlap, before, after] = await Promise.all([
+        checkAvailability(rental),
+        checkAvailability({ rentalStart: '2031-02-01T09:00:00Z', rentalEnd: rental.rentalStart }),
+        checkAvailability({ rentalStart: rental.rentalEnd, rentalEnd: '2031-02-03T11:00:00Z' }),
+      ]);
+      expect(overlap.body.data.units).toEqual([{ unitId: unit.id, available: false, code: 'UNIT_NOT_AVAILABLE' }]);
+      for (const adjacent of [before, after]) {
+        expect(adjacent.body.data.units).toEqual([{ unitId: unit.id, available: true, code: null }]);
+      }
+      await submit(loser).expect(409)
+        .expect(({ body }) => expect(body.error.message).toBe('UNIT_NOT_AVAILABLE'));
+      const replays = await Promise.all(Array.from({ length: 3 }, () => submit(winner).expect(201)));
+      expect(replays.map(({ body }) => body.data)).toEqual([result, result, result]);
+      await submit(winner, paymentMethod === 'CASH' ? 'ONLINE_MOCK' : 'CASH').expect(409)
+        .expect(({ body }) => expect(body.error.message).toBe('IDEMPOTENCY_KEY_REUSED'));
+
+      expect(await dataSource.query(`
+        SELECT o.id, o.user_id, count(DISTINCT p.id)::int AS payments,
+          count(DISTINCT b.id)::int AS blocks, count(DISTINCT t.id)::int AS tasks
+        FROM orders o
+        JOIN order_lines l ON l.order_id=o.id JOIN order_items i ON i.order_line_id=l.id
+        JOIN payments p ON p.order_id=o.id JOIN unit_blocks b ON b.order_item_id=i.id
+        JOIN order_tasks t ON t.order_item_id=i.id
+        WHERE o.quote_id=$1 GROUP BY o.id
+      `, [winner.quoteId])).toEqual([{ id: result.orderId, user_id: winner.client.id, payments: 1, blocks: 1, tasks: 2 }]);
+      expect(await dataSource.query(
+        'SELECT to_status, changed_by FROM order_status_history WHERE order_id=$1', [result.orderId],
+      )).toEqual([{ to_status: 'PENDING', changed_by: winner.client.id }]);
+      expect(await dataSource.query('SELECT id FROM orders WHERE quote_id=$1', [loser.quoteId])).toEqual([]);
+      expect(await dataSource.query(`
+        SELECT (SELECT count(*)::int FROM orders WHERE user_id=ANY($1::uuid[])) AS orders,
+          (SELECT count(*)::int FROM payments WHERE user_id=ANY($1::uuid[])) AS payments,
+          (SELECT count(*)::int FROM order_tasks t JOIN order_items i ON i.id=t.order_item_id
+           JOIN order_lines l ON l.id=i.order_line_id JOIN orders o ON o.id=l.order_id
+           WHERE o.user_id=ANY($1::uuid[])) AS tasks,
+          (SELECT count(*)::int FROM notifications WHERE user_id=ANY($1::uuid[])) AS notifications
+      `, [clients.map(({ id }) => id)])).toEqual([{
+        orders: index + 1, payments: index + 1, tasks: (index + 1) * 2,
+        notifications: index + 1 + Math.floor((index + 1) / 2),
+      }]);
+      expect(await dataSource.query('SELECT status FROM checkout_quotes WHERE id=$1', [loser.quoteId])).toEqual([{ status: 'PENDING' }]);
+      expect(await dataSource.query('SELECT id FROM idempotency_keys WHERE actor_user_id=$1 AND idempotency_key=$2', [loser.client.id, loser.key]))
+        .toEqual([]);
+      expect(await dataSource.query('SELECT count(*)::int AS count FROM unit_blocks WHERE unit_id=$1', [unit.id]))
+        .toEqual([{ count: 1 }]);
+      await api().get('/api/v1/orders/' + result.orderId).auth(winner.client.accessToken, bearer).expect(200);
+      await Promise.all(candidates.map(({ client, item }) => api().delete(item).auth(client.accessToken, bearer).expect(200)));
+    }
+  }, 120000);
+
   it('integrates cart and atomic checkout with CASH and ONLINE_MOCK delivery through CLOSED', async () => {
     const customer = await actor(15);
     customer.accessToken = (await login(customer.phone).expect(201)).body.data.accessToken;
@@ -951,9 +1082,13 @@ describe('Database-backed authentication (e2e)', () => {
       .send({ name: 'Quote integration kit', items: [{ variantId, quantity: 1 }] }).expect(201);
     await api().get(packagePath + '/' + kit.id).auth(outsider.accessToken, bearer).expect(404);
     await api().get(packagePath + '/' + kit.id).auth(customer.accessToken, bearer).expect(200);
+    const packageSelection = { packageItemId: kit.items[0].id, unitId };
+    const packageDates = { rentalStart: '2031-02-04T10:00:00Z', rentalEnd: '2031-02-05T10:00:00Z' };
     await api().post(cart + '/packages').auth(customer.accessToken, bearer).send({
-      packageId: kit.id, rentalStart: '2031-02-04T10:00:00Z', rentalEnd: '2031-02-05T10:00:00Z',
-      units: [{ packageItemId: kit.items[0].id, unitId }],
+      packageId: kit.id, ...packageDates, units: [packageSelection, packageSelection],
+    }).expect(422).expect(({ body }) => expect(body.error.code).toBe('PACKAGE_SELECTION_INVALID'));
+    await api().post(cart + '/packages').auth(customer.accessToken, bearer).send({
+      packageId: kit.id, ...packageDates, units: [packageSelection],
     }).expect(201).expect(({ body }) =>
       expect(body.data.items).toEqual(expect.arrayContaining([expect.objectContaining({ package: { id: kit.id,
         name: 'Quote integration kit', packageType: 'CUSTOM' } })])),

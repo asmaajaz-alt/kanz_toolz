@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { Reflector } from '@nestjs/core';
 import { PUBLIC_KEY, ROLES_KEY } from '../auth/auth.decorators';
 import { CreateToolReviewDto } from './dto/review.dto';
-import { ReviewsController } from './reviews.controller';
-import { ReviewsService } from './reviews.service';
+import { ReviewsController } from './controllers/reviews.controller';
+import { ReviewsService } from './services/reviews.service';
 
 describe('ReviewsService', () => {
   const reviewId = '11111111-1111-4111-8111-111111111111';

@@ -6,7 +6,7 @@ import {
   PayoutConfirmationEntity,
   PayoutEntity,
 } from './entities/finance.entities';
-import { FinanceService } from './finance.service';
+import { FinanceService } from './services/finance.service';
 import { splitRentalCommission } from '../cart/cart.pricing';
 
 describe('FinanceService', () => {

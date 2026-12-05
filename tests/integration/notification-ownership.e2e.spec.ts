@@ -8,9 +8,9 @@ import { ResponseEnvelopeInterceptor } from '../../src/common/interceptors/respo
 import { RolesGuard } from '../../src/modules/auth/auth.guards';
 import { DeviceTokenEntity } from '../../src/modules/notifications/entities/device-token.entity';
 import { NotificationEntity } from '../../src/modules/notifications/entities/notification.entity';
-import { FcmPushSender } from '../../src/modules/notifications/fcm-push.sender';
-import { NotificationsController } from '../../src/modules/notifications/notifications.controller';
-import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { FcmPushSender } from '../../src/modules/notifications/services/fcm-push.sender';
+import { NotificationsController } from '../../src/modules/notifications/controllers/notifications.controller';
+import { NotificationsService } from '../../src/modules/notifications/services/notifications.service';
 
 describe('Notification read ownership over HTTP', () => {
   const notificationId = '11111111-1111-4111-8111-111111111111';
