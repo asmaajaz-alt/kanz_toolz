@@ -2014,7 +2014,47 @@ paths:
               $ref: "#/components/schemas/CreateCompanyUnitDto"
       responses:
         "201":
-          description: ""
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/UnitWithMedia"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN or MEDIA_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: PRODUCT_VARIANT_NOT_FOUND or MEDIA_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: DUPLICATE_MEDIA_ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
         "500":
           description: INTERNAL_ERROR
           content:
@@ -2025,6 +2065,8 @@ paths:
         - bearer: []
       tags:
         - Admin / Units
+      description: Optional mediaIds link images already uploaded by this admin. Omitting the field creates the unit without images.
+      summary: Create a company-owned unit
   /api/v1/admin/units/{unitId}/shipment/in-transit:
     patch:
       operationId: AdminUnitsController_markInTransit_v1
@@ -6579,6 +6621,848 @@ paths:
       x-roles:
         - ADMIN
         - SUPER_ADMIN
+  /api/v1/admin/units/{unitId}/media:
+    patch:
+      description: Replaces the unit media links. An empty mediaIds array removes every association. Images remain optional.
+      operationId: AdminUnitsController_replaceMedia_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceUnitMediaDto"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/UnitWithMedia"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN or MEDIA_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: UNIT_NOT_FOUND or MEDIA_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: UNIT_NOT_COMPANY_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "422":
+          description: DUPLICATE_MEDIA_ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Replace images on a company-owned unit
+      tags:
+        - Admin / Units
+  /api/v1/admin/activity:
+    get:
+      operationId: ActivityLogsController_recent_v1
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Cursor page of activity records. Pass data.nextCursor to continue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ActivityRecord"
+                      nextCursor:
+                        anyOf:
+                          - type: string
+                          - type: "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List recent successful business activity, newest first
+      tags:
+        - Admin / Activity
+  /api/v1/media:
+    post:
+      description: Accepts JPEG, PNG, or WebP. Sharp corrects orientation, limits the image to the configured dimensions without enlargement, strips metadata, and stores one WebP file on local disk.
+      operationId: MediaController_upload_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, or WebP. Content is validated and stored once as WebP. Default limit is 10 MB.
+      responses:
+        "201":
+          description: Processed WebP image. Width and height are returned from processing and are not stored as separate columns.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StoredMedia"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: Missing or invalid image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "413":
+          description: Image exceeds the upload size limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Upload a unit image
+      tags:
+        - Media
+  /api/v1/media/{mediaId}:
+    get:
+      description: Images linked to an approved, active, received unit with an active catalog are public. Other images are available only to their uploader or an admin.
+      operationId: MediaController_open_v1
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Optimized WebP file. Private files are limited to the uploader and administrators.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: Immutable public cache policy or private, no-store.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: Media unavailable to the caller or file not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      summary: Retrieve a stored unit image
+      tags:
+        - Media
+      security:
+        - {}
+        - bearer: []
+  /api/v1/notifications:
+    get:
+      operationId: NotificationsController_list_v1
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Page plus unreadCount. Another user cannot read these rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Notification"
+                      nextCursor:
+                        anyOf:
+                          - type: string
+                          - type: "null"
+                      unreadCount:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - items
+                      - nextCursor
+                      - unreadCount
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List the authenticated user notifications, newest first
+      tags:
+        - Notifications
+  /api/v1/notifications/read-all:
+    patch:
+      operationId: NotificationsController_markAll_v1
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      updated:
+                        type: boolean
+                    required:
+                      - updated
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Mark every notification for the authenticated user as read
+      tags:
+        - Notifications
+  /api/v1/notifications/{notificationId}/read:
+    patch:
+      operationId: NotificationsController_markOne_v1
+      parameters:
+        - name: notificationId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Notification"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: NOTIFICATION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Mark one owned notification as read
+      tags:
+        - Notifications
+  /api/v1/notifications/device-tokens:
+    post:
+      description: The React app creates the token with the Firebase Web SDK and sends it here. The same token is moved to the current user if it was registered elsewhere.
+      operationId: NotificationsController_register_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTokenDto"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      registered:
+                        type: boolean
+                    required:
+                      - id
+                      - registered
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Register an FCM Web token
+      tags:
+        - Notifications
+    delete:
+      operationId: NotificationsController_remove_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTokenDto"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      removed:
+                        type: boolean
+                    required:
+                      - removed
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: DEVICE_TOKEN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Remove an FCM Web token owned by the authenticated user
+      tags:
+        - Notifications
+  /api/v1/orders/{orderId}/items/{orderItemId}/reviews:
+    post:
+      description: Optional. Rating is 1 to 5 and comment may be omitted. Only a TOOL review of the customer’s own order item is accepted.
+      operationId: ReviewsController_create_v1
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+        - name: orderItemId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateToolReviewDto"
+      responses:
+        "201":
+          description: Stored unit review. Owner reviews are not accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ToolReview"
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: ORDER_ITEM_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "409":
+          description: Order not reviewable, unit mismatch, or duplicate review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Review a rented unit after the order is closed
+      tags:
+        - Reviews
+  /api/v1/account/reviews:
+    get:
+      operationId: ReviewsController_mine_v1
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ToolReview"
+                      nextCursor:
+                        anyOf:
+                          - type: string
+                          - type: "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: List the authenticated customer’s unit reviews
+      tags:
+        - Reviews
+  /api/v1/units/{unitId}/reviews:
+    get:
+      operationId: ReviewsController_forUnit_v1
+      parameters:
+        - name: unitId
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: TOOL reviews only. Includes averageRating and reviewCount.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ToolReview"
+                      nextCursor:
+                        anyOf:
+                          - type: string
+                          - type: "null"
+                      averageRating:
+                        anyOf:
+                          - type: string
+                          - type: "null"
+                      reviewCount:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - items
+                      - nextCursor
+                      - averageRating
+                      - reviewCount
+                    additionalProperties: false
+                required:
+                  - data
+                additionalProperties: false
+        "400":
+          description: VALIDATION_ERROR or BAD_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "404":
+          description: UNIT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      summary: List public unit reviews for a publicly listed unit
+      tags:
+        - Reviews
+  /api/v1/admin/statistics:
+    get:
+      description: Public units use the catalog visibility rules. Rental revenue is orders.rental_total. Commission is order_items.platform_commission. Cancelled orders are excluded from both money totals.
+      operationId: StatisticsController_summary_v1
+      parameters: []
+      responses:
+        "200":
+          description: SYP totals, order status counts, top rented units, and the average TOOL rating.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminStatistics"
+                required:
+                  - data
+                additionalProperties: false
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+        "500":
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingApiError"
+      security:
+        - bearer: []
+      summary: Read admin dashboard totals
+      tags:
+        - Admin / Statistics
 info:
   title: Kanz Tools Working API
   description: Registered Kanz Tools HTTP API operations
@@ -6788,7 +7672,45 @@ components:
       properties: {}
     CreateCompanyUnitDto:
       type: object
-      properties: {}
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 2
+          maxLength: 200
+        description:
+          anyOf:
+            - type: string
+              maxLength: 5000
+            - type: "null"
+        rentalPrice:
+          type: number
+          minimum: 0.01
+          maximum: 9999999999.99
+          multipleOf: 0.01
+        conditionGrade:
+          anyOf:
+            - type: string
+              enum:
+                - EXCELLENT
+                - GOOD
+                - FAIR
+                - DAMAGED
+            - type: "null"
+        mediaIds:
+          anyOf:
+            - type: array
+              items:
+                type: string
+                format: uuid
+            - type: "null"
+      required:
+        - variantId
+        - title
+        - rentalPrice
+      additionalProperties: false
     ReviewUnitPriceDto:
       type: object
       properties: {}
@@ -7604,4 +8526,534 @@ components:
         - status
         - postgres
         - redis
+      additionalProperties: false
+    ReplaceUnitMediaDto:
+      type: object
+      properties:
+        mediaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - mediaIds
+      additionalProperties: false
+    DeviceTokenDto:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 512
+      required:
+        - token
+      additionalProperties: false
+    CreateToolReviewDto:
+      type: object
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          anyOf:
+            - type: string
+              maxLength: 2000
+            - type: "null"
+      required:
+        - unitId
+        - rating
+      additionalProperties: false
+    UnitWithMedia:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerUserId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        ownershipType:
+          type: string
+          enum:
+            - COMPANY_OWNED
+            - PROVIDER_OWNED
+        variantId:
+          type: string
+          format: uuid
+        title:
+          anyOf:
+            - type: string
+            - type: "null"
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        rentalPrice:
+          type: string
+        approvalStatus:
+          type: string
+          enum:
+            - DRAFT
+            - PENDING_REVIEW
+            - APPROVED
+            - REJECTED
+        conditionGrade:
+          anyOf:
+            - type: string
+              enum:
+                - EXCELLENT
+                - GOOD
+                - FAIR
+                - DAMAGED
+            - type: "null"
+        operationalStatus:
+          type: string
+          enum:
+            - ACTIVE
+            - MAINTENANCE
+            - UNAVAILABLE
+            - RETIRED
+        rejectionReason:
+          anyOf:
+            - type: string
+            - type: "null"
+        reviewedBy:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        reviewedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        shipmentStatus:
+          type: string
+          enum:
+            - NOT_APPROVED
+            - PENDING_SHIPMENT
+            - IN_TRANSIT
+            - RECEIVED
+        companyReceivedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        companyReceivedBy:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        shipmentUpdatedBy:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        shipmentUpdatedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        variant:
+          anyOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                isActive:
+                  type: boolean
+                createdAt:
+                  type: string
+                  format: date-time
+                updatedAt:
+                  type: string
+                  format: date-time
+                productId:
+                  type: string
+                  format: uuid
+                sku:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                specifications:
+                  anyOf:
+                    - type: object
+                    - type: "null"
+              required:
+                - id
+                - name
+                - isActive
+                - createdAt
+                - updatedAt
+                - productId
+                - sku
+                - specifications
+              additionalProperties: false
+            - type: "null"
+        product:
+          anyOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                isActive:
+                  type: boolean
+                createdAt:
+                  type: string
+                  format: date-time
+                updatedAt:
+                  type: string
+                  format: date-time
+                categoryId:
+                  type: string
+                  format: uuid
+                description:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                brand:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                safetyInstructions:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                category:
+                  anyOf:
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        isActive:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        parentId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                            - type: "null"
+                        slug:
+                          type: string
+                        description:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                      required:
+                        - id
+                        - name
+                        - isActive
+                        - createdAt
+                        - updatedAt
+                        - parentId
+                        - slug
+                        - description
+                      additionalProperties: false
+                    - type: "null"
+              required:
+                - id
+                - name
+                - isActive
+                - createdAt
+                - updatedAt
+                - categoryId
+                - description
+                - brand
+                - safetyInstructions
+                - category
+              additionalProperties: false
+            - type: "null"
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              url:
+                type: string
+            required:
+              - id
+              - url
+            additionalProperties: false
+      required:
+        - id
+        - ownerUserId
+        - ownershipType
+        - variantId
+        - title
+        - description
+        - rentalPrice
+        - approvalStatus
+        - conditionGrade
+        - operationalStatus
+        - rejectionReason
+        - reviewedBy
+        - reviewedAt
+        - shipmentStatus
+        - companyReceivedAt
+        - companyReceivedBy
+        - shipmentUpdatedBy
+        - shipmentUpdatedAt
+        - createdAt
+        - updatedAt
+        - variant
+        - product
+        - media
+      additionalProperties: false
+    StoredMedia:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        mimeType:
+          type: string
+          enum:
+            - image/webp
+        fileSize:
+          type: string
+        width:
+          type: integer
+          minimum: 0
+        height:
+          type: integer
+          minimum: 0
+      required:
+        - id
+        - url
+        - mimeType
+        - fileSize
+        - width
+        - height
+      additionalProperties: false
+    ToolReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        orderItemId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        unitId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - orderId
+        - orderItemId
+        - unitId
+        - rating
+        - comment
+        - createdAt
+      additionalProperties: false
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body:
+          anyOf:
+            - type: string
+            - type: "null"
+        notificationType:
+          anyOf:
+            - type: string
+            - type: "null"
+        referenceType:
+          anyOf:
+            - type: string
+            - type: "null"
+        referenceId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        isRead:
+          type: boolean
+        readAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - title
+        - body
+        - notificationType
+        - referenceType
+        - referenceId
+        - isRead
+        - readAt
+        - createdAt
+      additionalProperties: false
+    ActivityRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - actorId
+        - action
+        - entityType
+        - entityId
+        - createdAt
+      additionalProperties: false
+    AdminStatistics:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+            - SYP
+        totalUsers:
+          type: integer
+          minimum: 0
+        publicUnits:
+          type: integer
+          minimum: 0
+        totalOrders:
+          type: integer
+          minimum: 0
+        ordersByStatus:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+                enum:
+                  - PENDING
+                  - ASSIGNED
+                  - SENT
+                  - RECEIVED
+                  - IN_RENTAL
+                  - RETURNED
+                  - QUALITY_CHECKED
+                  - CLOSED
+                  - CANCELLED
+              count:
+                type: integer
+                minimum: 0
+            required:
+              - status
+              - count
+            additionalProperties: false
+        rentalRevenue:
+          type: string
+        platformCommission:
+          type: string
+        averageUnitRating:
+          anyOf:
+            - type: string
+            - type: "null"
+        unitReviewCount:
+          type: integer
+          minimum: 0
+        mostRentedUnits:
+          type: array
+          items:
+            type: object
+            properties:
+              unitId:
+                type: string
+                format: uuid
+              title:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              rentalCount:
+                type: integer
+                minimum: 0
+            required:
+              - unitId
+              - title
+              - rentalCount
+            additionalProperties: false
+      required:
+        - currency
+        - totalUsers
+        - publicUnits
+        - totalOrders
+        - ordersByStatus
+        - rentalRevenue
+        - platformCommission
+        - averageUnitRating
+        - unitReviewCount
+        - mostRentedUnits
       additionalProperties: false

@@ -1623,7 +1623,7 @@ describe('Database-backed authentication (e2e)', () => {
 
   it('matches all registered API operations with served Swagger, static Swagger and Postman', async () => {
     const runtime = createWorkingSwagger(app);
-    const staticDoc = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const staticDoc = parse(readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
     const served = await api().get('/docs-json').expect(200);
     await api().get('/docs-yaml').expect(200);
     await api().get('/docs').expect(200);
@@ -1636,10 +1636,15 @@ describe('Database-backed authentication (e2e)', () => {
       route?.path?.startsWith('/api/v1/') && !route.path.startsWith('/api/v1/test/')
         ? Object.keys(route.methods).map((method) => method.toUpperCase() + ' ' + route.path.replace(/:(\w+)/g, '{$1}'))
         : []);
-    const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
+    const collection = JSON.parse(readFileSync('tests/fixtures/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
       variable: { key: string; value: string }[];
       item: { name: string; item: {
-        request: { method: string; url: string; auth: { bearer: { value: string }[] }; body?: { raw: string } };
+        request: {
+          method: string;
+          url: string;
+          auth: { bearer: { value: string }[] };
+          body?: { mode: 'raw'; raw: string } | { mode: 'formdata'; formdata: { key: string; type: string }[] };
+        };
       }[] }[];
     };
     const management = (paths: OpenAPIObject['paths']) =>
@@ -1671,7 +1676,22 @@ describe('Database-backed authentication (e2e)', () => {
     });
     const requests = collection.item.filter(({ name }) => name !== 'Negative examples (manual state)').flatMap(({ item }) => item);
     const postmanSignatures = requests.map(({ request }) => {
-      if (request.body) expect(() => JSON.parse(request.body!.raw)).not.toThrow();
+      const body = request.body;
+      if (body?.mode === 'raw') {
+        expect(() => JSON.parse(body.raw)).not.toThrow();
+      } else if (body) {
+        expect(body.mode).toBe('formdata');
+        const path = request.url.split('?')[0].replace('{{baseUrl}}', '');
+        const operation = runtime.paths[path]?.post;
+        const requestBody = operation?.requestBody;
+        const multipart = requestBody && 'content' in requestBody ? requestBody.content['multipart/form-data'] : undefined;
+        const schema = multipart?.schema;
+        const binaryFields = schema && 'properties' in schema ? Object.entries(schema.properties ?? {})
+          .filter(([, property]) => 'format' in property && property.format === 'binary')
+          .map(([key]) => ({ key, type: 'file' })) : [];
+        expect(binaryFields.length).toBeGreaterThan(0);
+        expect(body.formdata).toMatchObject(binaryFields);
+      }
       const token = request.auth?.bearer?.[0].value;
       if (token) {
         expect(['{{accessToken}}', '{{adminAccessToken}}', '{{superAdminAccessToken}}', '{{employeeAccessToken}}', '{{technicianAccessToken}}']).toContain(token);
@@ -2348,8 +2368,8 @@ describe('Database-backed authentication (e2e)', () => {
       const servedYaml = parse(text) as OpenAPIObject;
       for (const { path, method } of phase8Operations) expect(servedYaml.paths[path]?.[method]).toEqual(runtime.paths[path]?.[method]);
     });
-    const frontend = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
-    const collection = JSON.parse(readFileSync('docs/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
+    const frontend = parse(readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8')) as OpenAPIObject;
+    const collection = JSON.parse(readFileSync('tests/fixtures/Kanz-Tools-Auth.postman_collection.json', 'utf8')) as {
       item: Array<{ name: string; item: Array<{ request: { url: string; method: string; auth: { bearer: Array<{ value: string }> };
         body?: { raw: string } } }> }>;
     };

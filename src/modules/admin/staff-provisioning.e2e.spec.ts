@@ -96,7 +96,7 @@ describe('Staff provisioning HTTP contracts without a database', () => {
 
   it('matches the three provisioning contracts in frontend Swagger', () => {
     const runtime = createWorkingSwagger(app);
-    const frontend = parse(readFileSync('docs/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8'));
+    const frontend = parse(readFileSync('Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml', 'utf8'));
     for (const { path } of accounts) {
       expect(runtime.paths[path]?.post).toEqual(frontend.paths[path]?.post);
     }
