@@ -1,0 +1,190 @@
+{
+    "metrics": {
+        "iterations": {
+            "count": 727,
+            "rate": 4.031858047468789
+        },
+        "checks": {
+            "passes": 3641,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0
+        },
+        "vus_max": {
+            "value": 5,
+            "min": 5,
+            "max": 5
+        },
+        "http_req_receiving": {
+            "p(90)": 1.7859100000000003,
+            "p(95)": 2.44505,
+            "p(99)": 4.154216999999997,
+            "max": 7.1338,
+            "avg": 0.6776236101578583,
+            "min": 0,
+            "med": 0.43720000000000003
+        },
+        "data_sent": {
+            "count": 1532822,
+            "rate": 8500.853804727927
+        },
+        "http_req_duration": {
+            "avg": 8.458290837336994,
+            "min": 0.5065,
+            "med": 5.77585,
+            "p(90)": 14.626530000000002,
+            "p(95)": 16.485699999999998,
+            "p(99)": 21.93071999999999,
+            "max": 441.0307
+        },
+        "http_req_sending": {
+            "p(99)": 0.5080479999999999,
+            "max": 4.0791,
+            "avg": 0.012502402196293755,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "data_received": {
+            "count": 11515843,
+            "rate": 63865.53545108269
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 0.5065,
+            "med": 5.77585,
+            "p(90)": 14.626530000000002,
+            "p(95)": 16.485699999999998,
+            "p(99)": 21.93071999999999,
+            "max": 441.0307,
+            "avg": 8.458290837336994
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 2914,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_connecting": {
+            "p(99)": 0,
+            "max": 1.5703,
+            "avg": 0.002317227179135209,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "vus": {
+            "value": 1,
+            "min": 0,
+            "max": 5
+        },
+        "http_req_blocked": {
+            "p(99)": 0,
+            "max": 7.1817,
+            "avg": 0.007278174330816747,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "iteration_duration": {
+            "p(90)": 1039.56732,
+            "p(95)": 1046.7006999999999,
+            "p(99)": 1074.6630420000001,
+            "max": 1526.3294,
+            "avg": 1035.2615246217324,
+            "min": 1023.3383,
+            "med": 1031.2198
+        },
+        "http_reqs": {
+            "count": 2914,
+            "rate": 16.160707497006946
+        },
+        "http_req_waiting": {
+            "p(95)": 15.956085,
+            "p(99)": 21.416892,
+            "max": 441.0307,
+            "avg": 7.7681648249828354,
+            "min": 0.5045,
+            "med": 5.2689,
+            "p(90)": 14.174740000000002
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "setup": {
+                "name": "setup",
+                "path": "::setup",
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                    "health endpoint responds successfully": {
+                        "passes": 1,
+                        "fails": 0,
+                        "name": "health endpoint responds successfully",
+                        "path": "::setup::health endpoint responds successfully",
+                        "id": "5ea3ee1c6a773fc7a9d4996983de501c"
+                    }
+                }
+            }
+        },
+        "checks": {
+            "POST /api/v1/auth/login is successful": {
+                "name": "POST /api/v1/auth/login is successful",
+                "path": "::POST /api/v1/auth/login is successful",
+                "id": "e2cc59ef3123dcb13541431fd45e4083",
+                "passes": 5,
+                "fails": 0
+            },
+            "GET /api/v1/products is successful": {
+                "name": "GET /api/v1/products is successful",
+                "path": "::GET /api/v1/products is successful",
+                "id": "789c434329a601e87968286826547f88",
+                "passes": 727,
+                "fails": 0
+            },
+            "GET /api/v1/units is successful": {
+                "fails": 0,
+                "name": "GET /api/v1/units is successful",
+                "path": "::GET /api/v1/units is successful",
+                "id": "cdf69d06ae39b175352b60a926de9f0c",
+                "passes": 727
+            },
+            "GET /api/v1/account/me is successful": {
+                "name": "GET /api/v1/account/me is successful",
+                "path": "::GET /api/v1/account/me is successful",
+                "id": "95a4c98412c9b2cfd61e4bd9f320d08e",
+                "passes": 727,
+                "fails": 0
+            },
+            "POST /api/v1/availability/check is successful": {
+                "name": "POST /api/v1/availability/check is successful",
+                "path": "::POST /api/v1/availability/check is successful",
+                "id": "abbba4c7737ac8ebdcd0f6ad850a42b3",
+                "passes": 727,
+                "fails": 0
+            },
+            "availability response includes requested unit": {
+                "name": "availability response includes requested unit",
+                "path": "::availability response includes requested unit",
+                "id": "72ab9e4b73d323b75199d26efcb16691",
+                "passes": 727,
+                "fails": 0
+            }
+        }
+    }
+}

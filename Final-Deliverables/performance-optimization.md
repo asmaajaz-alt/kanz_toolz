@@ -122,17 +122,28 @@ Cursor-based pagination, a single-query principal lookup, batched availability c
 
 Sharp converts uploads to WebP with size and dimension limits. Disk staging, streamed delivery, and public and private cache directives control media resource use. Redis applies atomic authentication rate limits, and the PostgreSQL outbox handles OTP delivery and retries. The Firebase sender caches OAuth tokens and applies configurable deadlines to both OAuth and FCM requests. Checkout attempts push delivery after commit where applicable.
 
-Password reset increments `authVersion` transactionally to invalidate existing sessions. This protects session integrity. The focused availability benchmark and the controlled Stage 1 results measure separate workloads.
+Password reset increments `authVersion` transactionally to invalidate existing sessions. This protects session integrity. The focused availability benchmark, historical mutating Stage 1 results, and newer read-focused load stages measure separate workloads.
 
 ## 5. Checkout Regression and Load-Test Evidence
 
 PostgreSQL-backed Checkout regression tests verified that two clients competing for the same unit and rental interval produced one successful booking and one conflict. Replaying a checkout with the same idempotency key returned the original result. Reusing the key with a different payment method was rejected. An injected write failure exercised transaction rollback and verified that failed checkout attempts left no partial records. This correctness evidence came from database-backed regression tests. [Same-unit race and replay assertions](../src/modules/auth/auth.database.e2e.spec.ts#L891) · [Injected payment failure and rollback assertions](../src/modules/auth/auth.database.e2e.spec.ts#L1182)
 
-The isolated smoke test ran at one virtual user and served 68 requests with zero failures. Stage 1 ran five virtual users for three minutes and served 842 requests at 4.64 requests/s, with an aggregate p95 of 22.17 ms. Five checkouts and five idempotent replays succeeded with no unexpected errors or integrity failures. Stage 1 used non-overlapping booking intervals. The results describe the tested workload and do not establish maximum capacity. [Load-test results and resource observations](testing.md#local-load-testing)
+### Verified read-focused load stages
+
+| VUs | Requests | HTTP failures | Checks passed | Average | p95 | p99 | Throughput |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 2,914 | 0% | 100% | 8.45 ms | 16.48 ms | 21.93 ms | 16.16 req/s |
+| 10 | 5,823 | 0% | 100% | 8.66 ms | 17.51 ms | 25.33 ms | 32.29 req/s |
+| 25 | 14,545 | 0% | 100% | 8.62 ms | 19.49 ms | 26.48 ms | 80.15 req/s |
+| 50 | 29,057 | 0% | 100% | 8.76 ms | 20.48 ms | 29.43 ms | 159.69 req/s |
+
+The scenario covered the health endpoint, login/session setup, `GET /api/v1/products`, `GET /api/v1/units`, `GET /api/v1/account/me`, and `POST /api/v1/availability/check`. It was primarily read-only after authentication. From 25 to 50 VUs, throughput nearly doubled (80.15 to 159.69 req/s, approximately 99.2%). Average latency rose by 0.14 ms, p95 by 0.99 ms, and p99 by 2.95 ms; both stages reported zero HTTP failures. These measurements apply only to the tested read-focused scenario and do not establish maximum capacity or production readiness. Four seeded CLIENT accounts supplied JWT sessions shared across VUs, so 50 VUs did not represent 50 independent accounts. Checkout, payment, financial operations, and complete business workflows were not load-tested. No CPU or RAM measurements are reported for these runs. See the [full metrics and scope](testing.md#verified-progressive-stage-measurements).
+
+The historical isolated smoke test ran at one virtual user and served 68 requests with zero failures. Historical Stage 1 ran five virtual users for three minutes and served 842 requests at 4.64 requests/s, with an aggregate p95 of 22.17 ms. Five checkouts and five idempotent replays succeeded with no unexpected errors or integrity failures. Stage 1 used non-overlapping booking intervals. These measurements describe the earlier mutating workload, not the read-focused stages above. [Historical load-test results and resource observations](testing.md#local-load-testing)
 
 ## 6. Evidence by Optimization
 
-| Optimization | Implemented in code | Automated verification | Focused measurement | Stage 1 coverage |
+| Optimization | Implemented in code | Automated verification | Focused measurement | Historical Stage 1 coverage |
 | --- | --- | --- | --- | --- |
 | Cursor-based pagination | Shared cursor helpers and paginated lists | Catalog and order-list tests | No isolated measurement recorded | Catalog and order lists were read. Cursor traversal was outside the workload. |
 | Principal and permission lookup | Single SQL principal lookup for protected routes | JWT, guard, and database-backed Auth tests | No isolated latency measurement recorded | Protected API requests exercised the lookup. |

@@ -74,17 +74,50 @@ The parity test checks that every registered operation appears and validates sel
 
 ## Local load testing
 
-The local load tests checked application behavior and resource use under a paced workload. A stress test drives load beyond normal levels to find failure limits. A spike test changes load abruptly, and a soak test sustains it to expose degradation over time. Local execution stopped after the smoke test and the initial controlled load stage.
+### Progressive-stage status
 
-### Environment and isolation
+| Stage | Status | Evidence |
+| --- | --- | --- |
+| 5 VUs | Passed | 2,914 requests; 0% HTTP failures; 100% checks passed |
+| 10 VUs | Passed | 5,823 requests; 0% HTTP failures; 100% checks passed |
+| 25 VUs | Passed | 14,545 requests; 0% HTTP failures; 100% checks passed |
+| 50 VUs | Passed | 29,057 requests; 0% HTTP failures; 100% checks passed |
 
-Grafana k6 2.4.0 ran against the application bound to loopback in test mode. PostgreSQL 14.24 used the disposable database `kanz_load_test_2026`, with all 25 migrations applied before the smoke test. Memurai listened on port `6379`, and the application used the isolated key prefix `kanz_load_test_2026:bae8a7bf629760f5:`. WhatsApp and FCM used test doubles, and an outbound HTTP guard blocked external requests. Checkout used `ONLINE_MOCK` only. No real external providers were contacted, and the business database `kanz_tools` was not accessed.
+These four k6 stages completed without HTTP failures or interrupted iterations. The current scenario covers the health endpoint, login/session setup, product listing, unit listing, account-profile reads, and the read-only availability check. Four seeded CLIENT accounts were used; their access-token sessions were shared among VUs. Therefore, 50 VUs means 50 concurrent virtual users using four account identities, not 50 independent user accounts.
 
-### Smoke test
+The request workload is primarily read-only after authentication. Login/session setup creates authentication session records. Checkout, payment, financial operations, and complete business workflows were not load-tested. These results do not establish production capacity or production readiness. No CPU or RAM measurements are reported for these stages.
+
+### Verified progressive-stage measurements
+
+| Metric | 5 VUs | 10 VUs | 25 VUs | 50 VUs |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP requests | 2,914 | 5,823 | 14,545 | 29,057 |
+| HTTP failures | 0% | 0% | 0% | 0% |
+| Checks passed | 100% | 100% | 100% | 100% |
+| Average latency | 8.45 ms | 8.66 ms | 8.62 ms | 8.76 ms |
+| Median (p50) | 5.77 ms | 5.86 ms | 6.19 ms | 6.28 ms |
+| p90 | 14.62 ms | 15.21 ms | 16.34 ms | 16.37 ms |
+| p95 | 16.48 ms | 17.51 ms | 19.49 ms | 20.48 ms |
+| p99 | 21.93 ms | 25.33 ms | 26.48 ms | 29.43 ms |
+| Maximum latency | 441.03 ms | 379.81 ms | 330.38 ms | 336.95 ms |
+| Throughput | 16.16 req/s | 32.29 req/s | 80.15 req/s | 159.69 req/s |
+| Iterations | 727 | 1,453 | 3,635 | 7,263 |
+
+Average latency is the arithmetic mean across measured requests; p95 and p99 indicate the latency below which 95% and 99% of requests completed. Throughput is the observed request rate, not a maximum-capacity estimate.
+
+From 25 to 50 VUs, throughput increased from 80.15 to 159.69 req/s (about 99.2%) while request count nearly doubled. Average latency increased by 0.14 ms (about 1.6%), p95 by 0.99 ms (about 5.1%), and p99 by 2.95 ms (about 11.1%). There were no HTTP failures at either stage. This describes the tested workload only and does not establish behavior beyond 50 VUs or under write-heavy traffic.
+
+The supplied k6 summary files are [5 VUs](../load-test-results/stage-5-20261205-233133-summary.json), [10 VUs](../load-test-results/stage-10-20261205-234224-summary.json), [25 VUs](../load-test-results/stage-25-20261206-001044-summary.json), and [50 VUs](../load-test-results/stage-50-20261206-001558-summary.json).
+
+### Earlier workload environment and isolation (historical)
+
+The earlier smoke and mutating Stage 1 tests used Grafana k6 2.4.0 against the application bound to loopback in test mode. PostgreSQL 14.24 used the disposable database `kanz_load_test_2026`, with all 25 migrations applied before the smoke test. Memurai listened on port `6379`, and the application used the isolated key prefix `kanz_load_test_2026:bae8a7bf629760f5:`. WhatsApp and FCM used test doubles, and an outbound HTTP guard blocked external requests. Checkout used `ONLINE_MOCK` only. No real external providers were contacted, and the business database `kanz_tools` was not accessed.
+
+### Earlier smoke test (historical workload)
 
 One virtual user sent 68 HTTP requests in approximately 61 seconds, with zero failures, timeouts, or unexpected 5xx responses. The run completed one `ONLINE_MOCK` checkout and replayed it with the same idempotency key. Aggregate latency was 20.83 ms at p95, 126.16 ms at p99, and 230.25 ms at maximum. This run checked functionality and environment isolation. It did not measure capacity.
 
-### Stage 1 results
+### Earlier Stage 1 results (historical mutating workload)
 
 Five virtual users ran for three minutes with a staggered start and paced requests. Five synthetic clients used separate carts and non-overlapping rental intervals. They completed five `ONLINE_MOCK` checkouts and five idempotent replays. The run sent **842 requests at 4.64 requests/s**, with **573 HTTP 200** and **269 HTTP 201** responses. There were zero failed requests, timeouts, unexpected 5xx responses, or business conflicts.
 
@@ -102,7 +135,7 @@ Five virtual users ran for three minutes with a staggered start and paced reques
 
 Authentication and Checkout had too few samples for robust tail percentiles. Checkout timings combine first submissions and replays. The owner earnings requests exercised the clients' own empty payout histories. Synthetic account provisioning used mocked OTP delivery before the timed run. The Stage 1 script authenticated with passwords and did not measure OTP outbox delivery or retries. The request rate reflects the scripted pacing and does not establish maximum throughput.
 
-### Resource observations
+### Earlier Stage 1 resource observations
 
 | Component | Stage 1 observation |
 | --- | --- |
@@ -112,20 +145,20 @@ Authentication and Checkout had too few samples for robust tail percentiles. Che
 | PostgreSQL | Approximately 243 MiB combined peak sampled working set. Five connections at peak including the observer, with at most two active queries sampled. No sampled lock waits or connection-pool waiters. |
 | Memurai | Approximately 18 MiB peak sampled working set. |
 
-The coarse samples do not establish sustained pressure at 548 MiB. The fast sampler retained only the minimum, so its duration is unknown. These memory figures are sampled peaks. No positive evidence of a memory leak was found. The measurements do not rule one out because the runs did not retain a continuous Node heap or RSS time series.
+The coarse samples do not establish sustained pressure at 548 MiB. The fast sampler retained only the minimum, so its duration is unknown. These memory figures are sampled peaks. No positive evidence of a memory leak was found in that earlier run. The measurements do not rule one out because the runs did not retain a continuous Node heap or RSS time series. These resource observations are not measurements from the four progressive stages above.
 
-### Post-test resource investigation
+### Earlier post-test resource investigation (historical)
 
-The host had 7.84 GiB of OS-visible physical RAM. Six post-test samples showed 1,118–1,174 MiB of available RAM, and committed memory was approximately 63% of the commit limit. VS Code and Chrome materially contributed to memory usage in the post-test snapshot. The audit found no Windows Resource Exhaustion Detector events during the Stage 1 window. Post-test paging was intermittent and did not establish sustained page-file thrashing. Paging counters were not retained during the load run. No additional load run was authorized after this investigation.
+The host had 7.84 GiB of OS-visible physical RAM. Six post-test samples showed 1,118–1,174 MiB of available RAM, and committed memory was approximately 63% of the commit limit. VS Code and Chrome materially contributed to memory usage in the post-test snapshot. The audit found no Windows Resource Exhaustion Detector events during the earlier Stage 1 window. Post-test paging was intermittent and did not establish sustained page-file thrashing. Paging counters were not retained during that load run. These observations are historical and do not describe the four progressive stages above.
 
-### Checkout integrity
+### Earlier Stage 1 checkout integrity (historical)
 
 Stage 1 added five orders, five paid `ONLINE_MOCK` payments, five order items, five booking blocks, ten delivery tasks, five initial `PENDING` order history records, and five idempotency records. Each replay returned the original order ID. The persisted records matched the five successful checkouts, and no overlapping bookings, duplicate writes, or partial checkout records were detected. The original smoke-test order remained in the baseline totals.
 
 ### Scope and limitations
 
-Stage 1 was a controlled five-user load test. No synchronized same-unit booking race or 10-, 25-, or 50-VU stage was run. The results characterize the tested workload. Local testing stopped after Stage 1 to avoid unnecessary memory pressure on the laptop. Higher-load testing should use a separate, adequately provisioned environment. [Performance evidence](performance-optimization.md)
+The earlier Stage 1 was a controlled five-user mutating test and did not include a synchronized same-unit booking race. The newer 5-, 10-, 25-, and 50-VU results above cover a separate read-focused scenario, not Checkout or other business mutations. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance evidence](performance-optimization.md)
 
 ## Coverage gaps
 
-Add database-backed HTTP coverage for duplicate reviews and notification reads across persisted accounts. Extend HTTP coverage for statistics and activity logs. The new ownership spec isolates repository behavior, so it leaves actual notification persistence to separate integration coverage. Browser flows, live vendor delivery, higher-load testing, and a production-like deployment smoke test remain open. [Performance results](performance-optimization.md) · [CI/CD](ci-cd.md)
+Add database-backed HTTP coverage for duplicate reviews and notification reads across persisted accounts. Extend HTTP coverage for statistics and activity logs. The new ownership spec isolates repository behavior, so it leaves actual notification persistence to separate integration coverage. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance results](performance-optimization.md) · [CI/CD](ci-cd.md)

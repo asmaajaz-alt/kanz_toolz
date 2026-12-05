@@ -1,10 +1,15 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
-import { DataSource, EntityManager } from 'typeorm';
-import { Logger, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { OutboxEventEntity } from '../../../database/entities/outbox-event.entity';
-import { UserEntity } from '../../users/entities/users.entities';
-import { OtpPurpose, WhatsAppOtpSender } from './whatsapp-otp.sender';
+import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { DataSource, EntityManager } from "typeorm";
+import {
+  Logger,
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { OutboxEventEntity } from "../../../database/entities/outbox-event.entity";
+import { UserEntity } from "../../users/entities/users.entities";
+import { OtpPurpose, WhatsAppOtpSender } from "./whatsapp-otp.sender";
 
 interface EncryptedOtp {
   iv: string;
@@ -27,13 +32,21 @@ export class OtpOutboxService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     this.timer = setInterval(() => {
-      void this.processDueEvents().catch(() => {
-        this.logger.error('OTP outbox polling failed');
+      void this.processDueEvents().catch((error: unknown) => {
+        this.logger.error(
+          "OTP outbox polling failed",
+          error instanceof Error ? error.stack : String(error),
+        );
       });
     }, 1000);
+
     this.timer.unref();
-    void this.processDueEvents().catch(() => {
-      this.logger.error('OTP outbox polling failed');
+
+    void this.processDueEvents().catch((error: unknown) => {
+      this.logger.error(
+        "OTP outbox polling failed",
+        error instanceof Error ? error.stack : String(error),
+      );
     });
   }
 
@@ -50,9 +63,9 @@ export class OtpOutboxService implements OnModuleInit, OnModuleDestroy {
     const encrypted = this.encrypt(otp, purpose);
     await manager.getRepository(OutboxEventEntity).save(
       manager.getRepository(OutboxEventEntity).create({
-        aggregateType: 'USER',
+        aggregateType: "USER",
         aggregateId: userId,
-        eventType: 'OTP_WHATSAPP_SEND_REQUESTED',
+        eventType: "OTP_WHATSAPP_SEND_REQUESTED",
         payload: {
           iv: encrypted.iv,
           tag: encrypted.tag,
@@ -76,19 +89,24 @@ export class OtpOutboxService implements OnModuleInit, OnModuleDestroy {
       const runner = this.dataSource.createQueryRunner();
       await runner.connect();
       await runner.startTransaction();
-      let events: Array<{ id: string; aggregate_id: string; payload: EncryptedOtp; attempts: number }>;
+      let events: Array<{
+        id: string;
+        aggregate_id: string;
+        payload: EncryptedOtp;
+        attempts: number;
+      }>;
       try {
         events = await runner.query(
           `SELECT id, aggregate_id, payload, attempts
-           FROM outbox_events
-           WHERE event_type = 'OTP_WHATSAPP_SEND_REQUESTED'
-             AND published_at IS NULL
-             AND failed_at IS NULL
-             AND next_attempt_at <= now()
-             AND (locked_until IS NULL OR locked_until < now())
-           ORDER BY created_at, id
-           FOR UPDATE SKIP LOCKED
-           LIMIT 10`,
+          FROM outbox_events
+          WHERE event_type = 'OTP_WHATSAPP_SEND_REQUESTED'
+            AND published_at IS NULL
+            AND failed_at IS NULL
+            AND next_attempt_at <= now()
+            AND (locked_until IS NULL OR locked_until < now())
+          ORDER BY created_at, id
+          LIMIT 10
+          FOR UPDATE SKIP LOCKED`,
         );
         if (events.length) {
           await runner.query(
@@ -156,39 +174,44 @@ export class OtpOutboxService implements OnModuleInit, OnModuleDestroy {
          WHERE id = $1 AND published_at IS NULL`,
         [event.id, attempts, delaySeconds, terminal],
       );
-      this.logger.warn(`OTP delivery attempt failed for outbox event ${event.id}`);
+      this.logger.warn(
+        `OTP delivery attempt failed for outbox event ${event.id}`,
+      );
     }
   }
 
   private encrypt(otp: string, purpose: OtpPurpose): EncryptedOtp {
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.encryptionKey(), iv);
-    const ciphertext = Buffer.concat([cipher.update(otp, 'utf8'), cipher.final()]);
+    const cipher = createCipheriv("aes-256-gcm", this.encryptionKey(), iv);
+    const ciphertext = Buffer.concat([
+      cipher.update(otp, "utf8"),
+      cipher.final(),
+    ]);
     return {
-      iv: iv.toString('hex'),
-      tag: cipher.getAuthTag().toString('hex'),
-      ciphertext: ciphertext.toString('hex'),
+      iv: iv.toString("hex"),
+      tag: cipher.getAuthTag().toString("hex"),
+      ciphertext: ciphertext.toString("hex"),
       purpose,
     };
   }
 
   private decrypt(payload: EncryptedOtp): string {
     const decipher = createDecipheriv(
-      'aes-256-gcm',
+      "aes-256-gcm",
       this.encryptionKey(),
-      Buffer.from(payload.iv, 'hex'),
+      Buffer.from(payload.iv, "hex"),
     );
-    decipher.setAuthTag(Buffer.from(payload.tag, 'hex'));
+    decipher.setAuthTag(Buffer.from(payload.tag, "hex"));
     return Buffer.concat([
-      decipher.update(Buffer.from(payload.ciphertext, 'hex')),
+      decipher.update(Buffer.from(payload.ciphertext, "hex")),
       decipher.final(),
-    ]).toString('utf8');
+    ]).toString("utf8");
   }
 
   private encryptionKey(): Buffer {
     return Buffer.from(
-      this.config.getOrThrow<string>('OTP_OUTBOX_ENCRYPTION_KEY'),
-      'hex',
+      this.config.getOrThrow<string>("OTP_OUTBOX_ENCRYPTION_KEY"),
+      "hex",
     );
   }
 }
