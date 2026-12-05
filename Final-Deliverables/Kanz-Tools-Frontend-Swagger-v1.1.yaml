@@ -3011,11 +3011,134 @@ paths:
               - CANCELLED
       responses:
         "200":
-          description: Employee task page including payment, order and unit information
+          description: ""
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EmployeeDeliveryTaskListEnvelope"
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - id
+                            - orderId
+                            - orderItemId
+                            - unitId
+                            - taskType
+                            - status
+                            - assignedEmployeeId
+                            - assignedBy
+                            - assignedAt
+                            - scheduledAt
+                            - startedAt
+                            - completedAt
+                            - createdAt
+                            - amountDue
+                            - paymentMethod
+                            - paymentStatus
+                            - orderNumber
+                            - unitTitle
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            orderId:
+                              type: string
+                              format: uuid
+                            orderItemId:
+                              type: string
+                              format: uuid
+                            unitId:
+                              type: string
+                              format: uuid
+                            taskType:
+                              type: string
+                              enum:
+                                - DELIVERY_TO_CLIENT
+                                - RETURN_PICKUP
+                            status:
+                              type: string
+                              enum:
+                                - PENDING
+                                - ASSIGNED
+                                - IN_PROGRESS
+                                - COMPLETED
+                                - CANCELLED
+                            assignedEmployeeId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            assignedBy:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            assignedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            scheduledAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            startedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            completedAt:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            createdAt:
+                              type: string
+                              format: date-time
+                            amountDue:
+                              type:
+                                - string
+                                - "null"
+                              description: Remaining SYP amount to collect; 0 when payment is paid
+                            paymentMethod:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - CASH
+                                - ONLINE_MOCK
+                                - null
+                            paymentStatus:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - PENDING
+                                - PAID
+                                - FAILED
+                                - null
+                            orderNumber:
+                              type: string
+                            unitTitle:
+                              type:
+                                - string
+                                - "null"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
       security:
         - bearer: []
       summary: List tasks assigned to the active employee
@@ -3036,7 +3159,124 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EmployeeDeliveryTaskDetailEnvelope"
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - id
+                      - orderId
+                      - orderItemId
+                      - unitId
+                      - taskType
+                      - status
+                      - assignedEmployeeId
+                      - assignedBy
+                      - assignedAt
+                      - scheduledAt
+                      - startedAt
+                      - completedAt
+                      - createdAt
+                      - amountDue
+                      - paymentMethod
+                      - paymentStatus
+                      - orderNumber
+                      - unitTitle
+                      - deliveryAddressSnapshot
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      orderId:
+                        type: string
+                        format: uuid
+                      orderItemId:
+                        type: string
+                        format: uuid
+                      unitId:
+                        type: string
+                        format: uuid
+                      taskType:
+                        type: string
+                        enum:
+                          - DELIVERY_TO_CLIENT
+                          - RETURN_PICKUP
+                      status:
+                        type: string
+                        enum:
+                          - PENDING
+                          - ASSIGNED
+                          - IN_PROGRESS
+                          - COMPLETED
+                          - CANCELLED
+                      assignedEmployeeId:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      assignedBy:
+                        type:
+                          - string
+                          - "null"
+                        format: uuid
+                      assignedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      scheduledAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      startedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      completedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      createdAt:
+                        type: string
+                        format: date-time
+                      amountDue:
+                        type:
+                          - string
+                          - "null"
+                        description: Remaining SYP amount to collect; 0 when payment is paid
+                      paymentMethod:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - CASH
+                          - ONLINE_MOCK
+                          - null
+                      paymentStatus:
+                        type:
+                          - string
+                          - "null"
+                        enum:
+                          - PENDING
+                          - PAID
+                          - FAILED
+                          - null
+                      orderNumber:
+                        type: string
+                      unitTitle:
+                        type:
+                          - string
+                          - "null"
+                      deliveryAddressSnapshot:
+                        type:
+                          - object
+                          - "null"
+                        additionalProperties: true
       security:
         - bearer: []
       summary: Read one task assigned to the active employee
@@ -7477,136 +7717,6 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
-    EmployeeDeliveryTask:
-      type: object
-      required:
-        - id
-        - orderId
-        - orderItemId
-        - unitId
-        - taskType
-        - status
-        - assignedEmployeeId
-        - assignedBy
-        - assignedAt
-        - scheduledAt
-        - startedAt
-        - completedAt
-        - createdAt
-        - amountDue
-        - paymentMethod
-        - paymentStatus
-        - orderNumber
-        - unitTitle
-      properties:
-        id:
-          type: string
-          format: uuid
-        orderId:
-          type: string
-          format: uuid
-        orderItemId:
-          type: string
-          format: uuid
-        unitId:
-          type: string
-          format: uuid
-        taskType:
-          type: string
-          enum:
-            - DELIVERY_TO_CLIENT
-            - RETURN_PICKUP
-        status:
-          type: string
-          enum:
-            - PENDING
-            - ASSIGNED
-            - IN_PROGRESS
-            - COMPLETED
-            - CANCELLED
-        assignedEmployeeId:
-          type: string
-          format: uuid
-          nullable: true
-        assignedBy:
-          type: string
-          format: uuid
-          nullable: true
-        assignedAt:
-          type: string
-          format: date-time
-          nullable: true
-        scheduledAt:
-          type: string
-          format: date-time
-          nullable: true
-        startedAt:
-          type: string
-          format: date-time
-          nullable: true
-        completedAt:
-          type: string
-          format: date-time
-          nullable: true
-        createdAt:
-          type: string
-          format: date-time
-        amountDue:
-          type: string
-          description: Remaining SYP amount to collect; zero when payment is paid
-          nullable: true
-        paymentMethod:
-          type: string
-          enum:
-            - CASH
-            - ONLINE_MOCK
-          nullable: true
-        paymentStatus:
-          type: string
-          enum:
-            - PENDING
-            - PAID
-            - FAILED
-          nullable: true
-        orderNumber:
-          type: string
-        unitTitle:
-          type: string
-          nullable: true
-    EmployeeDeliveryTaskListEnvelope:
-      type: object
-      required:
-        - data
-      properties:
-        data:
-          type: object
-          required:
-            - items
-            - nextCursor
-          properties:
-            items:
-              type: array
-              items:
-                $ref: "#/components/schemas/EmployeeDeliveryTask"
-            nextCursor:
-              type: string
-              nullable: true
-    EmployeeDeliveryTaskDetailEnvelope:
-      type: object
-      required:
-        - data
-      properties:
-        data:
-          allOf:
-            - $ref: "#/components/schemas/EmployeeDeliveryTask"
-            - type: object
-              required:
-                - deliveryAddressSnapshot
-              properties:
-                deliveryAddressSnapshot:
-                  type: object
-                  nullable: true
-                  additionalProperties: true
     RegisterRequest:
       type: object
       properties: {}
