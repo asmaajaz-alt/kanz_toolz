@@ -31,7 +31,7 @@ The database roles are `CLIENT`, `EMPLOYEE`, `ADMIN`, and `SUPER_ADMIN`. There i
 
 ## 4. Architecture
 
-The application is a modular monolith. `src/app.module.ts` registers modules for authentication, users, categories, products, units, media, packages, cart, availability, orders, payments, insurance, delivery, condition reports, technicians, reviews, notifications, activity logs, statistics, employees, finance, and administration.
+The application is a modular monolith. `project/src/app.module.ts` registers modules for authentication, users, categories, products, units, media, packages, cart, availability, orders, payments, insurance, delivery, condition reports, technicians, reviews, notifications, activity logs, statistics, employees, finance, and administration.
 
 HTTP flow:
 
@@ -47,7 +47,7 @@ The API uses the global `/api` prefix and URI API version `1`; implemented route
 
 ## 5. Database architecture
 
-PostgreSQL is the system of record. `synchronize` is false and `migrationsRun` is false; migration execution is explicit. The migration chain is registered in `src/database/database.module.ts`.
+PostgreSQL is the system of record. `synchronize` is false and `migrationsRun` is false; migration execution is explicit. The migration chain is registered in `project/src/database/database.module.ts`.
 
 Important database areas:
 

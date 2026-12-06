@@ -8,7 +8,7 @@ Media files are processed and optimized during upload, then stored on the API fi
 
 These components work together to support efficient data access, resource management, and request processing.
 
-[System architecture diagram](diagrams/system-architecture.png)
+[System architecture diagram](Final-Deliverables/diagrams/system-architecture.png)
 
 ## 2. Implemented Performance Optimizations
 
@@ -83,19 +83,19 @@ The authenticated `POST /api/v1/availability/check` endpoint now fetches eligibi
 | 50 physical units | 176.3 ms | 12.5 ms |
 | Mixed workload | 156.3 ms | 11.1 ms |
 
-The benchmark measured an approximately 92.9% reduction in p95 latency in both scenarios. Cart evaluation and Checkout's transactional availability recheck still use the separate `evaluate` path. [Availability service](../src/modules/availability/services/availability.service.ts) · [Availability spec](../src/modules/availability/availability.service.spec.ts)
+The benchmark measured an approximately 92.9% reduction in p95 latency in both scenarios. Cart evaluation and Checkout's transactional availability recheck still use the separate `evaluate` path. [Availability service](project/src/modules/availability/services/availability.service.ts) · [Availability spec](project/src/modules/availability/availability.service.spec.ts)
 
 ### 2.8 Statistics Query Reduction
 
-The statistics summary previously ran eight SQL statements. It now runs seven by deriving `totalOrders` from the grouped order counts and eliminating the separate total-orders query. The verification run passed four focused tests, along with build, lint, TypeScript, and diff checks. No latency benchmark was recorded for this change. [Statistics service](../src/modules/statistics/services/statistics.service.ts) · [Statistics spec](../src/modules/statistics/statistics.service.spec.ts)
+The statistics summary previously ran eight SQL statements. It now runs seven by deriving `totalOrders` from the grouped order counts and eliminating the separate total-orders query. The verification run passed four focused tests, along with build, lint, TypeScript, and diff checks. No latency benchmark was recorded for this change. [Statistics service](project/src/modules/statistics/services/statistics.service.ts) · [Statistics spec](project/src/modules/statistics/statistics.service.spec.ts)
 
 ### 2.9 Password Reset and Session Integrity
 
-Password reset changes the password and increments `authVersion` in the same transaction, invalidating previously issued access and refresh tokens. Database-backed tests verified that old access and refresh tokens returned HTTP 401, the old password was rejected, and the new password worked. The tests also exercised concurrent refresh and reset and verified rollback when the refresh write failed. This work improves authentication security and session integrity. Throughput was not measured for this path. [Auth service](../src/modules/auth/services/auth.service.ts) · [Database-backed auth spec](../src/modules/auth/auth.database.e2e.spec.ts)
+Password reset changes the password and increments `authVersion` in the same transaction, invalidating previously issued access and refresh tokens. Database-backed tests verified that old access and refresh tokens returned HTTP 401, the old password was rejected, and the new password worked. The tests also exercised concurrent refresh and reset and verified rollback when the refresh write failed. This work improves authentication security and session integrity. Throughput was not measured for this path. [Auth service](project/src/modules/auth/services/auth.service.ts) · [Database-backed auth spec](project/src/modules/auth/auth.database.e2e.spec.ts)
 
 ### 2.10 Firebase Request Deadlines
 
-Both Firebase OAuth and FCM requests have configurable deadlines that default to five seconds per request. Values from one to thirty seconds are supported. The actual environment validation accepts integer millisecond settings from 1 to 30,000, so it also permits subsecond deadlines. Automated tests cover provider timeout behavior. Checkout saves internal notifications within its transaction and attempts push delivery after commit where applicable. The load tests mocked provider calls, so Stage 1 provides no external provider latency measurements. [FCM sender](../src/modules/notifications/services/fcm-push.sender.ts) · [Environment validation](../src/config/env.validation.ts) · [Notifications spec](../src/modules/notifications/notifications.service.spec.ts) · [Checkout service](../src/modules/orders/checkout/services/checkout.service.ts)
+Both Firebase OAuth and FCM requests have configurable deadlines that default to five seconds per request. Values from one to thirty seconds are supported. The actual environment validation accepts integer millisecond settings from 1 to 30,000, so it also permits subsecond deadlines. Automated tests cover provider timeout behavior. Checkout saves internal notifications within its transaction and attempts push delivery after commit where applicable. The load tests mocked provider calls, so Stage 1 provides no external provider latency measurements. [FCM sender](project/src/modules/notifications/services/fcm-push.sender.ts) · [Environment validation](project/src/config/env.validation.ts) · [Notifications spec](project/src/modules/notifications/notifications.service.spec.ts) · [Checkout service](project/src/modules/orders/checkout/services/checkout.service.ts)
 
 ## 3. Implementation Evidence and Code References
 
@@ -103,18 +103,18 @@ The following references identify implementation code and the automated tests th
 
 | Optimization Area | Implementation Reference |
 | --- | --- |
-| Cursor-based pagination | [Pagination helper](../src/common/pagination/cursor-pagination.ts), [Order list query](../src/modules/orders/customer-orders/dto/order-list-query.ts), [Notifications service](../src/modules/notifications/services/notifications.service.ts) |
-| Account lookup and permissions | [JWT strategy](../src/modules/auth/auth.strategy.ts) |
-| Redis authentication throttling | [Redis rate limiting](../src/modules/auth/auth-rate-limit.ts) |
-| Image processing and validation | [Image processing](../src/modules/media/image-processing.ts) |
-| Media streaming and storage | [Media controller](../src/modules/media/controllers/media.controller.ts), [Media service](../src/modules/media/services/media.service.ts) |
-| PostgreSQL indexes | [OTP and token indexes](../src/database/migrations/1790000000000-phase2-auth-integrity.ts), [Publication requests](../src/database/migrations/1820000000000-publication-requests.ts), [Activity logs and device tokens](../src/database/migrations/1950000000000-activity-logs-and-device-tokens.ts) |
-| Reservation and transaction integrity | [Initial schema](../src/database/migrations/initial-schema.sql.ts), [Checkout service](../src/modules/orders/checkout/services/checkout.service.ts) |
-| Batched availability queries | [Batch endpoint service](../src/modules/availability/services/availability.service.ts#L22), [batch SQL and result assertions](../src/modules/availability/availability.service.spec.ts#L162), [transactional Checkout recheck](../src/modules/orders/checkout/services/checkout.service.ts#L81) |
-| Statistics query reduction | [Summary queries](../src/modules/statistics/services/statistics.service.ts#L15), [grouped order total](../src/modules/statistics/services/statistics.service.ts#L60), [query-count assertions](../src/modules/statistics/statistics.service.spec.ts#L22) |
-| Password-reset session invalidation | [Transactional password reset](../src/modules/auth/services/auth.service.ts#L176), [JWT version lookup](../src/modules/auth/auth.strategy.ts#L57), [reset and session invalidation](../src/modules/auth/auth.database.e2e.spec.ts#L342), [concurrent refresh](../src/modules/auth/auth.database.e2e.spec.ts#L376), [rollback](../src/modules/auth/auth.database.e2e.spec.ts#L400) |
-| OTP outbox processing | [OTP outbox service](../src/modules/auth/services/otp-outbox.service.ts), [Auth E2E test for encrypted event storage, publication, and one delivery to the mocked sender](../src/modules/auth/auth.database.e2e.spec.ts#L228) |
-| Firebase OAuth cache and OAuth/FCM deadlines | [FCM sender](../src/modules/notifications/services/fcm-push.sender.ts), [request deadline](../src/modules/notifications/services/fcm-push.sender.ts#L112), [timeout configuration](../src/config/env.validation.ts#L187), [stalled-request tests](../src/modules/notifications/notifications.service.spec.ts#L136), [post-commit delivery](../src/modules/orders/checkout/services/checkout.service.ts#L160) |
+| Cursor-based pagination | [Pagination helper](project/src/common/pagination/cursor-pagination.ts), [Order list query](project/src/modules/orders/customer-orders/dto/order-list-query.ts), [Notifications service](project/src/modules/notifications/services/notifications.service.ts) |
+| Account lookup and permissions | [JWT strategy](project/src/modules/auth/auth.strategy.ts) |
+| Redis authentication throttling | [Redis rate limiting](project/src/modules/auth/auth-rate-limit.ts) |
+| Image processing and validation | [Image processing](project/src/modules/media/image-processing.ts) |
+| Media streaming and storage | [Media controller](project/src/modules/media/controllers/media.controller.ts), [Media service](project/src/modules/media/services/media.service.ts) |
+| PostgreSQL indexes | [OTP and token indexes](project/src/database/migrations/1790000000000-phase2-auth-integrity.ts), [Publication requests](project/src/database/migrations/1820000000000-publication-requests.ts), [Activity logs and device tokens](project/src/database/migrations/1950000000000-activity-logs-and-device-tokens.ts) |
+| Reservation and transaction integrity | [Initial schema](project/src/database/migrations/initial-schema.sql.ts), [Checkout service](project/src/modules/orders/checkout/services/checkout.service.ts) |
+| Batched availability queries | [Batch endpoint service](project/src/modules/availability/services/availability.service.ts#L22), [batch SQL and result assertions](project/src/modules/availability/availability.service.spec.ts#L162), [transactional Checkout recheck](project/src/modules/orders/checkout/services/checkout.service.ts#L81) |
+| Statistics query reduction | [Summary queries](project/src/modules/statistics/services/statistics.service.ts#L15), [grouped order total](project/src/modules/statistics/services/statistics.service.ts#L60), [query-count assertions](project/src/modules/statistics/statistics.service.spec.ts#L22) |
+| Password-reset session invalidation | [Transactional password reset](project/src/modules/auth/services/auth.service.ts#L176), [JWT version lookup](project/src/modules/auth/auth.strategy.ts#L57), [reset and session invalidation](project/src/modules/auth/auth.database.e2e.spec.ts#L342), [concurrent refresh](project/src/modules/auth/auth.database.e2e.spec.ts#L376), [rollback](project/src/modules/auth/auth.database.e2e.spec.ts#L400) |
+| OTP outbox processing | [OTP outbox service](project/src/modules/auth/services/otp-outbox.service.ts), [Auth E2E test for encrypted event storage, publication, and one delivery to the mocked sender](project/src/modules/auth/auth.database.e2e.spec.ts#L228) |
+| Firebase OAuth cache and OAuth/FCM deadlines | [FCM sender](project/src/modules/notifications/services/fcm-push.sender.ts), [request deadline](project/src/modules/notifications/services/fcm-push.sender.ts#L112), [timeout configuration](project/src/config/env.validation.ts#L187), [stalled-request tests](project/src/modules/notifications/notifications.service.spec.ts#L136), [post-commit delivery](project/src/modules/orders/checkout/services/checkout.service.ts#L160) |
 
 ## 4. Summary
 
@@ -126,7 +126,7 @@ Password reset increments `authVersion` transactionally to invalidate existing s
 
 ## 5. Checkout Regression and Load-Test Evidence
 
-PostgreSQL-backed Checkout regression tests verified that two clients competing for the same unit and rental interval produced one successful booking and one conflict. Replaying a checkout with the same idempotency key returned the original result. Reusing the key with a different payment method was rejected. An injected write failure exercised transaction rollback and verified that failed checkout attempts left no partial records. This correctness evidence came from database-backed regression tests. [Same-unit race and replay assertions](../src/modules/auth/auth.database.e2e.spec.ts#L891) · [Injected payment failure and rollback assertions](../src/modules/auth/auth.database.e2e.spec.ts#L1182)
+PostgreSQL-backed Checkout regression tests verified that two clients competing for the same unit and rental interval produced one successful booking and one conflict. Replaying a checkout with the same idempotency key returned the original result. Reusing the key with a different payment method was rejected. An injected write failure exercised transaction rollback and verified that failed checkout attempts left no partial records. This correctness evidence came from database-backed regression tests. [Same-unit race and replay assertions](project/src/modules/auth/auth.database.e2e.spec.ts#L891) · [Injected payment failure and rollback assertions](project/src/modules/auth/auth.database.e2e.spec.ts#L1182)
 
 ### Verified read-focused load stages
 
@@ -137,9 +137,9 @@ PostgreSQL-backed Checkout regression tests verified that two clients competing 
 | 25 | 14,545 | 0% | 100% | 8.62 ms | 19.49 ms | 26.48 ms | 80.15 req/s |
 | 50 | 29,057 | 0% | 100% | 8.76 ms | 20.48 ms | 29.43 ms | 159.69 req/s |
 
-The scenario covered the health endpoint, login/session setup, `GET /api/v1/products`, `GET /api/v1/units`, `GET /api/v1/account/me`, and `POST /api/v1/availability/check`. It was primarily read-only after authentication. From 25 to 50 VUs, throughput nearly doubled (80.15 to 159.69 req/s, approximately 99.2%). Average latency rose by 0.14 ms, p95 by 0.99 ms, and p99 by 2.95 ms; both stages reported zero HTTP failures. These measurements apply only to the tested read-focused scenario and do not establish maximum capacity or production readiness. Four seeded CLIENT accounts supplied JWT sessions shared across VUs, so 50 VUs did not represent 50 independent accounts. Checkout, payment, financial operations, and complete business workflows were not load-tested. No CPU or RAM measurements are reported for these runs. See the [full metrics and scope](testing.md#verified-progressive-stage-measurements).
+The scenario covered the health endpoint, login/session setup, `GET /api/v1/products`, `GET /api/v1/units`, `GET /api/v1/account/me`, and `POST /api/v1/availability/check`. It was primarily read-only after authentication. From 25 to 50 VUs, throughput nearly doubled (80.15 to 159.69 req/s, approximately 99.2%). Average latency rose by 0.14 ms, p95 by 0.99 ms, and p99 by 2.95 ms; both stages reported zero HTTP failures. These measurements apply only to the tested read-focused scenario and do not establish maximum capacity or production readiness. Four seeded CLIENT accounts supplied JWT sessions shared across VUs, so 50 VUs did not represent 50 independent accounts. Checkout, payment, financial operations, and complete business workflows were not load-tested. No CPU or RAM measurements are reported for these runs. See the [full metrics and scope](test/testing.md#verified-progressive-stage-measurements).
 
-The historical isolated smoke test ran at one virtual user and served 68 requests with zero failures. Historical Stage 1 ran five virtual users for three minutes and served 842 requests at 4.64 requests/s, with an aggregate p95 of 22.17 ms. Five checkouts and five idempotent replays succeeded with no unexpected errors or integrity failures. Stage 1 used non-overlapping booking intervals. These measurements describe the earlier mutating workload, not the read-focused stages above. [Historical load-test results and resource observations](testing.md#local-load-testing)
+The historical isolated smoke test ran at one virtual user and served 68 requests with zero failures. Historical Stage 1 ran five virtual users for three minutes and served 842 requests at 4.64 requests/s, with an aggregate p95 of 22.17 ms. Five checkouts and five idempotent replays succeeded with no unexpected errors or integrity failures. Stage 1 used non-overlapping booking intervals. These measurements describe the earlier mutating workload, not the read-focused stages above. [Historical load-test results and resource observations](test/testing.md#local-load-testing)
 
 ## 6. Evidence by Optimization
 

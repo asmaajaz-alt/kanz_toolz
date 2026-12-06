@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" role="img" aria-labelledby="title description">
+  <title id="title">Kanz-Tools roles and permissions</title>
+  <desc id="description">JWT authentication, role and permission checks, and resource boundaries enforce access.</desc>
+  <style>text{font-family:system-ui,sans-serif;font-size:13px;fill:#253b50}.label{font-weight:700;font-size:16px}.heading{font-weight:700;font-size:25px}path.flow{fill:none;stroke:#486781;stroke-width:2;marker-end:url(#arrow)}</style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#486781"/></marker></defs>
+  <rect width="1000" height="510" rx="14" fill="#eff5fa"/>
+  <text x="26" y="36" class="heading">Kanz-Tools roles and permissions</text>
+  <text x="26" y="60">JWT authentication, role and permission checks, and resource boundaries enforce access.</text>
+  <path class="flow" d="M640 137H700"/>
+  <path class="flow" d="M160 325V370"/>
+  <path class="flow" d="M500 325V370"/>
+  <path class="flow" d="M840 325V370"/>
+  <g transform="translate(20 90)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Guest</text>
+    <text x="14" y="48">Public routes marked with @Public</text>
+    <text x="14" y="65">Browse catalog and public reviews</text>
+  </g>
+  <g transform="translate(360 90)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Client</text>
+    <text x="14" y="48">Rent tools and manage own records</text>
+    <text x="14" y="65">Submit publication requests</text>
+  </g>
+  <g transform="translate(700 90)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Provider capability</text>
+    <text x="14" y="48">Available on eligible client accounts</text>
+    <text x="14" y="65">Owner-scoped units and earnings</text>
+    <text x="14" y="82">Uses the same client login</text>
+  </g>
+  <g transform="translate(20 230)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Employee</text>
+    <text x="14" y="48">Assigned delivery and return tasks</text>
+    <text x="14" y="65">Task assignment and ownership checks</text>
+  </g>
+  <g transform="translate(360 230)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Admin</text>
+    <text x="14" y="48">Catalog moderation and operations</text>
+    <text x="14" y="65">Delivery and technician assignment</text>
+    <text x="14" y="82">Payout and inventory operations</text>
+  </g>
+  <g transform="translate(700 230)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Super Admin</text>
+    <text x="14" y="48">Manage admin accounts</text>
+    <text x="14" y="65">Requires admin.accounts.manage</text>
+  </g>
+  <g transform="translate(20 370)">
+    <rect width="280" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Technician capability</text>
+    <text x="14" y="48">Employee linked to technician profile</text>
+    <text x="14" y="65">Work on assigned technician visits</text>
+  </g>
+  <g transform="translate(360 370)">
+    <rect width="620" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Protected route enforcement</text>
+    <text x="14" y="48">JwtAuthGuard → RolesGuard → PermissionsGuard</text>
+    <text x="14" y="65">Ownership and assignment checks apply where required</text>
+    <text x="14" y="82">Role and permission decorators define route access</text>
+  </g>
+</svg>

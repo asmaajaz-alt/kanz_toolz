@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" role="img" aria-labelledby="title description">
+  <title id="title">Kanz-Tools system architecture</title>
+  <desc id="description">The frontend calls a versioned REST API served by a single NestJS application.</desc>
+  <style>text{font-family:system-ui,sans-serif;font-size:13px;fill:#253b50}.label{font-weight:700;font-size:16px}.heading{font-weight:700;font-size:25px}path.flow{fill:none;stroke:#486781;stroke-width:2;marker-end:url(#arrow)}</style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#486781"/></marker></defs>
+  <rect width="1000" height="510" rx="14" fill="#eff5fa"/>
+  <text x="26" y="36" class="heading">Kanz-Tools system architecture</text>
+  <text x="26" y="60">The frontend calls a versioned REST API served by a single NestJS application.</text>
+  <path class="flow" d="M500 175V205"/>
+  <path class="flow" d="M500 300V340H108V380"/>
+  <path class="flow" d="M500 300V340H292V380"/>
+  <path class="flow" d="M500 300V340H485V380"/>
+  <path class="flow" d="M500 300V340H688V380"/>
+  <path class="flow" d="M500 300V340H887V380"/>
+  <g transform="translate(350 80)">
+    <rect width="300" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">React frontend</text>
+    <text x="14" y="48">HTTPS requests to /api/v1</text>
+    <text x="14" y="65">JWT bearer token for protected routes</text>
+  </g>
+  <g transform="translate(240 205)">
+    <rect width="520" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">NestJS modular monolith</text>
+    <text x="14" y="48">Guards → DTO validation → controllers → domain services</text>
+    <text x="14" y="65">Identity, catalog, availability, checkout, fulfillment and finance</text>
+    <text x="14" y="82">Response interceptor and exception filter shape API output</text>
+  </g>
+  <g transform="translate(20 380)">
+    <rect width="176" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">PostgreSQL</text>
+    <text x="14" y="48">TypeORM transactions</text>
+    <text x="14" y="65">Orders, users, inventory</text>
+    <text x="14" y="82">Migrations and constraints</text>
+  </g>
+  <g transform="translate(214 380)">
+    <rect width="155" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Redis</text>
+    <text x="14" y="48">Authentication throttling</text>
+    <text x="14" y="65">Health checks</text>
+  </g>
+  <g transform="translate(387 380)">
+    <rect width="196" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Local media storage</text>
+    <text x="14" y="48">Sharp validates and</text>
+    <text x="14" y="65">converts uploaded images</text>
+  </g>
+  <g transform="translate(601 380)">
+    <rect width="175" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">GREEN-API</text>
+    <text x="14" y="48">WhatsApp OTP delivery</text>
+    <text x="14" y="65">Encrypted OTP outbox</text>
+  </g>
+  <g transform="translate(794 380)">
+    <rect width="186" height="95" rx="8" fill="#fff" stroke="#90a5bb"/>
+    <text x="14" y="25" class="label">Firebase Cloud Messaging</text>
+    <text x="14" y="48">Optional browser push</text>
+    <text x="14" y="65">In-app notifications persist</text>
+  </g>
+</svg>

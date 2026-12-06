@@ -1,8 +1,8 @@
 # CI/CD
 
-This directory is an index to the existing CI/CD materials; the workflow and its documentation remain in their original locations.
+The evaluation guide describes the automated checks, service containers, and manual deployment steps.
 
-- [CI/CD documentation](../Final-Deliverables/ci-cd.md)
+- [CI/CD documentation](ci-cd.md)
 - [GitHub Actions workflow](../.github/workflows/ci.yml)
 - [Package scripts](../package.json)
 - [Docker Compose configuration](../docker-compose.yml)

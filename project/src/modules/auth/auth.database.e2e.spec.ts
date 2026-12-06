@@ -1762,6 +1762,7 @@ describe('Database-backed authentication (e2e)', () => {
     const served = await api().get('/docs-json').expect(200);
     await api().get('/docs-yaml').expect(200);
     await api().get('/docs').expect(200);
+    expect(JSON.parse(readFileSync('swagger.json', 'utf8'))).toEqual(staticDoc);
     expect(served.body).toEqual(staticDoc);
     expect(JSON.parse(JSON.stringify(runtime))).toEqual(staticDoc);
     const adapter = app.getHttpAdapter().getInstance() as { router: { stack: {

@@ -2,7 +2,7 @@
 
 Use one dedicated database: `kanz_load_test_test`. The scripts refuse every other database name, non-loopback database host, and non-loopback API base URL. The default API URL is `http://127.0.0.1:3001`.
 
-The workload is based only on verified application routes and existing development fixtures. It uses all four `CLIENT` accounts declared by `developmentAccounts` and `businessDevelopmentAccounts` in `src/database/seeds/development-accounts.ts`:
+The workload is based only on verified application routes and existing development fixtures. It uses all four `CLIENT` accounts declared by `developmentAccounts` and `businessDevelopmentAccounts` in `project/src/database/seeds/development-accounts.ts`:
 
 - password login (once per VU; creates one authentication refresh-token record per VU)
 - product listing (`GET /api/v1/products`)

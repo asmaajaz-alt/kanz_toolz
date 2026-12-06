@@ -3,14 +3,14 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
-import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
-import { ResponseEnvelopeInterceptor } from '../../src/common/interceptors/response-envelope.interceptor';
-import { RolesGuard } from '../../src/modules/auth/auth.guards';
-import { DeviceTokenEntity } from '../../src/modules/notifications/entities/device-token.entity';
-import { NotificationEntity } from '../../src/modules/notifications/entities/notification.entity';
-import { FcmPushSender } from '../../src/modules/notifications/services/fcm-push.sender';
-import { NotificationsController } from '../../src/modules/notifications/controllers/notifications.controller';
-import { NotificationsService } from '../../src/modules/notifications/services/notifications.service';
+import { AllExceptionsFilter } from '../../project/src/common/filters/all-exceptions.filter';
+import { ResponseEnvelopeInterceptor } from '../../project/src/common/interceptors/response-envelope.interceptor';
+import { RolesGuard } from '../../project/src/modules/auth/auth.guards';
+import { DeviceTokenEntity } from '../../project/src/modules/notifications/entities/device-token.entity';
+import { NotificationEntity } from '../../project/src/modules/notifications/entities/notification.entity';
+import { FcmPushSender } from '../../project/src/modules/notifications/services/fcm-push.sender';
+import { NotificationsController } from '../../project/src/modules/notifications/controllers/notifications.controller';
+import { NotificationsService } from '../../project/src/modules/notifications/services/notifications.service';
 
 describe('Notification read ownership over HTTP', () => {
   const notificationId = '11111111-1111-4111-8111-111111111111';

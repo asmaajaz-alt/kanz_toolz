@@ -20,7 +20,7 @@ NestJS 11 modular monolith, TypeORM 0.3, PostgreSQL 16, Redis 7, currency SYP, H
 - Health: `GET /api/v1/health` pings Postgres `SELECT 1` and Redis `PING`. Either failure returns 503 in the error envelope.
 - Money is PostgreSQL `numeric(12,2)`. Entity money properties are strings. Latitude and longitude `numeric(10,7)` are not money.
 - Cross-module foreign keys are uuid columns on entities. Actual FK constraints live in SQL. Business modules were designed not to import each other. `TypeOrmModule.forFeature` is per owner. `autoLoadEntities: true`.
-- SQL statement splitter uses `-- @@statement` markers because node-pg does not run multi-statement queries and dollar-quoted functions contain semicolons. Helper: `splitSchemaStatements` in `src/database/migrations/initial-schema.sql.ts`.
+- SQL statement splitter uses `-- @@statement` markers because node-pg does not run multi-statement queries and dollar-quoted functions contain semicolons. Helper: `splitSchemaStatements` in `project/src/database/migrations/initial-schema.sql.ts`.
 - PostgreSQL 16 features used: `gen_random_uuid()`, `btrim`, `EXECUTE FUNCTION`. Several integrity triggers are deferred constraint triggers.
 - Availability overlap uses `btree_gist` and `EXCLUDE USING gist (unit_id WITH =, blocked_period WITH &&)` on `tstzrange`.
 - Ledger and order status history are append-only via triggers. `TRUNCATE` still bypasses those row triggers.
@@ -36,7 +36,7 @@ Modules that still have no controllers (entities or skeleton only): cart, packag
 
 ### Migration order
 
-Registered in both `src/database/data-source.ts` and `src/database/database.module.ts`:
+Registered in both `project/src/database/data-source.ts` and `project/src/database/database.module.ts`:
 
 1. `InitialSchema1735689600000` — `1735689600000-initial-schema.ts`
 2. `SchemaIntegrity1735776000000` — `1735776000000-schema-integrity.ts`
@@ -53,8 +53,8 @@ Migrations 180 and 181 `down()` throw. They are not safely reversible. Migration
 - Teammate schema changes on top: auth seed data, provider table dropped, owner columns, product requests, company-owned units, two-task delivery rule, payout method changes. Not applied to a database on this laptop.
 - Auth API: phone and password, OTP for registration and password reset, JWT access and refresh, refresh rotation, logout, account profile, owner details, addresses. WhatsApp OTP via Green API plus an encrypted outbox.
 - Catalog and ops endpoints that exist in code: categories and category requests, product requests, units (client and admin, including company units and shipment), employees, super-admin accounts, delivery zone areas, online-mock payment confirm, admin payout approve and confirm, owner earnings dashboard.
-- Cursor pagination helper: `src/common/pagination/cursor-pagination.ts`.
-- Super-admin bootstrap script: `src/database/bootstrap-super-admin.ts`, npm script `bootstrap:super-admin`. First super admin is not public signup.
+- Cursor pagination helper: `project/src/common/pagination/cursor-pagination.ts`.
+- Super-admin bootstrap script: `project/src/database/bootstrap-super-admin.ts`, npm script `bootstrap:super-admin`. First super admin is not public signup.
 
 ### What is not implemented
 

@@ -82,7 +82,7 @@ describe('ReviewsService', () => {
     const where = reviews.createQueryBuilder.mock.results[0].value.where.mock.calls[0];
     expect(where[0]).toContain("review.target_type = :target");
     expect(where[1]).toMatchObject({ target: 'TOOL' });
-    const lifecycle = readFileSync(join(process.cwd(), 'src/database/migrations/1910000000000-automatic-order-lifecycle.ts'), 'utf8');
+    const lifecycle = readFileSync(join(process.cwd(), 'project/src/database/migrations/1910000000000-automatic-order-lifecycle.ts'), 'utf8');
     expect(lifecycle.includes('reviews')).toBe(false);
   });
 

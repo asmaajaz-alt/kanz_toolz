@@ -1,10 +1,10 @@
-# Project documentation
+# Backend project
 
-This index links to the existing project and submission documentation. Source documents remain in their original locations.
+The NestJS application lives in [src/](src/). Start with [main.ts](src/main.ts) for bootstrap, [app.module.ts](src/app.module.ts) for module registration, [modules/](src/modules/) for domain code, and [database/](src/database/) for persistence and migrations.
 
 ## Project and business
 
-- [Project overview](../Final-Deliverables/project-overview.md)
+- [Project overview](../PROJECT_OVERVIEW.md)
 - [End-to-end business flow](../docs/KANZ_TOOLS_END_TO_END_BUSINESS_FLOW.md)
 - [Project flow](../docs/Project-Flow.md)
 - [Technical decisions](../docs/Technical-Decisions.md)
@@ -20,14 +20,14 @@ This index links to the existing project and submission documentation. Source do
 
 ## Submission documents
 
-- [Performance optimization](../Final-Deliverables/performance-optimization.md)
-- [AI tools](../Final-Deliverables/ai-tools.md)
-- [Testing](../Final-Deliverables/testing.md)
-- [CI/CD](../Final-Deliverables/ci-cd.md)
+- [Performance optimization](../PERFORMANCE_OPTIMIZATION.md)
+- [AI tools](../AI_TOOLS.md)
+- [Testing](../test/testing.md)
+- [CI/CD](../ci-cd/ci-cd.md)
 
 ## Diagrams and API reference
 
-- [Database ERD (SVG)](../Final-Deliverables/diagrams/ERD.svg)
-- [System architecture (PNG)](../Final-Deliverables/diagrams/system-architecture.png)
-- [Role and permission design (PNG)](../Final-Deliverables/diagrams/role-permission-design.png)
+- [Database ERD (SVG)](../database-erd.svg)
+- [System architecture](../system-design.svg)
+- [Role and permission design](../role-permission-design.svg)
 - [Frontend OpenAPI snapshot (YAML)](../Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml)

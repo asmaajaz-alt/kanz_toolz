@@ -6,26 +6,26 @@ Jest 30, ts-jest and the Nest testing module run TypeScript specs. Supertest exe
 
 | Area | Specs |
 | --- | --- |
-| common | [all-exceptions.filter](../src/common/filters/all-exceptions.filter.spec.ts) |
-| config | [cors.e2e](../src/config/cors.e2e.spec.ts), [env.validation](../src/config/env.validation.spec.ts) |
-| database | [initial-schema](../src/database/migrations/initial-schema.spec.ts), [migration-chain.database.e2e](../src/database/migrations/migration-chain.database.e2e.spec.ts), [schema-integrity](../src/database/migrations/schema-integrity.spec.ts), [development-accounts](../src/database/seeds/development-accounts.spec.ts) |
-| health | [health.service](../src/health/health.service.spec.ts) |
-| activity-logs | [activity-logs.service](../src/modules/activity-logs/activity-logs.service.spec.ts) |
-| admin | [staff-provisioning.e2e](../src/modules/admin/staff-provisioning.e2e.spec.ts) |
-| auth | [auth-guards](../src/modules/auth/auth-guards.spec.ts), [auth-rate-limit.redis.e2e](../src/modules/auth/auth-rate-limit.redis.e2e.spec.ts), [auth.database.e2e](../src/modules/auth/auth.database.e2e.spec.ts), [auth.e2e](../src/modules/auth/auth.e2e.spec.ts), [auth.service](../src/modules/auth/auth.service.spec.ts), [jwt-security](../src/modules/auth/jwt-security.spec.ts), [whatsapp-otp.sender](../src/modules/auth/whatsapp-otp.sender.spec.ts) |
-| availability | [availability.service](../src/modules/availability/availability.service.spec.ts) |
-| cart | [cart.service](../src/modules/cart/cart.service.spec.ts) |
-| categories | [admin-categories](../src/modules/categories/admin-categories.spec.ts), [categories.service](../src/modules/categories/categories.service.spec.ts) |
-| employees | [employees.controller](../src/modules/employees/employees.controller.spec.ts) |
-| finance | [finance.service](../src/modules/finance/finance.service.spec.ts) |
-| media | [image-processing](../src/modules/media/image-processing.spec.ts), [media.service](../src/modules/media/media.service.spec.ts) |
-| notifications | [notifications.service](../src/modules/notifications/notifications.service.spec.ts) |
-| orders | [quotes.service](../src/modules/orders/quotes/quotes.service.spec.ts) |
-| packages | [packages.service](../src/modules/packages/packages.service.spec.ts) |
-| products | [admin-products](../src/modules/products/admin-products.spec.ts), [products.service](../src/modules/products/products.service.spec.ts), [public-catalog](../src/modules/products/public-catalog.spec.ts) |
-| reviews | [reviews.service](../src/modules/reviews/reviews.service.spec.ts) |
-| statistics | [statistics.service](../src/modules/statistics/statistics.service.spec.ts) |
-| units | [publication-requests](../src/modules/units/publication-requests/publication-requests.spec.ts), [units-media.service](../src/modules/units/units-media.service.spec.ts) |
+| common | [all-exceptions.filter](../project/src/common/filters/all-exceptions.filter.spec.ts) |
+| config | [cors.e2e](../project/src/config/cors.e2e.spec.ts), [env.validation](../project/src/config/env.validation.spec.ts) |
+| database | [initial-schema](../project/src/database/migrations/initial-schema.spec.ts), [migration-chain.database.e2e](../project/src/database/migrations/migration-chain.database.e2e.spec.ts), [schema-integrity](../project/src/database/migrations/schema-integrity.spec.ts), [development-accounts](../project/src/database/seeds/development-accounts.spec.ts) |
+| health | [health.service](../project/src/health/health.service.spec.ts) |
+| activity-logs | [activity-logs.service](../project/src/modules/activity-logs/activity-logs.service.spec.ts) |
+| admin | [staff-provisioning.e2e](../project/src/modules/admin/staff-provisioning.e2e.spec.ts) |
+| auth | [auth-guards](../project/src/modules/auth/auth-guards.spec.ts), [auth-rate-limit.redis.e2e](../project/src/modules/auth/auth-rate-limit.redis.e2e.spec.ts), [auth.database.e2e](../project/src/modules/auth/auth.database.e2e.spec.ts), [auth.e2e](../project/src/modules/auth/auth.e2e.spec.ts), [auth.service](../project/src/modules/auth/auth.service.spec.ts), [jwt-security](../project/src/modules/auth/jwt-security.spec.ts), [whatsapp-otp.sender](../project/src/modules/auth/whatsapp-otp.sender.spec.ts) |
+| availability | [availability.service](../project/src/modules/availability/availability.service.spec.ts) |
+| cart | [cart.service](../project/src/modules/cart/cart.service.spec.ts) |
+| categories | [admin-categories](../project/src/modules/categories/admin-categories.spec.ts), [categories.service](../project/src/modules/categories/categories.service.spec.ts) |
+| employees | [employees.controller](../project/src/modules/employees/employees.controller.spec.ts) |
+| finance | [finance.service](../project/src/modules/finance/finance.service.spec.ts) |
+| media | [image-processing](../project/src/modules/media/image-processing.spec.ts), [media.service](../project/src/modules/media/media.service.spec.ts) |
+| notifications | [notifications.service](../project/src/modules/notifications/notifications.service.spec.ts) |
+| orders | [quotes.service](../project/src/modules/orders/quotes/quotes.service.spec.ts) |
+| packages | [packages.service](../project/src/modules/packages/packages.service.spec.ts) |
+| products | [admin-products](../project/src/modules/products/admin-products.spec.ts), [products.service](../project/src/modules/products/products.service.spec.ts), [public-catalog](../project/src/modules/products/public-catalog.spec.ts) |
+| reviews | [reviews.service](../project/src/modules/reviews/reviews.service.spec.ts) |
+| statistics | [statistics.service](../project/src/modules/statistics/statistics.service.spec.ts) |
+| units | [publication-requests](../project/src/modules/units/publication-requests/publication-requests.spec.ts), [units-media.service](../project/src/modules/units/units-media.service.spec.ts) |
 | HTTP integration | [notification-ownership.e2e](../tests/integration/notification-ownership.e2e.spec.ts) |
 
 ## Scope
@@ -57,6 +57,9 @@ The first command discovers every `*.spec.ts`. The second selects files with `e2
 
 ## Validation results
 
+The 6 December 2026 repository reorganization was verified on Windows with Node.js 24.16.0, disposable PostgreSQL 14, and a disposable Memurai instance. The full Jest run passed 36 suites and 300 tests. The E2E command passed 7 suites and 72 tests. Lint, TypeScript checking, the Nest build, and frontend Swagger validation passed. The compiled TypeORM CLI applied 25 migrations to a fresh database. The compiled NestJS process returned HTTP 200 from its health endpoint, and the live OpenAPI document matched the root JSON and frontend YAML.
+
+
 Local run on 3 December 2026 after the deliverables moved to the repository root, using Node.js 24.16.0 and local PostgreSQL and Redis. The CI runner is configured for Node.js 22.
 
 | Run | Result |
@@ -68,7 +71,7 @@ Local run on 3 December 2026 after the deliverables moved to the repository root
 | `npm run swagger:validate` | Passed. The frontend YAML has 110 paths. |
 | Compiled TypeORM migration CLI | The previous local validation applied all 25 migrations to a fresh disposable PostgreSQL database. The Jest migration-chain suite passed again. |
 
-The contract test verifies that the generated and served Swagger match the frontend YAML and that Swagger and the Auth Postman collection list exactly the registered `/api/v1` operations, excluding test fixture routes. The refreshed contract includes media, reviews, notifications, admin activity and statistics. The served and checked-in documents also passed an independent OpenAPI 3.1 structure check, embedded JSON Schema checks and local reference resolution. [Swagger and Postman contract test](../src/modules/auth/auth.database.e2e.spec.ts#L1759) · [Frontend API YAML](Kanz-Tools-Frontend-Swagger-v1.1.yaml) · [Auth Postman collection](../tests/fixtures/Kanz-Tools-Auth.postman_collection.json)
+The contract test verifies that the generated and served Swagger match the frontend YAML and that Swagger and the Auth Postman collection list exactly the registered `/api/v1` operations, excluding test fixture routes. The refreshed contract includes media, reviews, notifications, admin activity and statistics. The served and checked-in documents also passed an independent OpenAPI 3.1 structure check, embedded JSON Schema checks and local reference resolution. [Swagger and Postman contract test](../project/src/modules/auth/auth.database.e2e.spec.ts#L1759) · [Frontend API YAML](../Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml) · [Auth Postman collection](../tests/fixtures/Kanz-Tools-Auth.postman_collection.json)
 
 The parity test checks that every registered operation appears and validates selected request examples. Full Postman execution and response-by-response schema validation remain open. Some older endpoints still have sparse schemas.
 
@@ -157,8 +160,8 @@ Stage 1 added five orders, five paid `ONLINE_MOCK` payments, five order items, f
 
 ### Scope and limitations
 
-The earlier Stage 1 was a controlled five-user mutating test and did not include a synchronized same-unit booking race. The newer 5-, 10-, 25-, and 50-VU results above cover a separate read-focused scenario, not Checkout or other business mutations. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance evidence](performance-optimization.md)
+The earlier Stage 1 was a controlled five-user mutating test and did not include a synchronized same-unit booking race. The newer 5-, 10-, 25-, and 50-VU results above cover a separate read-focused scenario, not Checkout or other business mutations. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance evidence](../PERFORMANCE_OPTIMIZATION.md)
 
 ## Coverage gaps
 
-Add database-backed HTTP coverage for duplicate reviews and notification reads across persisted accounts. Extend HTTP coverage for statistics and activity logs. The new ownership spec isolates repository behavior, so it leaves actual notification persistence to separate integration coverage. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance results](performance-optimization.md) · [CI/CD](ci-cd.md)
+Add database-backed HTTP coverage for duplicate reviews and notification reads across persisted accounts. Extend HTTP coverage for statistics and activity logs. The new ownership spec isolates repository behavior, so it leaves actual notification persistence to separate integration coverage. Browser flows, live vendor delivery, write-heavy load testing, testing above 50 VUs, and a production-like deployment smoke test remain open. [Performance results](../PERFORMANCE_OPTIMIZATION.md) · [CI/CD](../ci-cd/ci-cd.md)

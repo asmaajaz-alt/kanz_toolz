@@ -12,7 +12,7 @@ The application uses the following integrations for non-AI functionality:
 
 These are application integrations and are not AI tools.
 
-[Dependency manifest](../package.json) · [Configuration validation](../src/config/env.validation.ts) · [WhatsApp sender](../src/modules/auth/services/whatsapp-otp.sender.ts) · [FCM sender](../src/modules/notifications/services/fcm-push.sender.ts) · [Image processing](../src/modules/media/image-processing.ts)
+[Dependency manifest](package.json) · [Configuration validation](project/src/config/env.validation.ts) · [WhatsApp sender](project/src/modules/auth/services/whatsapp-otp.sender.ts) · [FCM sender](project/src/modules/notifications/services/fcm-push.sender.ts) · [Image processing](project/src/modules/media/image-processing.ts)
 
 ## AI-Assisted Development
 

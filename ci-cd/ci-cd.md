@@ -7,14 +7,14 @@
 | Step | What it does |
 | --- | --- |
 | `npm ci` | Installs from the lockfile. |
-| `npm run lint` | Runs ESLint over `src/**/*.ts`. |
+| `npm run lint` | Runs ESLint over `project/src/**/*.ts`. |
 | `npm test -- --runInBand` | Runs Jest serially, including E2E specs. |
 | `npm run test:e2e` | Runs the E2E-named subset again with Jest and Supertest where applicable. |
 | `npm run build` | Compiles TypeScript with the Nest CLI into the runner's `dist/`. |
 | `npm run migration:run:test` | Uses the compiled TypeORM data source to apply migrations to the CI PostgreSQL service. |
 | `npm run swagger:validate` | Parses the checked-in frontend YAML under `Final-Deliverables/` and checks the OpenAPI version and paths. |
 
-The workflow has no artifact upload, image build, release, approval or deployment job. Build output stays on the runner. [Scripts](../package.json) · [Nest build configuration](../nest-cli.json) · [Frontend API YAML](Kanz-Tools-Frontend-Swagger-v1.1.yaml)
+The workflow has no artifact upload, image build, release, approval or deployment job. Build output stays on the runner. [Scripts](../package.json) · [Nest build configuration](../nest-cli.json) · [Frontend API YAML](../Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml)
 
 ## Workflow environment
 
@@ -27,7 +27,7 @@ The workflow has no artifact upload, image build, release, approval or deploymen
 | JWT | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_EXPIRATION_SECONDS`, `REFRESH_TOKEN_EXPIRATION_SECONDS` |
 | OTP and reset | `OTP_DELIVERY_MODE`, `OTP_EXPIRATION_SECONDS`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_ATTEMPTS`, `PASSWORD_RESET_EXPIRATION_SECONDS`, `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS`, `PASSWORD_RESET_MAX_ATTEMPTS` |
 
-The CI workflow includes `OTP_DELIVERY_MODE`, but the runtime sender does not use it to switch to a mock. The database-backed suite overrides the sender and supplies app boot fixtures in its setup. A direct application boot also needs inputs such as `OTP_HMAC_SECRET`, `OTP_OUTBOX_ENCRYPTION_KEY`, `GREEN_API_URL`, `GREEN_API_ID` and `GREEN_API_TOKEN`. [Validation rules](../src/config/env.validation.ts) · [Sender](../src/modules/auth/services/whatsapp-otp.sender.ts) · [Suite setup](../src/modules/auth/auth.database.e2e.spec.ts)
+The CI workflow includes `OTP_DELIVERY_MODE`, but the runtime sender does not use it to switch to a mock. The database-backed suite overrides the sender and supplies app boot fixtures in its setup. A direct application boot also needs inputs such as `OTP_HMAC_SECRET`, `OTP_OUTBOX_ENCRYPTION_KEY`, `GREEN_API_URL`, `GREEN_API_ID` and `GREEN_API_TOKEN`. [Validation rules](../project/src/config/env.validation.ts) · [Sender](../project/src/modules/auth/services/whatsapp-otp.sender.ts) · [Suite setup](../project/src/modules/auth/auth.database.e2e.spec.ts)
 
 ## Deployment and manual steps
 
@@ -37,7 +37,7 @@ The target host, routing, media volume, production secret management and rollbac
 
 ## Local validation
 
-The E2E contract test compares the runtime and served OpenAPI documents with the checked-in YAML. It compares registered operations with Swagger and the Auth Postman collection, including multipart uploads. The synchronized contract has 110 paths and 139 operations. The standalone npm validation step checks YAML parsing, the version and the presence of paths. [Test results](testing.md#validation-results) · [Contract test](../src/modules/auth/auth.database.e2e.spec.ts#L1624)
+The E2E contract test compares the runtime and served OpenAPI documents with the checked-in YAML and root JSON. It compares registered operations with Swagger and the Auth Postman collection, including multipart uploads. The synchronized contract has 110 paths and 139 operations. The standalone npm validation step checks YAML parsing, the version and the presence of paths. [Test results](../test/testing.md#validation-results) · [Contract test](../project/src/modules/auth/auth.database.e2e.spec.ts#L1759)
 
-After an API contract change, refresh the frontend snapshot from the running API's `/docs-yaml` and update its matching Postman requests. Run `npm run test:e2e` to verify parity and `npm run swagger:validate` to check the checked-in YAML. [Frontend API YAML](Kanz-Tools-Frontend-Swagger-v1.1.yaml) · [Auth Postman collection](../tests/fixtures/Kanz-Tools-Auth.postman_collection.json)
+After an API contract change, refresh the frontend snapshot from the running API's `/docs-yaml` and serialize the same document as [swagger.json](../swagger.json), and update its matching Postman requests. Run `npm run test:e2e` to verify parity and `npm run swagger:validate` to check the checked-in YAML. [Frontend API YAML](../Final-Deliverables/Kanz-Tools-Frontend-Swagger-v1.1.yaml) · [Auth Postman collection](../tests/fixtures/Kanz-Tools-Auth.postman_collection.json)
 
